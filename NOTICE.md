@@ -12,7 +12,7 @@ The development tools create-dsh-kit 0.1.4 (MIT) and playwright-core 1.66.1 (Apa
 
 The strict consumer check uses @types/node 26.6.12, @types/react 19.3.4, csstype 3.2.4 and undici-types 8.9.0 (MIT, development only).
 
-## 1.0 private evaluation scope
+## 1.1 private evaluation scope
 
 Generated projects contain editable templates and copies of dslyx runtime code. The private evaluation status covers both. No permission for public redistribution of either is granted by this candidate. Keep third-party licenses separate from any later decision about dslyx.
 

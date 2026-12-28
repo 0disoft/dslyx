@@ -274,7 +274,14 @@ export function doctor(dir) {
   const source = read(file);
   const matches = (name) =>
     source === readFileSync(new URL("../templates/" + name + ".mjs", import.meta.url), "utf8");
-  const persistent = mount && matches("persistent");
+  const persistent =
+    mount &&
+    (matches("persistent") ||
+      source ===
+        readFileSync(new URL("../templates/persistent.mjs", import.meta.url), "utf8").replace(
+          "props.item.sourceId ?? props.item.id",
+          "props.item.id",
+        ));
   const demo = mount && ["settings", "list", "custom"].some(matches);
   const required = [
     "slots",

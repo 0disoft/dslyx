@@ -24,6 +24,7 @@ export function createSettingsUI(react: typeof React): {
     config: WithStore & {
       pages: readonly Page[];
       version?: string;
+      expand?: (category: Category) => Category;
       options?: (page: Page) => Options;
     },
   ): void;

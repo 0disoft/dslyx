@@ -1,8 +1,10 @@
 # dslyx
 
+[Repeatable settings](docs/rows.ko.md) are opt-in. Add a category with `repeat: {rows: "rulesById", order: "ruleOrder"}` for staged editing with stable row keys. Existing 1.0 projects need no changes. Use `editor.target(columnId, rowKey)` for repeated cells. A row removal and a field reset have distinct storage operations.
+
 A toolkit in development for multilingual settings pages in DeepSeek Harness plugins.
 
-Version 1.0.0 is a private evaluation candidate. See the [changelog](CHANGELOG.md) and check the receipt for the exact archive and environment tested. No public license has been granted for the framework or generated files.
+Version 1.1.0 is a private evaluation candidate. See the [changelog](CHANGELOG.md) and check the receipt for the exact archive and environment tested. No public license has been granted for the framework or generated files.
 
 [API reference](docs/api.md) · [Agent examples](docs/agent-examples.md) · [Support matrix and recovery guide](docs/release.ko.md) · [License review](NOTICE.md)
 
@@ -14,7 +16,7 @@ In an empty project with the trusted archive and Node 26, run the following comm
 
 ```sh
 npm init -y
-npm install --save-dev --ignore-scripts ./dslyx-1.0.0.tgz
+npm install --save-dev --ignore-scripts ./dslyx-1.1.0.tgz
 npm exec --offline -- dslyx create dsh-demo --template settings
 npm exec --offline -- dslyx check dsh-demo
 cd dsh-demo

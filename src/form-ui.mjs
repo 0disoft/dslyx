@@ -1,3 +1,4 @@
+import { rowMessage, shortKey } from "./row-ui.mjs";
 // Product messages can override form.* in the same store as common.*.
 const copy = {
   boolean: "Choose on or off.",
@@ -95,7 +96,11 @@ export function createFormUI(React) {
           {
             type: "button",
             disabled: !state.writable || state.pending,
-            "aria-label": message(store, "inherit") + " · " + store.t(field.label ?? id),
+            "aria-label":
+              message(store, "inherit") +
+              " · " +
+              store.t(field.label ?? id) +
+              (field.sourceId ? " · " + shortKey(field.binding.row) : ""),
             onClick: () => editor.unset(target ?? id),
           },
           message(store, "inherit"),
@@ -113,9 +118,19 @@ export function createFormUI(React) {
   function Review({ editor, store, locate }) {
     const state = useEditor(editor);
     const { changes, conflict, pending, failure } = state;
-    const label = (id) => store.t(editor.fields.get(id)?.label ?? id);
+    const layoutConflict = conflict && changes.some((c) => editor.fields.get(c.id)?.order);
+    const label = (id) => {
+      const f = editor.fields.get(id);
+      return store.t(f?.label ?? id) + (f?.sourceId ? " · " + shortKey(f.binding.row) : "");
+    };
     const display = (id, value) => {
       const field = editor.fields.get(id);
+      if (field.order)
+        return (
+          JSON.parse(value ?? "[]")
+            .map(shortKey)
+            .join(" › ") || "—"
+        );
       if (field.type === "toggle") return store.t(value ? "common.enabled" : "common.disabled");
       if (field.type === "select") {
         const option = field.options.find((o) => o.value === value);
@@ -124,17 +139,21 @@ export function createFormUI(React) {
       return String(value ?? "—");
     };
     const status =
-      state.status === "loading"
-        ? store.t("common.loading")
-        : state.status !== "ready"
-          ? message(store, "unavailable")
-          : !state.writable
-            ? message(store, "readonly")
-            : pending
-              ? message(store, "pending")
-              : conflict
-                ? message(store, state.uncertain ? "unknown" : "conflict")
-                : null;
+      state.status === "invalid-rows"
+        ? rowMessage(store, "invalid")
+        : layoutConflict
+          ? rowMessage(store, "conflict")
+          : state.status === "loading"
+            ? store.t("common.loading")
+            : state.status !== "ready"
+              ? message(store, "unavailable")
+              : !state.writable
+                ? message(store, "readonly")
+                : pending
+                  ? message(store, "pending")
+                  : conflict
+                    ? message(store, state.uncertain ? "unknown" : "conflict")
+                    : null;
     if (!changes.length && !status) return null;
     return h(
       React.Fragment,
@@ -213,23 +232,25 @@ export function createFormUI(React) {
           { type: "button", disabled: pending, onClick: editor.discard },
           store.t("common.cancel"),
         ),
-      conflict
-        ? h(
-            "button",
-            {
-              type: "button",
-              disabled: !state.writable,
-              onClick: () =>
-                editor.locate
-                  ? editor.rebase(
-                      state,
-                      changes.map(({ target }) => ({ target, action: "keep" })),
-                    )
-                  : editor.rebase(state.currentRevision),
-            },
-            message(store, "rebase"),
-          )
-        : changes.length > 0 &&
+      layoutConflict
+        ? null
+        : conflict
+          ? h(
+              "button",
+              {
+                type: "button",
+                disabled: !state.writable,
+                onClick: () =>
+                  editor.locate
+                    ? editor.rebase(
+                        state,
+                        changes.map(({ target }) => ({ target, action: "keep" })),
+                      )
+                    : editor.rebase(state.currentRevision),
+              },
+              message(store, "rebase"),
+            )
+          : changes.length > 0 &&
             h(
               "button",
               { type: "button", disabled: !state.canSave, onClick: editor.save },

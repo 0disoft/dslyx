@@ -118,7 +118,10 @@ editor.unset(editor.target("gone"));`,
   const declaration = readFileSync(join(dir, contract));
   writeFileSync(js, goodJS);
   writeFileSync(mts, goodTS);
-  writeFileSync(path, source.replace(/^.*id: "note".*\n/m, "").replace(/^.*"settings.note":.*\n/gm, ""));
+  writeFileSync(
+    path,
+    source.replace(/^.*id: "note".*\n/m, "").replace(/^.*"settings.note":.*\n/gm, ""),
+  );
   compare([
     ["example.mts", 3],
     ["example.mts", 5],
@@ -162,4 +165,46 @@ test("the declaration is a tracked vendor file, never a snapshot of user IDs", a
   const result = await update(dir, { write: true });
   assert.equal(result.changes.find((c) => c.file === contract).status, "modified");
   assert.equal(readFileSync(path, "utf8"), edit);
+});
+
+test("repeated fields require the correct group, stable row and value type", async (t) => {
+  const dir = await fixture(t);
+  const path = join(dir, definition);
+  const source = readFileSync(path, "utf8");
+  const group = {
+    id: "rules",
+    label: "common.settings",
+    repeat: { rows: "byId", order: "order" },
+    items: [
+      {
+        id: "weight",
+        binding: { key: "limitPerRow", path: ["amount"] },
+        label: "settings.limit",
+        type: "number",
+        default: 10,
+      },
+    ],
+  };
+  writeFileSync(path, source.replace("]);", JSON.stringify(group) + "]);"));
+  const example = join(dir, "repeat.mts");
+  const good = `import type {SettingsEditor} from "./dslyx/vendor/contract.mjs";
+declare const editor: SettingsEditor;
+const key=editor.addRow("rules");
+const target=editor.target("weight",key);
+editor.set(target,42);
+editor.moveRow("rules",key);
+editor.removeRow("rules",key);`;
+  writeFileSync(example, good);
+  const compare = diagnostics(t, dir);
+  compare([]);
+  writeFileSync(
+    example,
+    good +
+      `
+editor.target("weight");
+editor.set(target,"42");
+editor.addRow("unknown");
+editor.target("limit",key);`,
+  );
+  compare([8, 9, 10, 11].map((n) => ["repeat.mts", n]));
 });

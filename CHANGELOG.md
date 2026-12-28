@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0 · Private evaluation
+
+- Add opt-in repeat groups with stable keys, staged insertion, removal and reordering. Bind drafts, validation, search and focus to the row key.
+- Protect inherited rows and refuse inconsistent orders or stale structure changes. Existing 1.0 definitions keep their paths. See [setup and rollback](docs/rows.ko.md).
+
 ## 1.0.0 · Private evaluation
 
 - Breaking change to persistent settings, editor targets, callback requests and conflict approval. Explicit bindings preserve literal keys and address fixed nested rows. Static pages retain their existing API.

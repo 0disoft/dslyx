@@ -9,7 +9,12 @@ import { scenarioForm } from "./sample.mjs";
 // Run the real settings entry inside the sandbox. No host process or user profile is loaded.
 function connect(locale, scenario, stress) {
   const base = {};
-  const fields = categories.flatMap((c) => c.items);
+  for (const { repeat } of categories)
+    if (repeat) {
+      base[repeat.rows] = {};
+      base[repeat.order] = [];
+    }
+  const fields = categories.filter((c) => !c.repeat).flatMap((c) => c.items);
   bindings(fields);
   for (const field of fields) put(base, field.binding.path, field.default);
   const form = scenarioForm(scenario, base);

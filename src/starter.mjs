@@ -1,3 +1,5 @@
+import { validateGroups } from "./rows.mjs";
+import { expandRows, rowTools } from "./row-ui.mjs";
 import { withPanelStyles } from "./panel-styles.mjs";
 import { definePages } from "./pages.mjs";
 import { bindings } from "./bindings.mjs";
@@ -168,19 +170,27 @@ export function list(ctx, React, id, rows) {
 }
 
 export function validateCategories(categories) {
-  const { resolve } = bindings(categories.flatMap((c) => c.items));
-  function link(entry) {
+  const fixed = categories.filter((c) => !c.repeat).flatMap((c) => c.items);
+  const { resolve } = bindings(fixed);
+  validateGroups(
+    fixed,
+    categories.filter((c) => c.repeat),
+  );
+  function link(entry, lookup = resolve) {
     if (entry.when === undefined) return entry;
     let toggle;
     try {
-      toggle = resolve(entry.when);
+      toggle = lookup(entry.when);
     } catch (error) {
       throw Error("Expected a toggle ID for " + entry.id + ".when", { cause: error });
     }
     if (toggle.type !== "toggle") throw Error("Expected a toggle ID for " + entry.id + ".when");
     return { ...entry, when: toggle.id };
   }
-  const linked = categories.map((c) => ({ ...link(c), items: c.items.map(link) }));
+  const linked = categories.map((c) => {
+    const lookup = c.repeat ? bindings(c.items).resolve : resolve;
+    return { ...link(c), items: c.items.map((item) => link(item, lookup)) };
+  });
   definePages([{ id: "settings", label: "Settings", categories: linked }]);
   return linked;
 }
@@ -190,23 +200,32 @@ export function persistent(ctx, React, id, categories, messages, render, namespa
   const { store } = language(ctx, React, id, messages);
   const editor = createEditor({
     form: hostForm(namespace, ctx.configForms.get(namespace)),
-    fields: categories.flatMap((category) => category.items),
+    fields: categories.filter((c) => !c.repeat).flatMap((c) => c.items),
+    groups: categories.filter((c) => c.repeat),
   });
   ctx.effect(() => () => editor.dispose());
   const { Field, Review, useEditor } = createFormUI(React);
   const controls = {
-    renderItem: ({ item, controlId }) =>
-      render?.({ item, target: editor.target(item.id), editor, store, controlId, Field }) ??
-      React.createElement(Field, { editor, store, target: editor.target(item.id), controlId }),
+    renderItem: ({ item, controlId, category }) =>
+      item.toolbar
+        ? rowTools(React, editor, store, { item, controlId, category })
+        : (render?.({ item, target: editor.target(item.id), editor, store, controlId, Field }) ??
+          React.createElement(Field, { editor, store, target: editor.target(item.id), controlId })),
     actions: ({ locate }) => React.createElement(Review, { editor, store, locate }),
   };
   function useConditionalOptions() {
-    return { ...controls, flags: useEditor(editor).values };
+    const flags = useEditor(editor).values;
+    return { ...controls, flags };
   }
-  const conditional = categories.some((c) => c.when || c.items.some((item) => item.when));
+  const conditional = categories.some(
+    (c) => c.repeat || c.when || c.items.some((item) => item.when),
+  );
   createSettingsUI(React).registerPages(ctx, {
     pages: [{ id, label: id, categories }],
     store,
     options: conditional ? useConditionalOptions : () => controls,
+    expand: categories.some((c) => c.repeat)
+      ? (category) => expandRows(category, editor, store)
+      : undefined,
   });
 }

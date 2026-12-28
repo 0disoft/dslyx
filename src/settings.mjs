@@ -1,3 +1,4 @@
+import { cellId } from "./rows.mjs";
 import { defineFields, validate } from "./fields.mjs";
 
 import { bindForm } from "./addressed.mjs";
@@ -42,8 +43,9 @@ export function flatCallbackForm(initial, write) {
   };
 }
 
-export function createEditor({ form, fields, mode = "staged" }) {
-  return makeEditor(bindForm(form, fields), fields, mode);
+export function createEditor({ form, fields, mode = "staged", groups = [] }) {
+  if (groups.length && mode !== "staged") throw Error("Repeated settings require staged mode");
+  return makeEditor(bindForm(form, fields, groups), fields, mode);
 }
 
 export function createFlatEditor({ form, fields, mode = "staged" }) {
@@ -60,7 +62,7 @@ function makeEditor(form, fields, mode) {
     baseline.set(id, { initial: view.value[id], overridden: Object.hasOwn(view.user ?? {}, id) });
   }
   if (!["staged", "immediate"].includes(mode)) throw TypeError("Unknown save mode");
-  const schema = defineFields(fields);
+  const schema = form.byId ?? defineFields(fields);
   const listeners = new Set();
   const draft = new Map();
   let view = form.getSnapshot();
@@ -69,6 +71,10 @@ function makeEditor(form, fields, mode) {
   let disposed = false;
 
   function publish() {
+    if (form.rows && ready(view) && !pending) {
+      form.rows.prune(view, draft);
+      for (const id of baseline.keys()) if (!draft.has(id)) baseline.delete(id);
+    }
     const values = { ...view.value };
     const errors = Object.create(null);
     const changes = [];
@@ -139,8 +145,32 @@ function makeEditor(form, fields, mode) {
     throw error;
   }
 
+  function changeRows(group, action, key, before) {
+    if (!form.rows || disposed || !snapshot.writable || pending || snapshot.conflict)
+      throw Error("Cannot change rows while unavailable, saving or in conflict");
+    const current = form.getSnapshot();
+    if (!ready(current) || !current.writable || current.revision !== view.revision) {
+      refresh();
+      throw Error("Settings changed. Review the current row order.");
+    }
+    const changed = form.rows.change(group, snapshot.values, action, key, before);
+    for (const id of changed.removed) {
+      draft.delete(id);
+      baseline.delete(id);
+    }
+    view = form.getSnapshot();
+    const value = JSON.stringify(changed.sequence);
+    if (view.value[changed.id] === value) {
+      draft.delete(changed.id);
+      if (!draft.size) revision = undefined;
+      publish();
+    } else edit(changed.id, { op: "set", path: [changed.id], value });
+    return changed.key;
+  }
+
   function edit(id, op) {
     const field = schema.get(id);
+    if (form.rows && !form.rows.active(id, snapshot.values)) throw Error("Inactive row");
     if (!field) throw RangeError("Unknown field: " + id);
     if (disposed || !snapshot.writable) return;
     if (!draft.size) revision = view.revision;
@@ -242,12 +272,26 @@ function makeEditor(form, fields, mode) {
 
   return {
     fields: schema,
+    rows(group) {
+      if (!form.rows) throw Error("No repeat groups");
+      return form.rows.list(group, snapshot.values);
+    },
+    addRow(group, before) {
+      return changeRows(group, "add", undefined, before);
+    },
+    removeRow(group, key) {
+      changeRows(group, "remove", key);
+    },
+    moveRow(group, key, before) {
+      changeRows(group, "move", key, before);
+    },
     getSnapshot: () => snapshot,
     subscribe(listener) {
       if (!disposed) listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    target(id) {
+    target(id, row = undefined) {
+      if (row !== undefined) id = cellId(id, row);
       if (!schema.has(id)) throw Error("Unknown screen field: " + id);
       return addressed ? form.targets.get(id) : id;
     },
@@ -257,10 +301,12 @@ function makeEditor(form, fields, mode) {
     },
     set(target, value) {
       const id = addressed ? form.locate(target) : target;
+      if (form.rows?.order(id)) throw Error("Use row operations");
       return edit(id, { op: "set", path: [id], value });
     },
     unset(target) {
       const id = addressed ? form.locate(target) : target;
+      if (form.rows?.order(id)) throw Error("Use row operations");
       return edit(id, { op: "unset", path: [id] });
     },
     save,
@@ -289,6 +335,7 @@ function makeEditor(form, fields, mode) {
           const id = form.locate(target);
           if (!draft.has(id) || selected.has(id) || !["keep", "discard"].includes(action))
             return false;
+          if (form.rows?.order(id) && action === "keep") return false;
           selected.set(id, action);
         }
         for (const [id, action] of selected) {

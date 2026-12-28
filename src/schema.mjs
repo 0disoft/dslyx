@@ -45,9 +45,12 @@ export function createConfig(z, categories, hostOnly = {}) {
     leaves.add(schema);
     Object.defineProperty(fields, key, { enumerable: true, value: schema });
   }
-  for (const { items } of categories) {
+  for (const { items, repeat } of categories) {
+    const columns = {};
+    if (repeat && [repeat.rows, repeat.order].some((key) => Object.hasOwn(hostOnly, key)))
+      throw Error("Host-only field collision: " + repeat.rows);
     for (const field of items) {
-      if (Object.hasOwn(hostOnly, field.binding.path[0]))
+      if (!repeat && Object.hasOwn(hostOnly, field.binding.path[0]))
         throw Error("Host-only field collision: " + field.id);
       if (
         field.integer !== undefined &&
@@ -64,9 +67,19 @@ export function createConfig(z, categories, hostOnly = {}) {
       const schema = hostField(z, field);
       const issue = validate(field, field.default);
       if (issue) throw Error("Invalid default for " + field.id + ": " + issue);
+      if (repeat) {
+        columns[field.binding.path[0]] = schema.default(field.default);
+        continue;
+      }
       const leaf = schema.default(field.default).volatile();
       leaves.add(leaf);
       put(fields, field.binding.path, leaf);
+    }
+    if (repeat) {
+      fields[repeat.rows] = z.dict(z.object(columns)).default({}).volatile();
+      fields[repeat.order] = z.array(z.string()).default([]).volatile();
+      leaves.add(fields[repeat.rows]);
+      leaves.add(fields[repeat.order]);
     }
   }
   return object(fields);

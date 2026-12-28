@@ -1,6 +1,7 @@
 export interface Item {
   id: string;
   label: string;
+  display?: string;
   description?: string;
   when?: string;
 }

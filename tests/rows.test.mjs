@@ -1,0 +1,187 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createEditor, hostForm, callbackForm } from "dslyx/settings";
+import { scenarioForm } from "../playground/sample.mjs";
+import { createConfig } from "../src/schema.mjs";
+import z from "@deepseek-ai/schemastery";
+
+const weight = {
+  id: "weight",
+  label: "Weight",
+  type: "number",
+  min: 1,
+  max: 99,
+  default: 10,
+  binding: { key: "limit", path: ["amount"] },
+};
+const group = {
+  id: "rules",
+  label: "Rules",
+  repeat: { rows: "byId", order: "order" },
+  items: [weight],
+};
+const base = { byId: {}, order: [] };
+const setup = (form) => createEditor({ form, fields: [], groups: [group] });
+
+test("repeated fields are typed and volatile only at the two storage roots", () => {
+  const schema = createConfig(z, [group]);
+  assert.deepEqual(schema({}).byId.get(), {});
+  assert.deepEqual(schema({}).order.get(), []);
+  assert.throws(() => schema({ byId: { A: { amount: 111 } } }), /amount/);
+  assert.throws(() => createConfig(z, [group], { order: z.string() }), /collision/);
+  assert.throws(
+    () => createConfig(z, [{ ...group, repeat: { rows: "x", order: "x" } }]),
+    /storage/,
+  );
+});
+
+test("move, insert, validate, cancel, restore and delete by stable key in one revision", async () => {
+  const raw = scenarioForm("normal", base);
+  const requests = [];
+  const form = hostForm("plugin", {
+    ...raw,
+    mutate(ops, revision) {
+      requests.push([ops, revision]);
+      return raw.mutate(ops, revision);
+    },
+  });
+  let editor = setup(form);
+  const a = editor.addRow("rules"),
+    b = editor.addRow("rules");
+  const first = editor.target("weight", a),
+    second = editor.target("weight", b);
+  editor.set(first, 101);
+  editor.set(second, 24);
+  editor.moveRow("rules", b, a);
+  const c = editor.addRow("rules", a);
+  assert.deepEqual(
+    editor.rows("rules").map((r) => r.key),
+    [b, c, a],
+  );
+  assert.equal(editor.getSnapshot().errors[editor.locate(first)], "range");
+  assert.equal(await editor.save(), "refused");
+  assert.equal(requests.length, 0);
+  editor.set(first, 42);
+  assert.equal(await editor.save(), "applied");
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0][1], 1);
+  editor.dispose();
+  editor = setup(form);
+  assert.equal(editor.read(first), 42);
+  assert.equal(editor.read(second), 24);
+  editor.removeRow("rules", a);
+  editor.discard();
+  assert.equal(editor.read(first), 42);
+  editor.moveRow("rules", a, b);
+  editor.removeRow("rules", c);
+  editor.unset(second);
+  assert.equal(await editor.save(), "applied");
+  assert.deepEqual(raw.getSnapshot().value.order, [a, b]);
+  assert.equal(Object.hasOwn(raw.getSnapshot().value.byId, c), false);
+  assert.equal(editor.read(second), 10);
+  assert.equal(editor.read(first), 42);
+  assert.ok(
+    requests[1][0].some((op) => op.op === "unset" && op.path.join("/") === "byId/" + b + "/amount"),
+  );
+  assert.throws(() => editor.set(editor.target("weight", c), 21), /Inactive|Unknown/);
+  editor.dispose();
+});
+
+test("inherited rows can be reordered and edited but never deleted", async () => {
+  const raw = scenarioForm("normal", {
+    byId: { A: { amount: 14 }, B: { amount: 18 } },
+    order: ["A", "B"],
+  });
+  const editor = setup(hostForm("plugin", raw));
+  assert.throws(() => editor.removeRow("rules", "A"), /inherited/);
+  editor.moveRow("rules", "B", "A");
+  editor.set(editor.target("weight", "A"), 20);
+  assert.equal(await editor.save(), "applied");
+  assert.throws(() => editor.removeRow("rules", "A"), /inherited/);
+  editor.unset(editor.target("weight", "A"));
+  assert.equal(await editor.save(), "applied");
+  assert.equal(editor.read(editor.target("weight", "A")), 14);
+  assert.equal(editor.read(editor.target("weight", "B")), 18);
+  editor.dispose();
+});
+
+test("ambiguous or unkeyed orders disable writes", () => {
+  for (const order of [["A", "A"], [], ["C"], [1], null]) {
+    const editor = setup(
+      hostForm("plugin", scenarioForm("normal", { order, byId: { A: { amount: 10 } } })),
+    );
+    assert.equal(editor.getSnapshot().writable, false);
+    assert.throws(() => editor.addRow("rules"));
+    editor.dispose();
+  }
+});
+
+test("external deletion cannot be undone by a pending edit or stale ordering", async () => {
+  let writes = 0;
+  const value = { byId: { A: { amount: 10 }, B: { amount: 11 } }, order: ["A", "B"] };
+  const initial = { status: "ready", revision: 1, writable: true, base, user: value, value };
+  const form = callbackForm("plugin", initial, async () => {
+    writes++;
+    return { outcome: "refused" };
+  });
+  const editor = setup(form);
+  const target = editor.target("weight", "A");
+  editor.set(target, 20);
+  const updated = { byId: { B: { amount: 11 } }, order: ["B"] };
+  form.accept({ ...initial, value: updated, user: updated, revision: 2 });
+  const state = editor.getSnapshot();
+  assert.ok(state.conflict);
+  editor.rebase(state, [{ target, action: "keep" }]);
+  assert.equal(await editor.save(), "refused");
+  assert.equal(writes, 0);
+  assert.equal(editor.read(target), 20);
+  editor.dispose();
+});
+
+test("cancelling a new row releases its controls without altering other drafts", async () => {
+  const form = hostForm("plugin", scenarioForm("normal", base));
+  const editor = setup(form);
+  const before = editor.fields.size;
+  const a = editor.addRow("rules");
+  editor.set(editor.target("weight", a), 28);
+  const b = editor.addRow("rules", a);
+  editor.set(editor.target("weight", b), 123);
+  editor.removeRow("rules", b);
+  assert.equal(editor.fields.size, before + 1);
+  assert.equal(editor.getSnapshot().canSave, true);
+  assert.equal(editor.read(editor.target("weight", a)), 28);
+  editor.discard();
+  assert.equal(editor.fields.size, before);
+  assert.deepEqual(editor.rows("rules"), []);
+  assert.equal(await editor.save(), "refused");
+  editor.dispose();
+});
+
+test("a staged order cannot overwrite a concurrent membership change", async () => {
+  const form = hostForm(
+    "plugin",
+    scenarioForm("normal", { byId: { A: { amount: 10 }, B: { amount: 11 } }, order: ["A", "B"] }),
+  );
+  const a = setup(form),
+    b = setup(form);
+  a.moveRow("rules", "B", "A");
+  const key = b.addRow("rules", "A");
+  assert.equal(await b.save(), "applied");
+  const review = a.getSnapshot();
+  assert.equal(review.conflict, true);
+  assert.equal(
+    a.rebase(
+      review,
+      review.changes.map(({ target }) => ({ target, action: "keep" })),
+    ),
+    false,
+  );
+  assert.equal(await a.save(), "refused");
+  a.discard();
+  assert.deepEqual(
+    a.rows("rules").map((r) => r.key),
+    [key, "A", "B"],
+  );
+  a.dispose();
+  b.dispose();
+});

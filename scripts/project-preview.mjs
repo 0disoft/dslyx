@@ -135,6 +135,63 @@ export async function projectPreview(root) {
     await click("읽기 전용");
     await tab("Advanced");
     assert.ok(await field("Extra").isDisabled());
+    await click("정상");
+    const group = {
+      id: "weights",
+      label: "Weights",
+      repeat: { rows: "byId", order: "rowOrder" },
+      items: [
+        {
+          id: "weight",
+          label: "Weight",
+          binding: { key: "weight", path: ["amount"] },
+          type: "number",
+          min: 1,
+          max: 99,
+          default: 10,
+        },
+      ],
+    };
+    writeFileSync(definition, changed.replace("]);", JSON.stringify(group) + "]);"));
+    await tab("Weights");
+    await button("Add row").click();
+    const cells = frame.getByRole("spinbutton", { name: /^Weight ·/ });
+    const firstId = await cells.first().getAttribute("id");
+    await cells.first().fill("110");
+    await button("Add row").click();
+    await cells.nth(1).fill("24");
+    const firstLabel = await frame
+      .locator("label")
+      .filter({ hasText: /^Weight ·/ })
+      .first()
+      .textContent();
+    await frame
+      .getByRole("button", { name: /^Move down/ })
+      .first()
+      .click();
+    assert.equal(await cells.nth(1).getAttribute("id"), firstId);
+    assert.equal(await cells.nth(1).getAttribute("aria-invalid"), "true");
+    await tab("General");
+    await button(firstLabel).click();
+    assert.ok(await cells.nth(1).evaluate((el) => el === document.activeElement));
+    await tab("General");
+    const search = frame.getByRole("combobox", { name: "Search" });
+    await search.fill(firstLabel);
+    await search.press("Enter");
+    assert.ok(await cells.nth(1).evaluate((el) => el === document.activeElement));
+    await cells.nth(1).fill("42");
+    await button("Apply").click();
+    await button("Apply").waitFor({ state: "detached" });
+    await frame
+      .getByRole("button", { name: /^Remove ·/ })
+      .first()
+      .click();
+    await button("Apply").click();
+    await button("Apply").waitFor({ state: "detached" });
+    assert.equal(await cells.count(), 1);
+    assert.equal(await cells.first().inputValue(), "42");
+    assert.ok(await frame.locator("body").evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+    console.log("320px stable row focus, validation, search, reorder, save and removal passed");
     assert.deepEqual(errors, []);
     assert.deepEqual(external, []);
     console.log(

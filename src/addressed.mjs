@@ -1,4 +1,5 @@
-import { at, bindings, project } from "./bindings.mjs";
+import { rowBindings, validateGroups } from "./rows.mjs";
+import { at, bindings, identity, project } from "./bindings.mjs";
 
 function scope(namespace) {
   if (typeof namespace !== "string" || !namespace.trim())
@@ -80,50 +81,79 @@ export function adaptFlatForm(namespace, form) {
   };
 }
 
-export function bindForm(form, input) {
+export function bindForm(form, input, groups = []) {
   const namespace = scope(form.namespace);
   if (typeof form.commit !== "function") throw Error("Pass hostForm or callbackForm");
   const fields = input.map((f) => ({ ...f, binding: structuredClone(f.binding) }));
-  const { byId, resolve } = bindings(fields);
+  const { byId } = bindings(fields);
   const targets = new Map();
-  for (const {
-    id,
-    binding: { key, row, path },
-  } of fields) {
+  const ids = new Map();
+  function register(field) {
+    const {
+      id,
+      binding: { key, row, path },
+    } = field;
     if (form.flatOnly && (row !== undefined || path.length !== 1))
       throw Error("Flat adapter cannot write nested settings");
+    const ref = identity(field.binding);
+    if (ids.has(ref) || targets.has(id)) throw Error("Duplicate row target: " + id);
+    ids.set(ref, id);
+    byId.set(id, field);
     targets.set(id, Object.freeze({ namespace, key, ...(row === undefined ? {} : { row }) }));
   }
+  for (const field of fields) register(field);
+  if (groups.length && form.flatOnly) throw Error("Flat adapter cannot edit rows");
+  validateGroups(fields, groups);
+  const rows = groups.length
+    ? rowBindings(groups, register, (id) => {
+        ids.delete(identity(targets.get(id)));
+        targets.delete(id);
+        byId.delete(id);
+      })
+    : undefined;
   function locate(target) {
     if (target?.namespace !== namespace) throw Error("Expected target in namespace " + namespace);
-    return resolve(target).id;
+    const id = ids.get(identity(target));
+    if (id === undefined) throw Error("Unknown target: " + identity(target));
+    return id;
   }
   return {
     targets,
+    byId,
+    rows,
     locate,
     subscribe: (fn) => form.subscribe(fn),
     getSnapshot() {
       const view = form.getSnapshot();
-      return {
+      const valid = !rows || rows.sync(view);
+      const all = rows ? [...byId.values()] : fields;
+      const projected = {
         ...view,
-        value: view.value == null ? undefined : project(view.value, fields),
-        user: project(view.user, fields),
-        base: project(view.base, fields),
+        value: view.value == null ? undefined : project(view.value, all),
+        user: project(view.user, all),
+        base: project(view.base, all),
       };
+      if (!valid)
+        return { ...projected, status: "invalid-rows", writable: false, value: undefined };
+      if (rows && view.status === "ready") rows.project(projected);
+      return projected;
     },
     mutate(ops, revision) {
-      const operations = ops.map((op) => {
-        const id = op.path[0];
-        return { ...op, target: targets.get(id), path: [...byId.get(id).binding.path] };
-      });
-      // A fixed row disappearing is a conflict, never an implicit insert.
       const current = form.getSnapshot();
       if (current.status !== "ready" || !current.writable || current.revision !== revision)
         return "refused";
-      for (const { target, path } of operations) {
-        if (target.row === undefined) continue;
-        const row = at(current.value, path.slice(0, -1));
-        if (!row || typeof row !== "object" || Array.isArray(row)) return "refused";
+      const operations = rows ? rows.operations(current, ops, targets) : [];
+      if (!operations) return "refused";
+      for (const op of ops) {
+        const id = op.path[0];
+        if (rows?.order(id)) continue;
+        const target = targets.get(id);
+        const path = [...byId.get(id).binding.path];
+        if (target.row !== undefined && !rows?.cells.has(id)) {
+          const row = at(current.value, path.slice(0, -1));
+          if (!row || typeof row !== "object" || Array.isArray(row)) return "refused";
+        }
+        operations.push({ ...op, target, path });
       }
       return form.commit({ operations, revision });
     },

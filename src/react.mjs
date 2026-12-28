@@ -181,7 +181,7 @@ export function createSettingsUI(React) {
             },
             store.t(result.category.label),
             " › ",
-            store.t(result.item.label),
+            result.item.display ?? store.t(result.item.label),
           ),
         ),
       ),
@@ -189,10 +189,13 @@ export function createSettingsUI(React) {
     );
   }
 
-  function SettingsPage({ page, store, version, flags, renderItem, actions }) {
+  function SettingsPage({ page, store, version, flags, renderItem, actions, expand = undefined }) {
     const { locale } = useLanguage(store);
     const prefix = React.useId();
-    const categories = visibleCategories(page, flags);
+    const categories = visibleCategories(
+      expand ? { ...page, categories: page.categories.map(expand) } : page,
+      flags,
+    );
     const [selected, select] = React.useState(null);
     const current = categories.find((c) => c.id === selected) ?? categories[0];
     const multiple = categories.length > 1;
@@ -285,7 +288,11 @@ export function createSettingsUI(React) {
               h(
                 "div",
                 null,
-                h("label", { htmlFor: rowId(item.id) + "-control" }, store.t(item.label)),
+                h(
+                  "label",
+                  { htmlFor: rowId(item.id) + "-control" },
+                  item.display ?? store.t(item.label),
+                ),
                 item.description && h("small", null, store.t(item.description)),
               ),
               renderItem?.({ item, category, store, controlId: rowId(item.id) + "-control" }),
@@ -297,9 +304,9 @@ export function createSettingsUI(React) {
     );
   }
 
-  function registerPages(ctx, { pages, store, version, options }) {
+  function registerPages(ctx, { pages, store, version, options, expand = undefined }) {
     for (const [index, page] of definePages(pages).entries()) {
-      const view = () => h(SettingsPage, { ...options?.(page), page, store, version });
+      const view = () => h(SettingsPage, { ...options?.(page), page, store, version, expand });
       ctx.slots.inject("settings.section", () =>
         ctx.slots.register(
           {

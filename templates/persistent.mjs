@@ -14,7 +14,7 @@ export function mount(ctx, React, id, namespace = id) {
     categories,
     messages,
     (props) => {
-      const key = props.item.id;
+      const key = props.item.sourceId ?? props.item.id;
       if (Object.hasOwn(renderers, key))
         return React.createElement(renderers[key], { ...props, React });
     },

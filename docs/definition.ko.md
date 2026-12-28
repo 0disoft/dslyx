@@ -1,5 +1,7 @@
 # 12단계 · 신규 settings 프로젝트의 공통 설정 정의
 
+[1.1 반복 설정과 기존 프로젝트 호환성](rows.ko.md)
+
 현재 체크아웃에서 `node bin/dslyx.mjs create ../dsh-demo --template settings`를 실행한다. 생성된 폴더에서 의존성을 설치하고 `npm run build`로 검사와 빌드를 수행한다. 11단계에서 보관한 RC3 압축 파일은 이 변경 이전의 후보이므로 예전 템플릿을 생성한다.
 
 신규 프로젝트에서 `npm run typecheck`를 실행하면 [필드 ID, 값, 선택지와 번역 키](types.ko.md)를 검사한다. 생성된 `dslyx/vendor/contract.d.mts`가 실제 정의를 참조하므로 정의를 바꿔도 별도 생성 명령이 필요 없다.

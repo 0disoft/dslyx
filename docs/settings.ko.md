@@ -1,5 +1,7 @@
 # 5단계 · 설정 검증과 저장
 
+[1.1 반복 설정과 기존 프로젝트 호환성](rows.ko.md)
+
 [편집기](../src/settings.mjs) · [React 컨트롤](../src/form-ui.mjs) · [문체 설정 예제](../fixtures/editor/client.js) · [격리 브라우저 검증](../scripts/settings.mjs)
 
 ## 화면 연결

@@ -128,6 +128,19 @@ export interface EditorState extends Omit<FlatState, "changes" | "failure"> {
   })[];
   failure?: { id: string | null; code: "refused" | "unknown" };
 }
+export interface RepeatGroup {
+  id: string;
+  label: string;
+  repeat: { rows: string; order: string };
+  items: readonly (BoundField & { default: unknown })[];
+}
+export interface RowEditor extends Editor {
+  rows(group: string): readonly { key: string; removable: boolean }[];
+  addRow(group: string, before?: string): string;
+  removeRow(group: string, key: string): void;
+  moveRow(group: string, key: string, before?: string): void;
+  target(id: string, row?: string): Target;
+}
 export interface Editor {
   fields: ReadonlyMap<string, BoundField>;
   getSnapshot(): EditorState;
@@ -145,6 +158,12 @@ export interface Editor {
   ): boolean;
   dispose(): void;
 }
+export function createEditor(options: {
+  form: Adapter;
+  fields: readonly BoundField[];
+  groups: readonly RepeatGroup[];
+  mode?: "staged";
+}): RowEditor;
 export function createEditor(options: {
   form: Adapter;
   fields: readonly BoundField[];

@@ -44,6 +44,7 @@ export function searchItems(categories, query, translate) {
   return categories.flatMap((category) =>
     category.items.flatMap((item) => {
       const fields = [category.id, translate(category.label), item.id, translate(item.label)];
+      if (item.display) fields.push(item.display);
       if (item.description) fields.push(translate(item.description));
       const text = normalize(fields.join(" "));
       return terms.every((term) => text.includes(term)) ? [{ category, item }] : [];

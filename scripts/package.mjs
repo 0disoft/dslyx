@@ -162,10 +162,25 @@ async function lifecycle(host, dir) {
     default: 10,
     binding: { key: "limit", row, path: ["rulesById", row, "limit"] },
   }));
-  const original = initial.replace(
-    '{ id: "note",',
-    rows.map((f) => JSON.stringify(f) + ",").join("") + '{ id: "note",',
-  );
+  const repeat = {
+    id: "rules",
+    label: "Rules",
+    repeat: { rows: "entries", order: "entryOrder" },
+    items: [
+      {
+        id: "weight",
+        label: "Weight",
+        type: "number",
+        binding: { key: "weight", path: ["weight"] },
+        min: 1,
+        max: 99,
+        default: 10,
+      },
+    ],
+  };
+  const original = initial
+    .replace("]);", " " + JSON.stringify(repeat) + "]);")
+    .replace('{ id: "note",', rows.map((f) => JSON.stringify(f) + ",").join("") + '{ id: "note",');
   assert.notEqual(initial, original);
   writeFileSync(definition, original);
   npm(plugin, "run", "build");
@@ -186,6 +201,47 @@ async function lifecycle(host, dir) {
         }
         await entry.first().click();
         const panel = dialog.locator(".dslyx-page");
+        if (phase !== "save") {
+          const tab = (name) => panel.getByRole("tab", { name, exact: true }).click();
+          await tab("Rules");
+          const inputs = panel.getByRole("spinbutton", { name: /^Weight/ });
+          const apply = async () => {
+            await button("Apply").click();
+            await button("Apply").waitFor({ state: "detached" });
+          };
+          if (phase === "restart") {
+            await button("Add row").click();
+            await inputs.nth(0).fill("12");
+            await button("Add row").click();
+            await inputs.nth(1).fill("34");
+            await panel
+              .getByRole("button", { name: /^Move up/ })
+              .nth(1)
+              .click();
+            assert.equal(await inputs.first().inputValue(), "34");
+            await apply();
+          } else if (phase === "inherit") {
+            assert.equal(await inputs.nth(0).inputValue(), "34");
+            assert.equal(await inputs.nth(1).inputValue(), "12");
+            await panel
+              .getByRole("button", { name: /^Use inherited value · Weight ·/ })
+              .first()
+              .click();
+            await apply();
+            assert.equal(await inputs.first().inputValue(), "10");
+            assert.equal(await inputs.nth(1).inputValue(), "12");
+            await panel
+              .getByRole("button", { name: /^Remove ·/ })
+              .first()
+              .click();
+            await apply();
+          } else {
+            assert.equal(await inputs.first().inputValue(), "12");
+            assert.equal(await inputs.count(), 1);
+            console.log("Row insert, reorder, remove and restart passed");
+          }
+          await tab("General");
+        }
         const mode = panel.getByLabel("Mode", { exact: true });
         await panel.locator("select[id]:enabled").first().waitFor();
         if (phase === "save") {

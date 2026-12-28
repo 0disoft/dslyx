@@ -19,8 +19,10 @@ type Item = Named & { binding: Ref & { path: readonly [string, ...string[]] } } 
     | { type: "text"; default: string; maxLength?: number; required?: boolean }
     | { type: "select"; default: string; options: readonly [Option, ...Option[]] }
   );
-export type Category = Named & { items: readonly Item[] };
+export type Category = Named & { repeat?: { rows: string; order: string }; items: readonly Item[] };
 
+type Group = Extract<(typeof categories)[number], { repeat: unknown }>;
+type DynamicId = Group["items"][number]["id"];
 type Field = (typeof categories)[number]["items"][number];
 export type FieldId = Field["id"];
 export type Choice<Id extends FieldId> =
@@ -41,12 +43,25 @@ export type Values = {
 
 export type Target<K extends FieldId = FieldId> = {
   [I in K]: { namespace: string } & Pick<Extract<Field, { id: I }>["binding"], "key"> &
-    (Extract<Field, { id: I }>["binding"] extends { row: infer R } ? { row: R } : { row?: never });
+    (I extends DynamicId
+      ? { row: string }
+      : Extract<Field, { id: I }>["binding"] extends { row: infer R }
+        ? { row: R }
+        : { row?: never });
 }[K];
 export type Setting = { [K in FieldId]: [target: Target<K>, value: Values[K]] }[FieldId];
 type Outcome = "applied" | "refused" | "unknown";
-export type SettingsEditor = {
-  target<K extends FieldId>(id: K): Target<K>;
+type RowEditor = [Group] extends [never]
+  ? {}
+  : {
+      target<K extends DynamicId>(id: K, row: string): Target<K>;
+      rows(group: Group["id"]): readonly { key: string; removable: boolean }[];
+      addRow(group: Group["id"], before?: string): string;
+      moveRow(group: Group["id"], key: string, before?: string): void;
+      removeRow(group: Group["id"], key: string): void;
+    };
+export type SettingsEditor = RowEditor & {
+  target<K extends Exclude<FieldId, DynamicId>>(id: K): Target<K>;
   read<T extends Target>(
     target: T,
   ): { [K in FieldId]: T extends Target<K> ? Values[K] : never }[FieldId] | undefined;
