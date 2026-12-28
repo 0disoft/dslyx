@@ -1,13 +1,15 @@
-# dslyx 0.1.0-rc.2 검증 및 유지보수
+# dslyx 0.1.0-rc.3 검증 및 유지보수
 
-비공개 후보 패키지다. 아래 지원 표는 직접 확인한 웹 환경에 한정한다.
+11단계 비공개 후보 패키지다. 10단계 [RC2 점검표](audit.ko.md)는 커밋 `8e331e2`의 기록이다. RC3 확인에는 해당 후보의 무결성 값과 소스 커밋이 일치하는 검증 기록을 사용한다.
+
+## 검증 범위
 
 |운영체제|Node · npm|DSH 웹|검증 결과|
 |---|---|---|---|
 |Linux x64|26.15.1 · 12.2.3|0.4.0-alpha.1|설치, 생성, 검사, 빌드, 설정 저장, 재시작, 제거 통과|
 |Linux x64|26.15.1 · 12.2.3|0.4.0-rc.1|동일 절차 통과|
 
-Chrome 159에서 확인했다. Windows와 macOS는 미검증이다. [CI](../.github/workflows/package.yml)는 세 OS에서 패키지 설치, 실행 파일, 모듈 여섯 개, Playground 번들, 템플릿 세 종류의 검사와 빌드, CLI 제거를 검사한다. 실제 DSH 실행은 CLI 경로를 넘긴 로컬 검사에서 수행한다. 데스크톱 앱과 다른 호스트 버전은 검증하지 않았다.
+Chrome 159에서 확인했다. Windows와 macOS는 미검증이다. [CI](../.github/workflows/package.yml)는 세 OS에서 단위 테스트와 타입 검사를 거쳐 패키지 설치, 실행 파일, 모듈 여섯 개, Playground 번들, 템플릿 세 종류의 검사와 빌드, CLI 제거를 검사한다. 실제 DSH 실행은 CLI 경로를 넘긴 로컬 검사에서 수행한다. 데스크톱 앱과 다른 호스트 버전은 검증하지 않았다.
 
 ## 빠른 시작
 
@@ -15,7 +17,7 @@ Chrome 159에서 확인했다. Windows와 macOS는 미검증이다. [CI](../.git
 
 ```sh
 npm init -y
-npm install --save-dev --ignore-scripts ./dslyx-0.1.0-rc.2.tgz
+npm install --save-dev --ignore-scripts ./dslyx-0.1.0-rc.3.tgz
 npm exec --offline -- dslyx create dsh-demo --template settings
 npm exec --offline -- dslyx check dsh-demo --json
 cd dsh-demo
@@ -29,7 +31,13 @@ npm run build
 
 저장소에서 `npm ci --ignore-scripts`, `npm run typecheck`, `npm test`, `npm run test:package -- /path/to/alpha/dsh /path/to/rc/dsh` 순서로 실행한다. CLI 경로는 신뢰하는 설치본을 사용한다. [검사기](../scripts/package.mjs)는 공백이 있는 임시 경로에서 압축 파일을 설치한다. 설치한 CLI로 생성한 플러그인을 임시 웹 프로필에 연결하고 Limit 값을 10에서 42로 바꾼다. 호스트 프로세스와 브라우저를 새로 시작해 값을 확인하고, 프로필의 번들 등록과 링크를 제거한 뒤 세 번째로 시작해 설정 항목이 사라졌는지 확인한다. 마지막으로 CLI를 제거한다. 제품 프로필의 저장 데이터를 삭제하는 동작은 검사하지 않는다.
 
-성공하면 검사한 파일과 npm 무결성 값이 담긴 receipt.json이 artifacts/release 폴더에 남는다. 검사용 스크립트와 테스트는 압축 파일에 넣지 않는다. 개발용 예제 링크는 원본 저장소에서 연다.
+검사에 성공하면 `artifacts/release/<버전>/<커밋 앞 12자리>/<플랫폼>-<아키텍처>-<모드>/`에 검사한 압축 파일과 `receipt.json`이 남는다. Git 체크아웃에서 실행하며 후보 기록은 `clean: true`인 경우만 사용한다. 기록에는 전체 커밋, 파일별 경로·바이트 수, SHA-512 무결성 값, OS·아키텍처, Node·npm, 호스트 수와 버전을 담는다. 기존 RC2의 파일과 영수증은 그대로 둔다.
+
+- `package`는 호스트 없이 패키지 설치, CLI, 공개 모듈, 타입, 미리보기 번들 응답, 세 템플릿 빌드와 제거를 검사한다. 패키지 CI에서는 영수증만 산출물로 보관한다.
+- `hosts`는 같은 검사에 지정한 DSH별 저장·재시작·제거를 추가한다. 호스트 없는 실행이 실제 저장 검증을 대체하지 않는다.
+- 별도 [시각 CI](../.github/workflows/visual.yml)는 Linux에서 단위 테스트와 화면 검사를 실행한다. 이 결과는 설치한 호스트의 지원 범위를 넓히지 않는다.
+
+ 검사용 스크립트와 테스트는 압축 파일에 넣지 않는다. 개발용 예제 링크는 원본 저장소에서 연다.
 
 ## 업그레이드와 복구
 

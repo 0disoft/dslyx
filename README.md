@@ -2,7 +2,7 @@
 
 A toolkit in development for multilingual settings pages in DeepSeek Harness plugins.
 
-Version 0.1.0-rc.2 is a private Linux-tested candidate. Windows and macOS checks are pending. No npm release has been published.
+Version 0.1.0-rc.3 is a private Linux-tested candidate. Windows and macOS checks are pending. No npm release has been published.
 
 [API reference](docs/api.md) · [Agent examples](docs/agent-examples.md) · [Support matrix and recovery guide](docs/release.ko.md) · [License review](NOTICE.md)
 
@@ -12,7 +12,7 @@ In an empty project with the trusted archive and Node 26, run the following comm
 
 ```sh
 npm init -y
-npm install --save-dev --ignore-scripts ./dslyx-0.1.0-rc.2.tgz
+npm install --save-dev --ignore-scripts ./dslyx-0.1.0-rc.3.tgz
 npm exec --offline -- dslyx create dsh-demo --template settings
 npm exec --offline -- dslyx check dsh-demo
 cd dsh-demo
@@ -20,7 +20,7 @@ npm install --ignore-scripts
 npm run build
 ```
 
-To produce the tested archive from a checkout, install dependencies and run `npm run test:package`. Pass trusted DSH CLI paths after `--` to include host persistence and removal. Find the archive and integrity record under `artifacts/release/`.
+To produce the tested archive from a checkout, install dependencies and run `npm run test:package`. Pass trusted DSH CLI paths after `--` to include host persistence and removal. Find the archive and receipt under `artifacts/release/<version>/<commit-prefix>/<platform>-<arch>-<mode>/`. The `package` run checks the installed CLI, exports, preview assets and generated projects. The `hosts` run also checks the DSH versions listed in the receipt. Use a clean Git checkout for release evidence.
 
 Run `npm run typecheck` and `npm test` from the checkout after installing dependencies. The installed-archive test also checks a strict TypeScript consumer. React adapter users need React 19 types.
 
@@ -47,7 +47,7 @@ node bin/dslyx.mjs add ../dsh-existing --feature settings
 node bin/dslyx.mjs add ../dsh-existing --feature settings --write
 ```
 
-Choose `check`, `language`, `settings`, `list` or `custom`. Conflicts block all planned writes. Existing client code and package metadata stay untouched. For a panel, import `mount` from the generated module and call `mount(ctx, React, NAME)` inside the client’s `apply`. Supply the slots and locale services and include the settings UI plugin in the client manifest.
+Choose `check`, `language`, `settings`, `list` or `custom`. Conflicts block all planned writes. If a write fails, the CLI attempts to remove files it just created and empty directories it added. Check any reported leftovers before retrying. Existing client code and package metadata stay untouched. For a panel, import `mount` from the generated module and call `mount(ctx, React, NAME)` inside the client’s `apply`. Supply the slots and locale services and include the settings UI plugin in the client manifest.
 
 [Integration steps and measurements](docs/starters.ko.md) · [Executable create-dsh-kit example](scripts/starters.mjs)
 

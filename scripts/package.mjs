@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { once } from "node:events";
 import {
   mkdirSync,
@@ -12,7 +13,7 @@ import {
   unlinkSync,
 } from "node:fs";
 import { join, resolve } from "node:path";
-import { tmpdir } from "node:os";
+import { release, tmpdir } from "node:os";
 import { createInterface } from "node:readline";
 import { runWeb } from "./host.mjs";
 
@@ -97,9 +98,17 @@ async function lifecycle(host, dir) {
   }
 }
 try {
+  const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
+  const commit = git("rev-parse", "HEAD");
+  const clean = !git("status", "--porcelain");
   const output = JSON.parse(npm(process.cwd(), "pack", "--pack-destination", root, "--json"));
   const pack = output.dslyx ?? output[0];
   assert.ok(!pack.files.some((f) => /^(tests|fixtures|scripts|artifacts|node_modules)\//.test(f.path)));
+  const archive = readFileSync(join(root, pack.filename));
+  assert.equal(archive.length, pack.size);
+  assert.equal("sha512-" + createHash("sha512").update(archive).digest("base64"), pack.integrity);
+  const manifest = JSON.parse(readFileSync("package.json", "utf8"));
+  assert.equal(pack.version, manifest.version);
   console.log(pack.filename, pack.size, "bytes");
   writeFileSync(join(root, "package.json"), '{"private":true}');
   npm(root, "install", join(root, pack.filename));
@@ -156,25 +165,49 @@ try {
     assert.ok(readFileSync(join(dir, "lib/client.js"), "utf8").includes("__ModuleLoader__"));
   }
   console.log("Installed package, exports, preview, checker and 3 builds passed");
-  for (const [i, path] of process.argv.slice(2).entries())
-    await lifecycle(resolve(path), join(root, "host" + i));
+  const hostVersions = [];
+  for (const [i, path] of process.argv.slice(2).entries()) {
+    const host = resolve(path);
+    const version = execFileSync(host, ["--version"], {
+      cwd: root,
+      env: { HOME: root, PATH: process.env.PATH },
+      encoding: "utf8",
+    }).trim();
+    await lifecycle(host, join(root, "host" + i));
+    hostVersions.push(version);
+  }
   npm(root, "uninstall", "dslyx");
   assert.ok(!existsSync(cli) && !existsSync(bin));
   console.log("CLI removed");
-  const target = resolve("artifacts/release");
+  const mode = hostVersions.length ? "hosts" : "package";
+  const target = resolve(
+    "artifacts/release",
+    pack.version,
+    commit.slice(0, 12),
+    [process.platform, process.arch, mode].join("-"),
+  );
+  console.log("Verified candidate:", target);
   mkdirSync(target, { recursive: true });
   copyFileSync(join(root, pack.filename), join(target, pack.filename));
   writeFileSync(
     join(target, "receipt.json"),
     JSON.stringify(
       {
+        commit,
+        clean,
+        version: pack.version,
         filename: pack.filename,
+        files: pack.files.map(({ path, size }) => ({ path, size })),
         integrity: pack.integrity,
         size: pack.size,
         platform: process.platform,
         arch: process.arch,
         node: process.version,
-        hosts: process.argv.slice(2).length,
+        osRelease: release(),
+        npm: node(root, process.env.npm_execpath, "--version").trim(),
+        mode,
+        hosts: hostVersions.length,
+        hostVersions,
       },
       null,
       2,

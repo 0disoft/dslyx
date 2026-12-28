@@ -1,4 +1,4 @@
-# dslyx API · 0.1.0-rc.2
+# dslyx API · 0.1.0-rc.3
 
 ES modules, Node 26 for the CLI. Browser modules use the React instance supplied by the DSH shell. The Playground installs a separate React runtime for local use.
 
