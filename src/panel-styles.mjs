@@ -1,8 +1,10 @@
 const panelStyles = `
 :is(.dslyx-page,.dslyx-starter){--dslyx-accent:light-dark(#006b56,#75e3c2);--dslyx-active:color-mix(in srgb,var(--dslyx-accent) 12%,transparent);--rule:color-mix(in srgb,currentColor 14%,transparent);--wash:color-mix(in srgb,currentColor 6%,transparent);box-sizing:border-box;max-width:100%;color:inherit;font:inherit;padding:clamp(12px,3%,28px);overflow-wrap:anywhere;min-width:0;line-height:1.5;container-type:inline-size}
 :is(.dslyx-page,.dslyx-starter) :focus-visible{outline:2px solid var(--dslyx-accent);outline-offset:2px}
+.dslyx-head,.dslyx-starter>.dslyx-title{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding-bottom:14px;border-bottom:1px solid var(--rule);margin-bottom:16px}
 :is(.dslyx-head,.dslyx-title) h2{margin:0;font-size:1.45em;letter-spacing:-.025em}
 :is(.dslyx-page,.dslyx-starter) :is(select,input[role=combobox],input[type=number],input[type=text]),.dslyx-list input,.dslyx-starter textarea{border:0;border-radius:6px;padding:8px 10px;background:var(--wash);min-height:38px;color:inherit;font:inherit;box-sizing:border-box;min-width:0;max-width:100%}
+@container (max-width:410px){:is(.dslyx-head,.dslyx-title) select{width:100%}.dslyx-head,.dslyx-starter>.dslyx-title{gap:8px;margin-bottom:12px}}
 `;
 
 export function withPanelStyles(css) {

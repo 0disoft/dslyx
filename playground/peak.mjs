@@ -28,12 +28,16 @@ const clock = (t) => pad(Math.floor(t / 60)) + ":" + pad(t % 60);
 const hour = (h) => clock(h * 60);
 const periods = (r) => r.periods.map(([a, b]) => hour(a) + "–" + hour(b));
 const covers = ([a, b], t) => t >= a * 60 && t < b * 60;
-export function nextBoundary(rate, time) {
+function boundaryMinutes(rate, time) {
   for (const [start, end] of rate.periods) {
-    if (time < start * 60) return hour(start);
-    if (time < end * 60) return hour(end);
+    if (time < start * 60) return start * 60;
+    if (time < end * 60) return end * 60;
   }
-  return hour(rate.periods[0][0]) + " (+1)";
+  return rate.periods[0][0] * 60 + 1440;
+}
+export function nextBoundary(rate, time) {
+  const n = boundaryMinutes(rate, time);
+  return n > 1440 ? clock(n - 1440) + " (+1)" : clock(n);
 }
 
 export function createPeak(React) {
@@ -41,7 +45,26 @@ export function createPeak(React) {
   return function Peak({ words }) {
     const [time, change] = React.useState(now);
     const [index, select] = React.useState(2);
-    const selected = rates[index];
+    const [filter, setFilter] = React.useState("all");
+    const [map, showMap] = React.useState(false);
+    const [drag, setDrag] = React.useState(null);
+    const anchor = drag ?? time;
+    const rows = React.useMemo(
+      () =>
+        rates
+          .map((r, i) => ({
+            r,
+            i,
+            at: boundaryMinutes(r, anchor),
+            peak: r.periods.some((p) => covers(p, anchor)),
+          }))
+          .filter((x) => filter === "all" || x.peak === (filter === "endPeak"))
+          .sort((a, b) => a.at - b.at),
+      [anchor, filter],
+    );
+    const active = rows.find((row) => row.i === index) ?? rows[0];
+    const selected = active?.r;
+    const first = rows[0]?.r;
     const busy = (r) => r.periods.some((p) => covers(p, time));
     const count = rates.filter(busy).length;
     const intervals = (r) =>
@@ -58,7 +81,7 @@ export function createPeak(React) {
     }
     return h(
       "div",
-      { className: "rates", style: { "--cursor": time / 14.4 + "%" } },
+      { className: "rates", "data-map": map, style: { "--cursor": time / 14.4 + "%" } },
       h(
         "div",
         { className: "rate-summary" },
@@ -69,6 +92,17 @@ export function createPeak(React) {
           h("small", null, rates.length),
         ),
         h("strong", null, clock(time)),
+        h("input", {
+          type: "range",
+          min: 0,
+          max: 1435,
+          step: 5,
+          value: time,
+          "aria-label": words.peakHours,
+          "aria-valuetext": clock(time),
+          onChange: (e) => change(+e.target.value),
+        }),
+
         h(
           "span",
           null,
@@ -80,125 +114,166 @@ export function createPeak(React) {
       ),
       h(
         "div",
-        { className: "rate-detail", "aria-live": "polite" },
-        h("strong", null, selected.name),
+        { className: "schedule-tools" },
         h(
-          "span",
-          null,
-          time === now
-            ? words.currentRate + " " + selected.mult + "×"
-            : clock(time) + " · " + (busy(selected) ? words.peak : words.standard),
-        ),
-        h(
-          "span",
-          null,
-          words.nextChange +
-            " " +
-            nextBoundary(selected, time) +
-            " → " +
-            (busy(selected) ? words.standard : words.peak),
-        ),
-        h("span", null, words.peakHours + " " + periods(selected).join(" · ")),
-      ),
-      h(
-        "table",
-        { "aria-label": words.comparison },
-        h(
-          "thead",
-          null,
-          h(
-            "tr",
-            null,
-            h("th", { scope: "col" }, words.provider),
+          "div",
+          { role: "group", "aria-label": words.nextChange },
+          ...["all", "endPeak", "startPeak"].map((k) =>
             h(
-              "th",
-              { scope: "col" },
-              h(
-                "div",
-                { className: "scale" },
-                h("span", null, words.peakHours),
-                h(
-                  "div",
-                  { "aria-hidden": true },
-                  ...[0, 6, 12, 18, 24].map((n) => h("span", { key: n }, pad(n))),
-                ),
-                h("input", {
-                  type: "range",
-                  min: 0,
-                  max: 1435,
-                  step: 5,
-                  value: time,
-                  "aria-label": words.peakHours,
-                  "aria-valuetext": clock(time),
-                  onChange: (e) => change(+e.target.value),
-                }),
-              ),
+              "button",
+              { key: k, type: "button", "aria-pressed": filter === k, onClick: () => setFilter(k) },
+              words[k],
             ),
-            h("th", { scope: "col" }, time === now ? words.currentRate : clock(time)),
-            h("th", { scope: "col" }, words.nextChange),
           ),
         ),
         h(
-          "tbody",
-          null,
-          rates.map((r, i) =>
+          "button",
+          {
+            type: "button",
+            className: "map-toggle",
+            "aria-pressed": map,
+            onClick: () => showMap(!map),
+          },
+          words.peakHours,
+        ),
+        first &&
+          h(
+            "button",
+            {
+              type: "button",
+              className: "jump",
+              onClick: () => change(boundaryMinutes(first, time) % 1440),
+            },
+            words.nextChange +
+              " · " +
+              (boundaryMinutes(first, time) - time) +
+              " " +
+              words.minutes +
+              " → " +
+              nextBoundary(first, time),
+          ),
+      ),
+      selected &&
+        h(
+          "div",
+          { className: "rate-detail", "aria-live": "polite" },
+          h("strong", null, selected.name),
+          h(
+            "span",
+            null,
+            time === now
+              ? words.currentRate + " " + selected.mult + "×"
+              : clock(time) + " · " + (busy(selected) ? words.peak : words.standard),
+          ),
+          h(
+            "span",
+            null,
+            words.nextChange +
+              " " +
+              nextBoundary(selected, time) +
+              " → " +
+              (busy(selected) ? words.standard : words.peak),
+          ),
+          h("span", null, words.peakHours + " " + periods(selected).join(" · ")),
+        ),
+      !selected
+        ? h("p", { className: "empty" }, words.empty)
+        : h(
+            "table",
+            { "aria-label": words.comparison },
             h(
-              "tr",
-              { key: r.name, "data-selected": index === i },
+              "thead",
+              null,
               h(
-                "td",
+                "tr",
                 null,
+                h("th", { scope: "col" }, words.provider),
                 h(
-                  "button",
-                  { type: "button", "aria-pressed": index === i, onClick: () => select(i) },
-                  r.name,
-                ),
-              ),
-              h(
-                "td",
-                null,
-                h(
-                  "button",
-                  {
-                    className: "timeline",
-                    type: "button",
-                    "aria-label": r.name + " · " + words.peakHours + " " + periods(r).join(", "),
-                    onPointerDown: (e) => {
-                      e.currentTarget.setPointerCapture(e.pointerId);
-                      select(i);
-                      seek(e);
-                    },
-                    onPointerMove: (e) => {
-                      if (e.currentTarget.hasPointerCapture(e.pointerId)) seek(e);
-                    },
-                    onClick: (e) => {
-                      select(i);
-                      if (e.detail) seek(e);
-                    },
-                  },
-                  ...r.periods.map(([a, b]) =>
-                    h("i", {
-                      key: a,
-                      "data-active": covers([a, b], time),
-                      style: { left: (a / 24) * 100 + "%", width: ((b - a) / 24) * 100 + "%" },
-                    }),
+                  "th",
+                  { scope: "col" },
+                  h(
+                    "div",
+                    { className: "scale" },
+                    h("span", null, words.peakHours),
+                    h(
+                      "div",
+                      { "aria-hidden": true },
+                      ...[0, 6, 12, 18, 24].map((n) => h("span", { key: n }, pad(n))),
+                    ),
                   ),
                 ),
-                intervals(r),
+                h("th", { scope: "col" }, time === now ? words.currentRate : clock(time)),
+                h("th", { scope: "col" }, words.nextChange),
               ),
-              h(
-                "td",
-                {
-                  "data-label": time === now ? words.currentRate : clock(time),
-                  className: busy(r) ? "high" : "low",
-                },
-                time === now ? r.mult + "×" : busy(r) ? words.peak : words.standard,
+            ),
+            h(
+              "tbody",
+              null,
+              rows.map(({ r, i, at }, j) =>
+                h(
+                  "tr",
+                  {
+                    key: r.name,
+                    "data-selected": active.i === i,
+                    "data-group": !j || rows[j - 1].at !== at || drag !== null,
+                  },
+                  h(
+                    "td",
+                    null,
+                    h(
+                      "button",
+                      { type: "button", "aria-pressed": active.i === i, onClick: () => select(i) },
+                      r.name,
+                    ),
+                  ),
+                  h(
+                    "td",
+                    null,
+                    h(
+                      "button",
+                      {
+                        className: "timeline",
+                        type: "button",
+                        "aria-label":
+                          r.name + " · " + words.peakHours + " " + periods(r).join(", "),
+                        onPointerDown: (e) => {
+                          setDrag(time);
+                          e.currentTarget.setPointerCapture(e.pointerId);
+                          select(i);
+                          seek(e);
+                        },
+                        onLostPointerCapture: () => setDrag(null),
+                        onPointerMove: (e) => {
+                          if (e.currentTarget.hasPointerCapture(e.pointerId)) seek(e);
+                        },
+                        onClick: (e) => {
+                          select(i);
+                        },
+                      },
+                      ...r.periods.map(([a, b]) =>
+                        h("i", {
+                          key: a,
+                          "data-active": covers([a, b], time),
+                          style: { left: (a / 24) * 100 + "%", width: ((b - a) / 24) * 100 + "%" },
+                        }),
+                      ),
+                    ),
+                    intervals(r),
+                  ),
+                  h(
+                    "td",
+                    {
+                      "data-label": time === now ? words.currentRate : clock(time),
+                      className: busy(r) ? "high" : "low",
+                      "data-next": busy(r) ? words.standard : words.peak,
+                    },
+                    time === now ? r.mult + "×" : busy(r) ? words.peak : words.standard,
+                  ),
+                  h("td", { "data-label": words.nextChange }, nextBoundary(r, time)),
+                ),
               ),
-              h("td", { "data-label": words.nextChange }, nextBoundary(r, time)),
             ),
           ),
-        ),
-      ),
       h("small", { className: "rate-note" }, words.currentRate + " — " + clock(now) + " UTC+9"),
     );
   };

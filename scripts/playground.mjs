@@ -55,6 +55,16 @@ async function mock(root) {
     await visible("MOCK · UTC+9");
     const reference = await sample(preview);
     const axis = preview.getByRole("slider");
+    const filter = (name) => preview.getByRole("button", { name, exact: true }).click();
+    await filter("피크 종료");
+    assert.equal(await preview.locator("tbody tr").count(), 5);
+    await preview.locator(".jump").click();
+    assert.equal(await axis.inputValue(), "600");
+    await filter("피크 시작");
+    assert.equal(await preview.locator("tbody tr").count(), 7);
+    await filter("전체");
+    await filter("현재로");
+    assert.deepEqual(await preview.locator("tbody td").allTextContents(), reference);
     await axis.press("ArrowRight");
     assert.equal(await axis.getAttribute("aria-valuetext"), "09:25");
     await preview.getByRole("button", { name: "현재로" }).click();
@@ -98,10 +108,24 @@ async function mock(root) {
     await click("재실행");
     await preview.getByRole("switch", { checked: true }).waitFor();
     assert.deepEqual(await preview.locator("tbody td").allTextContents(), reference);
+    const ruler = page.getByRole("separator", { name: "미리보기 너비" });
+    await ruler.press("Home");
+    assert.equal(await axis.inputValue(), "560");
+    assert.equal(await ruler.getAttribute("aria-valuenow"), "320");
+    await ruler.press("Shift+ArrowRight");
+    assert.equal(await ruler.getAttribute("aria-valuenow"), "330");
+    const handle = await ruler.boundingBox();
+    await page.mouse.move(handle.x + 10, handle.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(handle.x + 45, handle.y + 10);
+    await page.mouse.up();
+    assert.equal(await ruler.getAttribute("aria-valuenow"), "400");
     await page.getByLabel("너비", { exact: true }).selectOption("360");
     await click("다크 테마");
     await preview.locator("[data-theme=dark]").waitFor();
     assert.equal(await page.locator("iframe").evaluate((el) => el.clientWidth), 360);
+    assert.equal(await preview.locator(".timeline").first().isVisible(), false);
+    await preview.locator(".map-toggle").click();
     await page.getByLabel("언어").selectOption("de");
     await visible("Tarifvergleich");
     assert.ok(await preview.locator("body").evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
@@ -220,6 +244,8 @@ async function mock(root) {
     assert.equal(page.url(), link);
     assert.ok(await page.getByRole("slider", { name: "패널 너비" }).isVisible());
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await preview.locator(".map-toggle").click();
+    await preview.locator(".timeline").first().waitFor();
     assert.equal(await preview.locator(".intervals span").count(), 24);
     const labels = await preview
       .locator("tbody tr:first-child [data-label]")

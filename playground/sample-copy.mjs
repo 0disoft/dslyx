@@ -1,5 +1,9 @@
 export const sampleCopy = {
   ko: {
+    all: "전체",
+    endPeak: "피크 종료",
+    startPeak: "피크 시작",
+    minutes: "분 후",
     comparison: "요금 비교",
     provider: "공급자",
     currentRate: "현재 요금",
@@ -26,6 +30,10 @@ export const sampleCopy = {
     },
   },
   en: {
+    all: "All",
+    endPeak: "Peak ends",
+    startPeak: "Peak starts",
+    minutes: "min",
     comparison: "Rate comparison",
     provider: "Provider",
     currentRate: "Current rate",
@@ -52,6 +60,10 @@ export const sampleCopy = {
     },
   },
   zh: {
+    all: "全部",
+    endPeak: "高峰结束",
+    startPeak: "高峰开始",
+    minutes: "分钟后",
     comparison: "费率比较",
     provider: "供应商",
     currentRate: "当前费率",
@@ -70,6 +82,10 @@ export const sampleCopy = {
     selectText: "选择文本",
   },
   ja: {
+    all: "すべて",
+    endPeak: "ピーク終了",
+    startPeak: "ピーク開始",
+    minutes: "分後",
     comparison: "料金比較",
     provider: "プロバイダー",
     currentRate: "現在の料金",
@@ -88,6 +104,10 @@ export const sampleCopy = {
     selectText: "本文を選択",
   },
   es: {
+    all: "Todos",
+    endPeak: "Fin de pico",
+    startPeak: "Inicio de pico",
+    minutes: "min",
     comparison: "Comparar tarifas",
     provider: "Proveedor",
     currentRate: "Tarifa actual",
@@ -106,6 +126,10 @@ export const sampleCopy = {
     selectText: "Seleccionar texto",
   },
   fr: {
+    all: "Tous",
+    endPeak: "Fin de pointe",
+    startPeak: "Début de pointe",
+    minutes: "min",
     comparison: "Comparatif des tarifs",
     provider: "Fournisseur",
     currentRate: "Tarif actuel",
@@ -124,6 +148,10 @@ export const sampleCopy = {
     selectText: "Sélectionner le texte",
   },
   de: {
+    all: "Alle",
+    endPeak: "Spitzenende",
+    startPeak: "Spitzenbeginn",
+    minutes: "Min.",
     comparison: "Tarifvergleich",
     provider: "Anbieter",
     currentRate: "Aktueller Tarif",
@@ -142,6 +170,10 @@ export const sampleCopy = {
     selectText: "Text markieren",
   },
   ru: {
+    all: "Все",
+    endPeak: "Конец пика",
+    startPeak: "Начало пика",
+    minutes: "мин",
     comparison: "Сравнение тарифов",
     provider: "Поставщик",
     currentRate: "Текущий тариф",
@@ -160,6 +192,10 @@ export const sampleCopy = {
     selectText: "Выделить текст",
   },
   pt: {
+    all: "Todos",
+    endPeak: "Fim do pico",
+    startPeak: "Início do pico",
+    minutes: "min",
     comparison: "Comparar tarifas",
     provider: "Provedor",
     currentRate: "Tarifa atual",
@@ -178,6 +214,10 @@ export const sampleCopy = {
     selectText: "Selecionar texto",
   },
   hi: {
+    all: "सभी",
+    endPeak: "पीक समाप्त",
+    startPeak: "पीक आरंभ",
+    minutes: "मिनट बाद",
     comparison: "दर तुलना",
     provider: "प्रदाता",
     currentRate: "वर्तमान दर",

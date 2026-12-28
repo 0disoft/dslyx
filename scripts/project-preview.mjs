@@ -65,6 +65,8 @@ export async function projectPreview(root) {
     assert.equal(await field("Extra").inputValue(), "seed");
     await field("Extra").fill("private-draft");
     await field("Limit").fill("72");
+    await frame.locator("[role=tab][data-changed]").filter({ hasText: "Advanced" }).waitFor();
+    assert.equal(await frame.locator(".dslyx-row[data-changed]").count(), 2);
     await page.getByLabel("언어").selectOption("ko");
     await page.getByLabel("너비", { exact: true }).selectOption("320");
     await click("다크 테마");
@@ -91,6 +93,7 @@ export async function projectPreview(root) {
     await page.getByLabel("언어").selectOption("en");
     await button("Apply").click();
     await button("Use inherited value · Extra").waitFor();
+    assert.equal(await frame.locator("[role=tab][data-changed]").count(), 0);
     await button("Use inherited value · Limit").click();
     await button("Apply").click();
     await button("Use inherited value · Limit").waitFor({ state: "detached" });

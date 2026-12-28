@@ -29,6 +29,7 @@ export function mount(ctx, React, id) {
     const [read, setRead] = React.useState(false);
     const [label, edit, preview, unit, hint] = labels[store.getSnapshot().locale] ?? labels.en;
     const ref = React.useRef(null);
+    const hintId = React.useId();
     return h(
       "div",
       { className: "dslyx-draft" },
@@ -48,23 +49,29 @@ export function mount(ctx, React, id) {
           },
           edit,
         ),
-        h("button", { type: "button", "aria-pressed": read, onClick: () => setRead(true) }, preview),
+        h(
+          "button",
+          { type: "button", "aria-pressed": read, onClick: () => setRead(true) },
+          preview,
+        ),
+      ),
+      h(
+        "div",
+        { className: "dslyx-caption" },
+        h("span", { id: hintId }, hint),
+        h("span", null, count + " " + unit),
       ),
       h("textarea", {
         ref,
         hidden: read,
         rows: 9,
         "aria-label": label,
+        "aria-describedby": hintId,
         value: text,
         onChange: (e) => update(e.target.value),
       }),
-      read && h("div", { className: "dslyx-reading", tabIndex: 0, "aria-label": preview }, text || "—"),
-      h(
-        "div",
-        { className: "dslyx-caption" },
-        h("span", null, hint),
-        h("span", null, count + " " + unit),
-      ),
+      read &&
+        h("div", { className: "dslyx-reading", tabIndex: 0, "aria-label": preview }, text || "—"),
     );
   }
   custom(ctx, React, id, Body);

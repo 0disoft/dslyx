@@ -24,33 +24,36 @@ export function settings(ctx, React, id, { categories, messages, renderItem }) {
 }
 
 export const starterStyles = /* @__PURE__ */ withPanelStyles(`
-.dslyx-starter>.dslyx-title{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding-bottom:16px;border-bottom:1px solid var(--rule);margin-bottom:18px}
-.dslyx-starter textarea[hidden]{display:none}
 .dslyx-tools,.dslyx-caption{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin-block:12px}
 .dslyx-tools strong,.dslyx-caption span:first-child{margin-inline-end:auto}
 .dslyx-tools button{font:inherit;font-size:.9em;border:0;background:transparent;color:inherit;cursor:pointer;padding:7px 12px;border-radius:6px}
 .dslyx-tools button:hover{background:var(--wash)}
 .dslyx-tools button[aria-pressed=true]{background:var(--dslyx-active);color:var(--dslyx-accent);font-weight:650}
-.dslyx-caption{font-size:.85em;font-variant-numeric:tabular-nums;opacity:.85}
-.dslyx-reading{min-height:12em;padding:18px 0;white-space:pre-wrap;line-height:1.85;border-block:1px solid var(--rule);max-width:70ch;margin-inline:auto}
-.dslyx-starter textarea{display:block;width:100%;min-height:12em;resize:vertical;line-height:1.65;padding:16px}
-.dslyx-list{display:grid;grid-template-columns:minmax(0,36%) minmax(0,1fr);gap:14px 22px}
-.dslyx-list .dslyx-tools{grid-column:1/-1;margin:0;flex-wrap:nowrap}
+.dslyx-draft{max-width:72ch;margin-inline:auto}
+.dslyx-caption{font-size:.88em;font-variant-numeric:tabular-nums;border-top:1px solid var(--rule);padding-top:10px;gap:4px 10px}
+.dslyx-caption span:last-child{font-weight:650;color:var(--dslyx-accent)}
+.dslyx-reading,.dslyx-starter .dslyx-draft textarea:not([hidden]){display:block;box-sizing:border-box;width:100%;min-height:16em;line-height:1.8;padding:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.dslyx-reading{border-block:1px solid var(--rule)}
+.dslyx-starter .dslyx-draft textarea:not([hidden]){resize:vertical}
+.dslyx-starter textarea[hidden]{display:none}
+.dslyx-list{display:grid;grid-template-columns:minmax(0,35%) minmax(0,1fr);grid-template-rows:auto 1fr;gap:10px 22px}
+.dslyx-list .dslyx-tools{grid-column:1;margin:0;flex-wrap:nowrap;gap:7px}
+.dslyx-list [role=status]{grid-column:1/-1;margin:0;padding-block:12px}
 .dslyx-list input{flex:1}
 .dslyx-tools output{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:.9em}
 .dslyx-list li{list-style:none}
-.dslyx-list ul{margin:0;padding:0;list-style:none;max-height:20em;overflow:auto}
+.dslyx-list ul{grid-column:1;margin:0;padding:0;overscroll-behavior:contain;list-style:none;max-height:20em;overflow:auto}
 .dslyx-list button{width:100%;color:inherit;font:inherit;cursor:pointer;padding:10px 12px;background:none;border:0;border-radius:6px;text-align:start;overflow-wrap:anywhere}
 .dslyx-list button:focus-visible{outline-offset:-2px}
 .dslyx-list button:hover{background:var(--wash)}
 .dslyx-list button[aria-pressed=true]{background:var(--dslyx-active);color:var(--dslyx-accent);font-weight:650}
-.dslyx-list article{border-inline-start:1px solid var(--rule);padding:6px 0 6px 22px;line-height:1.65}
-.dslyx-list article h3{margin:0 0 8px;font-size:1.12em}
-.dslyx-list article p{margin:0;line-height:1.6}
+.dslyx-list article{grid-area:1/2/3/3;border-inline-start:1px solid var(--rule);padding:6px 0 6px 22px;line-height:1.65}
+.dslyx-list article h3{margin:0 0 10px;font-size:1.3em;letter-spacing:-.025em;line-height:1.3}
+.dslyx-list article p{margin:0;line-height:1.7;white-space:pre-wrap;max-width:64ch}
 @container(max-width:440px){
 .dslyx-list{grid-template-columns:minmax(0,1fr)}
 .dslyx-list ul{max-height:10em}
-.dslyx-list article{border:none;border-top:1px solid var(--rule);padding:14px 0}
+.dslyx-list article{grid-area:auto;border:none;border-top:1px solid var(--rule);padding:14px 0}
 }
 `);
 
@@ -98,8 +101,8 @@ export function listBody(React, rows) {
       () => (term ? rows.filter((row) => row.title.toLowerCase().includes(term)) : rows),
       [term],
     );
-    const selected = filtered.includes(choice) ? choice : filtered[0];
-    const index = filtered.indexOf(selected);
+    const index = filtered.length ? Math.max(0, filtered.indexOf(choice)) : -1;
+    const selected = filtered[index];
     function navigate(event) {
       if (
         event.nativeEvent.isComposing ||
@@ -224,8 +227,21 @@ export function persistent(
     actions: ({ locate }) => React.createElement(Review, { editor, store, locate, conflictReview }),
   };
   function useConditionalOptions() {
-    const flags = useEditor(editor).values;
-    return { ...controls, flags };
+    const { values: flags, changes } = useEditor(editor);
+    return { ...controls, flags, changed: new Set(changes.map((c) => c.id)) };
+  }
+  // A flat form needs a page render only when membership of the draft changes.
+  let draft = new Set();
+  function draftIds() {
+    const { changes } = editor.getSnapshot();
+    if (draft.size !== changes.length || changes.some(({ id }) => !draft.has(id))) {
+      draft = new Set(changes.map(({ id }) => id));
+    }
+    return draft;
+  }
+  function useFlatOptions() {
+    const changed = React.useSyncExternalStore(editor.subscribe, draftIds, draftIds);
+    return { ...controls, changed };
   }
   const conditional = categories.some(
     (c) => c.repeat || c.when || c.items.some((item) => item.when),
@@ -233,7 +249,7 @@ export function persistent(
   createSettingsUI(React).registerPages(ctx, {
     pages: [{ id, label: id, categories }],
     store,
-    options: conditional ? useConditionalOptions : () => controls,
+    options: conditional ? useConditionalOptions : useFlatOptions,
     expand: categories.some((c) => c.repeat)
       ? (category) => expandRows(category, editor, store)
       : undefined,

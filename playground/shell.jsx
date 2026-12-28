@@ -7,6 +7,7 @@ import "./shell.css";
 const icons = {
   peak: "M2 12h5l3-9 4 18 3-9h5",
   breeder: "M12 21V10M12 16Q3 16 3 7Q12 7 12 16M12 12Q12 3 21 3Q21 12 12 12",
+  resize: "M2 12h20M7 7l-5 5 5 5m10-10 5 5-5 5",
   reset: "M4 5v6h6M4 11a8 8 0 1 1 2 7",
   link: "M10 14l4-4M8 11l-2 2a4 4 0 1 0 6 6l2-2M16 13l2-2a4 4 0 1 0-6-6l-2 2",
   sun: "M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5",
@@ -65,6 +66,61 @@ function load() {
     return [];
   }
 }
+function WidthRuler({ actual, requested, change }) {
+  const drag = useRef(null);
+  function setWidth(value) {
+    const width = Math.max(320, Math.min(1200, Math.round(value)));
+    if (width !== requested) change({ width });
+  }
+  return (
+    <div className="measure" style={{ width: actual }}>
+      <span />
+      <strong>{actual} px</strong>
+      {actual < requested && <small>요청 {requested} px · 화면에 맞춤</small>}
+      <span />
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="미리보기 너비"
+        aria-controls="preview-panel"
+        aria-valuemin={320}
+        aria-valuemax={1200}
+        aria-valuenow={requested}
+        aria-valuetext={requested + " px"}
+        tabIndex={0}
+        title="드래그 또는 좌우 방향키로 너비 조절 · Shift로 10px씩 이동"
+        onPointerDown={(e) => {
+          if (!e.isPrimary || e.button !== 0) return;
+          drag.current = { x: e.clientX, width: actual };
+          e.currentTarget.setPointerCapture(e.pointerId);
+        }}
+        onPointerMove={(e) => {
+          if (drag.current && e.currentTarget.hasPointerCapture(e.pointerId)) {
+            setWidth(drag.current.width + 2 * (e.clientX - drag.current.x));
+          }
+        }}
+        onLostPointerCapture={() => {
+          drag.current = null;
+        }}
+        onKeyDown={(e) => {
+          const step = e.shiftKey ? 10 : 1;
+          const targets = {
+            ArrowLeft: requested - step,
+            ArrowRight: requested + step,
+            Home: 320,
+            End: 1200,
+          };
+          if (!Object.hasOwn(targets, e.key)) return;
+          e.preventDefault();
+          setWidth(targets[e.key]);
+        }}
+      >
+        <Icon id="resize" />
+      </div>
+    </div>
+  );
+}
+
 function App() {
   const [s, set] = useState(read),
     [saved, save] = useState(load),
@@ -75,6 +131,10 @@ function App() {
   const canvas = useRef(null),
     frame = useRef(null);
   const id = encode(s);
+  const widths = useMemo(
+    () => [...new Set([320, 360, 480, 640, 760, 960, 1200, s.width])].sort((a, b) => a - b),
+    [s.width],
+  );
   const bookmarks = useMemo(
     () => saved.map((item) => ({ item, v: parseState(item, !!CUSTOM) })),
     [saved],
@@ -210,13 +270,11 @@ function App() {
               value={s.width}
               onChange={(e) => update({ width: +e.target.value })}
             >
-              {[...new Set([320, 360, 480, 640, 760, 960, 1200, s.width])]
-                .sort((a, b) => a - b)
-                .map((n) => (
-                  <option value={n} key={n}>
-                    {n} px
-                  </option>
-                ))}
+              {widths.map((n) => (
+                <option value={n} key={n}>
+                  {n} px
+                </option>
+              ))}
             </select>
           </label>
           <input
@@ -300,12 +358,7 @@ function App() {
       <main>
         <div ref={canvas} className="canvas" data-theme={s.theme}>
           {issue && <pre role="alert">{issue}</pre>}
-          <div className="measure" style={{ width: actual }}>
-            <span />
-            <strong>{actual} px</strong>
-            {actual < s.width && <small>요청 {s.width} px · 화면에 맞춤</small>}
-            <span />
-          </div>
+          <WidthRuler actual={actual} requested={s.width} change={update} />
           {DSLYX_PROJECT && s.example === "custom" && (
             <div className="tip" role="note" style={{ width: actual }}>
               {DSLYX_KIT ? (
@@ -328,6 +381,7 @@ function App() {
             </div>
           )}
           <iframe
+            id="preview-panel"
             sandbox="allow-scripts"
             ref={frame}
             key={run}

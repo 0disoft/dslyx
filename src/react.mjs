@@ -1,3 +1,4 @@
+import { orderId } from "./rows.mjs";
 import { withPanelStyles } from "./panel-styles.mjs";
 import { definePages, visibleCategories, searchItems, moveIndex } from "./pages.mjs";
 import { languages } from "./messages.mjs";
@@ -52,15 +53,16 @@ const styles = /* @__PURE__ */ withPanelStyles(`
 .dslyx-page button{border:0;border-radius:7px;padding:8px 14px;background:var(--wash);font-weight:550}
 .dslyx-page button:disabled{cursor:default;opacity:.55}
 .dslyx-page :is(button:not(:disabled),select):hover{background:var(--rule)}
-.dslyx-head,.dslyx-tabs,.dslyx-page .dslyx-actions,.dslyx-row{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px}
-.dslyx-head{justify-content:space-between}
+.dslyx-tabs,.dslyx-page .dslyx-actions,.dslyx-row{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px}
 .dslyx-head small,.dslyx-row small{font-size:.88em;opacity:.8;font-weight:400}
-.dslyx-navigation{display:flex;flex-wrap:wrap;align-items:start;gap:10px 20px;margin:20px 0 2px}
+.dslyx-navigation{display:flex;flex-wrap:wrap;align-items:start;gap:10px 20px;margin:0 0 6px}
 .dslyx-search{flex:1 1 13em;min-width:0}
 .dslyx-search [role=status]{font-size:.85em;margin-top:6px}
-.dslyx-tabs{flex:2 1 16em;gap:4px 22px;border-bottom:1px solid var(--rule)}
-.dslyx-tabs button{background:transparent;border-radius:0;padding:9px 0 10px;opacity:.8}
-.dslyx-tabs button[aria-selected=true]{font-weight:650;color:var(--dslyx-accent);box-shadow:inset 0 -2px currentColor;opacity:1}
+.dslyx-tabs{flex:2 1 16em;gap:4px 6px}
+.dslyx-tabs button{background:transparent;padding:9px 13px;opacity:.85}
+.dslyx-tabs button[aria-selected=true]{font-weight:650;color:var(--dslyx-accent);background:var(--dslyx-active);opacity:1}
+.dslyx-tabs button[data-changed]::after,.dslyx-row[data-changed]>div:first-child label::after{content:"";display:inline-block;margin-inline-start:.5em;width:.45em;height:.45em;border-radius:50%;background:var(--dslyx-accent);vertical-align:middle}
+.dslyx-page .dslyx-actions:has(.dslyx-change){border-top:2px solid var(--dslyx-accent);padding-block-start:10px}
 .dslyx-page input[role=combobox]{width:100%;padding:9px 12px}
 .dslyx-page [role=listbox]{max-height:14em;overflow:auto;overscroll-behavior:contain}
 .dslyx-page [role=option][aria-selected=true]{color:var(--dslyx-accent);font-weight:650}
@@ -106,7 +108,6 @@ const styles = /* @__PURE__ */ withPanelStyles(`
  .dslyx-comparison{display:grid;grid-template-columns:44% minmax(0,1fr);align-items:baseline;gap:8px}
  .dslyx-field:not(:has(input[type=checkbox])){width:100%;justify-content:flex-start}
  .dslyx-field [role=alert]{text-align:start}
- .dslyx-head select{width:100%}
  .dslyx-navigation{margin:10px 0 0}
  .dslyx-row{gap:6px 10px}
  .dslyx-field>input:not([type=checkbox]),.dslyx-field>select{flex:1 1 8em;min-width:0}
@@ -217,7 +218,16 @@ export function createSettingsUI(React) {
     );
   }
 
-  function SettingsPage({ page, store, version, flags, renderItem, actions, expand = undefined }) {
+  function SettingsPage({
+    page,
+    store,
+    version,
+    flags,
+    renderItem,
+    actions,
+    expand = undefined,
+    changed = undefined,
+  }) {
     const { locale } = useLanguage(store);
     const prefix = React.useId();
     const categories = visibleCategories(
@@ -284,6 +294,11 @@ export function createSettingsUI(React) {
                   key: category.id,
                   "aria-controls": panelId(category.id),
                   "aria-selected": current.id === category.id,
+                  "data-changed":
+                    (changed &&
+                      (changed.has(orderId(category)) ||
+                        category.items.some((item) => changed.has(item.id)))) ||
+                    undefined,
                   tabIndex: current.id === category.id ? 0 : -1,
                   onClick: () => select(category.id),
                   onKeyDown: (e) => onTab(e, index),
@@ -311,6 +326,7 @@ export function createSettingsUI(React) {
                 key: item.id,
                 id: rowId(item.id),
                 className: "dslyx-row",
+                "data-changed": changed?.has(item.id) || undefined,
                 tabIndex: -1,
               },
               h(

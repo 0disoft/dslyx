@@ -75,6 +75,8 @@ npm run dev
 
 Open [the local Playground](http://127.0.0.1:5173/) to try the sample rate table and status summary. Choose a language, width, theme and scenario. Save a preset locally or copy the URL. Replay starts a clean panel.
 
+Drag the right end of the ruler or focus it and use the arrow keys. Hold Shift for 10 px steps. Peak Guard groups providers by their next rate change. Filter by peak start or end, then jump to the next transition. In a narrow preview, select **Peak hours** to show all timelines. In a generated settings project, dots mark unsaved fields and their tabs.
+
 To open a trusted settings project, run `npm run dev -- ../dsh-example` or `dslyx dev ../dsh-example`. The Playground loads the project's settings module and field definitions in the preview frame. Changes are saved in memory only. Verify DSH registration, permissions and persistence separately.
 
 For your own trusted React component, run `npm run dev -- ./Preview.jsx --port 5174`. Export the component as default. A changed bundle reloads the page. Identical rebuilds preserve edits. The preview uses synthetic data in an isolated frame. Run `npm run test:playground` to exercise the local workflow in Chrome.
