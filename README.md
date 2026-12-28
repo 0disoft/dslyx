@@ -2,7 +2,22 @@
 
 A toolkit in development for multilingual settings pages in DeepSeek Harness plugins.
 
-Stage 6 connects settings, sidebar views and composer controls to the DSH web client. The checker and client modules are available from this checkout. No npm release has been published.
+Stage 7 adds a local Playground with repeatable settings scenarios. The checker and client modules are available from this checkout. No npm release has been published.
+
+## Preview a settings panel
+
+```sh
+npm ci --ignore-scripts
+npm run dev
+```
+
+Open [the local Playground](http://127.0.0.1:5173/) to try the sample rate table and status summary. Choose a language, width, theme and scenario. Save a preset locally or copy the URL. Replay starts a clean panel.
+
+For your own trusted React component, run `npm run dev -- ./Preview.jsx --port 5174`. Export the component as default. Source changes trigger a rebuild and a page reload. The preview uses synthetic data in an isolated frame. Run `npm run test:playground` to exercise the local workflow in Chrome.
+
+![Playground with a Korean rate table](docs/playground.png)
+
+[Scenario guide and DSH comparison](docs/playground.ko.md)
 
 ## Connect existing plugins
 
@@ -137,6 +152,7 @@ npm run test:languages -- "$hosts/alpha/node_modules/.bin/dsh" "$hosts/rc/node_m
 npm run test:pages -- "$hosts/alpha/node_modules/.bin/dsh" "$hosts/rc/node_modules/.bin/dsh"
 npm run test:settings -- "$hosts/alpha/node_modules/.bin/dsh" "$hosts/rc/node_modules/.bin/dsh"
 npm run test:integration -- "$hosts/alpha/node_modules/.bin/dsh" "$hosts/rc/node_modules/.bin/dsh"
+npm run test:playground -- "$hosts/alpha/node_modules/.bin/dsh" "$hosts/rc/node_modules/.bin/dsh"
 ```
 
 You can also pass an existing CLI path such as `"$(command -v dsh)"`. Use only trusted executables. The runner creates temporary profiles under a fresh home directory, starts loopback web servers, opens headless Chrome and removes the profiles on completion. The two CLI installations remain available for subsequent runs.

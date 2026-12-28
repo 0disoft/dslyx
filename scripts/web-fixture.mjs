@@ -15,6 +15,7 @@ export async function fixture(dir, id, entry = "fixtures/languages/client.js") {
   );
   const { metafile } = await build({
     metafile: true,
+    loader: { ".css": "text" },
     entryPoints: [entry],
     bundle: true,
     define: { PLUGIN_ID: JSON.stringify(id) },

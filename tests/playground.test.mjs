@@ -1,0 +1,55 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { parseState, encode, scenarios } from "../playground/state.mjs";
+import { makeModel } from "../playground/sample.mjs";
+import { serve } from "../playground/server.mjs";
+
+test("a URL describes only the reproducible, bounded display state", () => {
+  const fallback = parseState("");
+  assert.deepEqual(
+    parseState("#width=-9&example=constructor&locale=test&theme=auto&scenario=__proto__"),
+    fallback,
+  );
+  assert.deepEqual(parseState("#example=custom&width=9999"), fallback);
+  assert.equal(parseState("#example=custom", true).example, "custom");
+  for (const scenario of Object.keys(scenarios)) {
+    const choice = { example: "breeder", locale: "hi", theme: "dark", width: 360, scenario };
+    assert.deepEqual(parseState("#" + encode(choice)), choice);
+  }
+});
+
+test("scenario replay always starts at the same revision without a saved draft", async () => {
+  for (const scenario of Object.keys(scenarios)) {
+    const a = makeModel(scenario);
+    const initial = a.getSnapshot();
+    a.set("enabled", false);
+    if (scenario === "readonly") assert.equal(a.getSnapshot().changes.length, 0);
+    else if (scenario === "error" || scenario === "conflict") {
+      assert.equal(await a.save(), false);
+      const state = a.getSnapshot();
+      assert.equal(state.conflict, scenario === "conflict");
+      if (state.conflict) assert.ok(a.rebase(state.currentRevision));
+      assert.ok(await a.save());
+    }
+    a.dispose();
+    const b = makeModel(scenario);
+    assert.deepEqual(b.getSnapshot(), initial);
+    b.dispose();
+  }
+});
+
+test("local preview serves built assets only and denies frame network access", async (t) => {
+  const server = await serve({ port: 0 });
+  t.after(() => server.close());
+  const get = (path, init) => fetch(server.url + path, init);
+  const frame = await get("preview");
+  assert.match(frame.headers.get("content-security-policy"), /connect-src 'none'/);
+  assert.match(frame.headers.get("content-security-policy"), /sandbox allow-scripts/);
+  assert.equal((await get("package.json")).status, 404);
+  assert.equal((await get("shell.js", { method: "POST" })).status, 403);
+  assert.equal(
+    (await get("preview.js", { headers: { Origin: "https://example.invalid" } })).status,
+    403,
+  );
+  assert.equal((await get("preview.js")).status, 200);
+});

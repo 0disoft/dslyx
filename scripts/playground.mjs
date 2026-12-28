@@ -1,0 +1,154 @@
+import { chromium } from "playwright-core";
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { homedir } from "node:os";
+import { execFileSync } from "node:child_process";
+import { serve } from "../playground/server.mjs";
+import { runWeb } from "./host.mjs";
+import { fixture } from "./web-fixture.mjs";
+
+async function sample(scope) {
+  await scope.getByRole("heading", { name: "Peak Guard" }).waitFor();
+  assert.equal(await scope.locator("tbody tr").count(), 12);
+  const result = await scope.locator("tbody td").allTextContents();
+  console.log(
+    "Table layout",
+    await scope
+      .locator(".rates")
+      .evaluate((node) => ({
+        width: node.clientWidth,
+        row: getComputedStyle(node.querySelector("tbody tr")).display,
+      })),
+  );
+  const toggle = scope.getByRole("switch", { name: "호출 보호" });
+  await toggle.click();
+  await scope.getByRole("button", { name: "적용", exact: true }).click();
+  await scope.getByText("저장됨", { exact: true }).waitFor();
+  assert.equal(await toggle.getAttribute("aria-checked"), "false");
+  return result;
+}
+async function mock(root) {
+  const entry = join(root, "example.jsx");
+  const example = (n) =>
+    "export default function Example({locale}){return <p>Test " + n + " {locale}</p>}";
+  writeFileSync(entry, example(1));
+  const server = await serve({ port: 0, entry });
+  let browser;
+  try {
+    browser = await chromium.launch({ channel: "chrome" });
+    const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
+    page.setDefaultTimeout(6000);
+    const external = [],
+      errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.route("**/*", (route) => {
+      if (route.request().url().startsWith(server.url)) return route.continue();
+      external.push(new URL(route.request().url()).origin);
+      return route.abort();
+    });
+    await page.goto(server.url + "#example=peak");
+    const preview = page.frameLocator("iframe");
+    const click = (name) => page.getByRole("button", { name, exact: true }).click();
+    const toggle = preview.getByRole("switch");
+    const visible = (t) => preview.getByText(t, { exact: true }).waitFor();
+    await visible("MOCK · UTC+9");
+    const reference = await sample(preview);
+    await click("재실행");
+    await preview.getByRole("switch", { checked: true }).waitFor();
+    assert.deepEqual(await preview.locator("tbody td").allTextContents(), reference);
+    await page.getByLabel("너비", { exact: true }).selectOption("360");
+    await click("다크 테마");
+    await preview.locator("[data-theme=dark]").waitFor();
+    assert.equal(await page.locator("iframe").evaluate((el) => el.clientWidth), 360);
+    await page.getByLabel("언어").selectOption("de");
+    await visible("Tarifvergleich");
+    assert.ok(await preview.locator("body").evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+    assert.ok(
+      await preview
+        .locator(".timeline")
+        .first()
+        .evaluate((el) => el.clientWidth > 100),
+    );
+    await click("현재 설정 저장");
+    const link = page.url();
+    await click("Breeder");
+    await visible("Breeder");
+    await page.locator(".saved button").first().click();
+    await visible("Tarifvergleich");
+    assert.equal(page.url(), link);
+    await page.reload();
+    await visible("Tarifvergleich");
+    await page.getByLabel("언어").selectOption("ko");
+    await click("빈 목록");
+    await visible("등록된 항목이 없습니다.");
+    await click("읽기 전용");
+    await visible("읽기 전용");
+    assert.ok(await toggle.isDisabled());
+    for (const scenario of ["느린 응답", "저장 오류", "저장 충돌"]) {
+      await click(scenario);
+      await preview.getByRole("switch", { checked: true, disabled: false }).click();
+      const apply = () => preview.getByRole("button", { name: "적용", exact: true }).click();
+      await apply();
+      if (scenario === "느린 응답") await visible("적용 중…");
+      if (scenario === "저장 오류") await preview.getByRole("button", { name: "다시 시도" }).click();
+      if (scenario === "저장 충돌") {
+        await preview.getByRole("button", { name: "초안 유지" }).click();
+        await apply();
+      }
+      await visible("저장됨");
+    }
+    await click("Breeder");
+    await visible("현재 지침");
+    for (const id of ["en", "zh", "ko", "ja", "es", "fr", "de", "ru", "pt", "hi"]) {
+      await page.getByLabel("언어").selectOption(id);
+      await preview.locator(".sample[lang=" + id + "]").waitFor();
+    }
+    await page.getByLabel("언어").selectOption("ko");
+    await click("example.jsx");
+    await visible("Test 1 ko");
+    await page.setViewportSize({ width: 390, height: 870 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    writeFileSync(entry, "export default (");
+    await page.getByRole("alert").waitFor();
+    writeFileSync(entry, example(2));
+    await visible("Test 2 ko");
+    assert.deepEqual(errors, []);
+    assert.deepEqual(external, []);
+    console.log("Mock: 6 scenarios, saved state, replay, custom live reload, 0 external requests");
+    return reference;
+  } finally {
+    await browser?.close();
+    await server.close();
+  }
+}
+const root = mkdtempSync(join(homedir(), ".dslyx-playground-"));
+try {
+  const reference = await mock(root);
+  for (const [i, file] of process.argv.slice(2).entries()) {
+    const cli = resolve(file);
+    const version = execFileSync(cli, ["--version"], {
+      encoding: "utf8",
+      cwd: root,
+      env: { HOME: root, PATH: process.env.PATH },
+    }).trim();
+    console.log(
+      version,
+      await runWeb(cli, join(root, String(i)), {
+        prepare: async (dir) => [await fixture(dir, "dslyx-preview", "fixtures/playground/client.js")],
+        async run({ page, button }) {
+          await button("Account menu").click();
+          await page.getByRole("menuitem", { name: /^Settings/ }).click();
+          await page.getByText("dslyx comparison", { exact: true }).click();
+          await page.getByText("DSH · TEST DATA").waitFor();
+          assert.deepEqual(await sample(page.locator(".sample")), reference);
+          await button("Breeder").click();
+          await page.getByText("현재 지침", { exact: true }).waitFor();
+          return { rows: 12, save: true, summary: true };
+        },
+      }),
+    );
+  }
+} finally {
+  rmSync(root, { recursive: true, force: true });
+}
