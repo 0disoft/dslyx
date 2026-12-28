@@ -59,7 +59,7 @@ for (const {items} of validateCategories(categories)) {
       `export const personalRows = {
   id: "personalRows", label: "personalRows", type: "number", integer: true, min: 2, max: 6, default: 2
 } as const;
-export const categories = [{id: "basic", label: "stepBasic", items: [personalRows]}];
+export const categories = [{id: "basic", label: "stepBasic", items: [{...personalRows, binding: {key: personalRows.id, path: [personalRows.id]}}]}];
 export const messages = ${JSON.stringify(Object.fromEntries(Object.entries(labels).map(([k, v]) => [k, { personalRows: v }])), null, 2)};
 `,
     );
