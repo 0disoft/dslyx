@@ -347,3 +347,46 @@ test("failed initial refresh releases the form subscription and disables late ca
     assert.equal(reads, 2);
   }
 });
+
+test("a partial success cannot retire a batch mixing a value and an inheritance reset", async (t) => {
+  for (const omitted of ["set", "unset"]) {
+    // The override and base look identical, so checking effective values alone is insufficient.
+    const initial = snapshot(1, { note: "base" });
+    const { editor, calls, form } = fixture(
+      "staged",
+      (ops, revision) => {
+        const applied = revision === 1 ? ops.filter((op) => op.op !== omitted) : ops;
+        return { ok: true, snapshot: apply(form.getSnapshot(), applied) };
+      },
+      initial,
+    );
+    t.after(() => editor.dispose());
+    editor.set("limit", 6);
+    editor.unset("note");
+    assert.equal(await editor.save(), false);
+    assert.deepEqual(form.getSnapshot().user, omitted === "unset" ? { limit: 6, note: "base" } : {});
+    const state = editor.getSnapshot();
+    assert.deepEqual(state.failure, { id: null, code: "refused" });
+    assert.equal(state.currentRevision, 2);
+    assert.equal(state.conflict, true);
+    assert.equal(state.canSave, false);
+    assert.deepEqual(
+      state.changes.map(({ id, after, inherit }) => [id, after, inherit]),
+      [
+        ["limit", 6, false],
+        ["note", "base", true],
+      ],
+    );
+    assert.equal(await editor.save(), false);
+    assert.equal(calls.length, 1);
+    assert.equal(editor.rebase(2), true);
+    assert.equal(await editor.save(), true);
+    assert.deepEqual(
+      calls.map((call) => call.revision),
+      [1, 2],
+    );
+    assert.deepEqual(form.getSnapshot().user, { limit: 6 });
+    assert.deepEqual(editor.getSnapshot().changes, []);
+    assert.equal(editor.getSnapshot().failure, undefined);
+  }
+});
