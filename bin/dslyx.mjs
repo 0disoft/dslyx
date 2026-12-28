@@ -79,7 +79,9 @@ try {
         );
       console.log(
         result.blocked
-          ? "Restore conflict. No files written."
+          ? values.restore
+            ? "Restore conflict. No files written."
+            : "Settings update blocked. Compare modified, missing, unsafe or untracked vendor files with a clean copy. No files written."
           : values.write
             ? result.written + " files written, including records."
             : "Preview only. No files written.",

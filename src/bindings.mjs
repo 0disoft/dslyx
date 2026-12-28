@@ -67,6 +67,12 @@ export function at(object, path) {
   return object;
 }
 
+export function rowPresent(values, { row, path }) {
+  if (row === undefined) return true;
+  const parent = at(values, path.slice(0, -1));
+  return parent != null && typeof parent === "object" && !Array.isArray(parent);
+}
+
 export function project(object, fields) {
   const pairs = [];
   for (const {

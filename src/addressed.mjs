@@ -1,5 +1,5 @@
 import { rowBindings, validateGroups } from "./rows.mjs";
-import { at, bindings, identity, project } from "./bindings.mjs";
+import { rowPresent, bindings, identity, project } from "./bindings.mjs";
 
 function scope(namespace) {
   if (typeof namespace !== "string" || !namespace.trim())
@@ -150,10 +150,8 @@ export function bindForm(form, input, groups = []) {
         if (rows?.order(id)) continue;
         const target = targets.get(id);
         const path = [...byId.get(id).binding.path];
-        if (target.row !== undefined && !rows?.cells.has(id)) {
-          const row = at(current.value, path.slice(0, -1));
-          if (!row || typeof row !== "object" || Array.isArray(row)) return "refused";
-        }
+        if (!rows?.cells.has(id) && !rowPresent(current.value, byId.get(id).binding))
+          return "refused";
         operations.push({ ...op, target, path });
       }
       return form.commit({ operations, revision });

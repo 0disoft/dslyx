@@ -11,7 +11,7 @@ const copy = {
   length: "Text is too long.",
   unknown: "Save not confirmed. Refresh the current values and review your draft before retrying.",
   failed: "Save failed. Your draft is still here.",
-  refused: "The saved values could not be confirmed.",
+  refused: "Save refused. Your draft is preserved. Check the current settings before retrying.",
   conflict: "Settings changed elsewhere. Review the latest values.",
   inherit: "Use inherited value",
   rebase: "Keep draft on current version",
@@ -23,6 +23,14 @@ function message(store, code) {
   const key = "form." + code;
   const result = store.t(key);
   if (result !== key) return result;
+  if (store.getSnapshot?.().locale === "ko") {
+    if (code === "refused")
+      return "저장이 거절됐습니다. 초안은 유지됩니다. 최신 설정을 확인한 뒤 다시 시도하세요.";
+    if (code === "unknown")
+      return "저장 결과를 확인하지 못했습니다. 최신 설정을 다시 읽고 초안을 검토하세요.";
+    if (code === "conflict") return "다른 곳에서 설정을 변경했습니다. 최신값과 초안을 비교하세요.";
+    if (code === "rebase") return "최신 설정에 초안 유지";
+  }
   return Object.hasOwn(copy, code) ? copy[code] : code;
 }
 

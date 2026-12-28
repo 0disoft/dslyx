@@ -221,3 +221,23 @@ test("ordinary updates cannot mix a 0.x persistent settings project with 1.x ven
   save(dir, manifest, JSON.stringify(data));
   await assert.rejects(update(dir, { write: true }), /migration-1/);
 });
+
+test("a partial persistent vendor upgrade never mixes a local runtime with a new schema", async (t) => {
+  for (const condition of ["modified", "missing", "untracked"]) {
+    const dir = await earlier(t);
+    if (condition === "modified") save(dir, vendor, "// local runtime");
+    if (condition === "missing") fs.unlinkSync(join(dir, vendor));
+    if (condition === "untracked") {
+      const data = record(dir);
+      delete data.files[vendor];
+      save(dir, manifest, JSON.stringify(data));
+    }
+    const before = snapshot(dir);
+    const plan = await update(dir, { write: true });
+    assert.equal(plan.changes.find((c) => c.file === vendor).status, condition);
+    assert.equal(plan.blocked, true);
+    assert.equal(command(dir, ["--write"], 1).blocked, true);
+    assert.equal(plan.written, 0);
+    assert.deepEqual(snapshot(dir), before);
+  }
+});

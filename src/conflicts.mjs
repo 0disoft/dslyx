@@ -1,13 +1,8 @@
-import { at } from "./bindings.mjs";
+import { rowPresent } from "./bindings.mjs";
 
 const owns = (view, id) => Object.hasOwn(view.user, id);
 const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 const layer = (value, explicit) => Object.freeze({ value, explicit });
-
-function missing(view, path) {
-  const row = at(view.source.value, path.slice(0, -1));
-  return !row || typeof row !== "object" || Array.isArray(row);
-}
 
 // Only permute shared slots. Insert local rows before their next surviving anchor.
 function mergeOrder(latest, local, shared, removed, added, reorder) {
@@ -209,7 +204,7 @@ export function planReview(form, view, changes, origins, uncertain, restoreId = 
       ? insertion
         ? !insertion.canKeep
         : !(layout ? layout.live.has(cell.key) : cell.index.sequence.includes(cell.key))
-      : target.row !== undefined && missing(view, form.byId.get(id).binding.path);
+      : !rowPresent(view.source.value, form.byId.get(id).binding);
     const explicit = owns(view, id);
     const changed = !Object.is(initial, before) || explicit !== overridden;
     const inherited =

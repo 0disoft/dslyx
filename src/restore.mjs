@@ -1,15 +1,9 @@
-import { at } from "./bindings.mjs";
+import { rowPresent } from "./bindings.mjs";
 
 const explicit = (view, id) => Object.hasOwn(view.user, id);
 const masked = (value) =>
   typeof value === "string" &&
   /(?:[*•●◦]{3,}|\[(?:redacted|masked|secret)\]|<(?:redacted|masked|secret)>)/i.test(value);
-function present(view, field) {
-  const { row, path } = field.binding;
-  if (row === undefined) return true;
-  const parent = at(view.source.value, path.slice(0, -1));
-  return parent != null && typeof parent === "object" && !Array.isArray(parent);
-}
 function safe(field, view, id) {
   if (
     !field ||
@@ -17,7 +11,7 @@ function safe(field, view, id) {
     field.secret ||
     field.masked ||
     (field.type === "custom" && !field.order) ||
-    !present(view, field)
+    !rowPresent(view.source.value, field.binding)
   )
     return false;
   const value = view.value[id];

@@ -6,6 +6,7 @@ const token = (key) =>
   /^[a-z0-9][a-z0-9_.-]*$/i.test(key) &&
   !["constructor", "prototype"].includes(key);
 const record = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+export const canIssueRowKey = () => typeof globalThis.crypto?.randomUUID === "function";
 export const orderId = (group) => "@order:" + group.id;
 export const cellId = (id, row) => id + ":" + row;
 
@@ -19,6 +20,15 @@ export function validateGroups(fields, groups) {
     if (!token(group.id) || names.has(group.id) || !group.items.length)
       throw Error("Invalid repeat group: " + group.id);
     names.add(group.id);
+    const prefixes = ["@row:" + group.id + ":", ...group.items.map((field) => field.id + ":")];
+    for (const { id } of fields) {
+      if (
+        id === orderId(group) ||
+        id === "@add:" + group.id ||
+        prefixes.some((prefix) => id.startsWith(prefix) && token(id.slice(prefix.length)))
+      )
+        throw Error("Screen ID collides with repeat controls: " + id);
+    }
     for (const root of [rows, order]) {
       if (!token(root) || roots.has(root)) throw Error("Duplicate or invalid row storage: " + root);
       roots.add(root);
@@ -83,6 +93,7 @@ export function rowBindings(groups, register, unregister) {
       id,
       issued: new Set(),
       known: new Set(),
+      retired: new Set(),
       sequence: [],
       owned: new Set(),
     };
@@ -139,9 +150,15 @@ export function rowBindings(groups, register, unregister) {
   function sync(view) {
     if (view.status !== "ready" || view.revision < latest) return true;
     latest = view.revision;
+    const states = new Map();
     for (const index of indexes.values()) {
       const state = rowState(view, index.group);
-      if (!state) return false;
+      if (!state || state.sequence.some((key) => index.retired.has(key))) return false;
+      states.set(index, state);
+    }
+    for (const [index, state] of states) {
+      const live = new Set(state.sequence);
+      for (const key of index.sequence) if (!live.has(key)) index.retired.add(key);
       index.sequence = state.sequence.slice();
       index.owned = state.owned;
       for (const key of state.sequence) ensure(index, key);
@@ -178,8 +195,10 @@ export function rowBindings(groups, register, unregister) {
     const rows = list(groupId, values);
     const sequence = rows.map((r) => r.key);
     if (action === "add") {
+      if (!canIssueRowKey())
+        throw Error("Cannot issue a row key. Open the editor on localhost or HTTPS.");
       key = "r-" + globalThis.crypto.randomUUID();
-      if (index.known.has(key)) throw Error("Row key reused");
+      if (index.known.has(key) || index.retired.has(key)) throw Error("Row key reused");
     } else {
       const entry = rows.find((r) => r.key === key);
       if (!entry || (action === "remove" && !entry.removable))

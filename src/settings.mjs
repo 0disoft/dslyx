@@ -1,3 +1,4 @@
+import { rowPresent } from "./bindings.mjs";
 import { lastSave } from "./restore.mjs";
 import { planReview } from "./conflicts.mjs";
 import { cellId } from "./rows.mjs";
@@ -223,6 +224,20 @@ function makeEditor(form, fields, mode) {
     if (mode === "immediate" && !restoring && snapshot.canSave) return save();
   }
 
+  function liveReview(review) {
+    if (review !== snapshot || !snapshot.writable || review.currentRevision !== view.revision)
+      return;
+    const current = form.getSnapshot();
+    if (
+      ready(current) &&
+      current.writable &&
+      current.revision === view.revision &&
+      review === snapshot
+    )
+      return current;
+    refresh();
+  }
+
   function save() {
     if (disposed) return Promise.resolve(result(false, uncertain));
     if (pending) return pending;
@@ -248,7 +263,10 @@ function makeEditor(form, fields, mode) {
           (addressed ? view.revision > fence : view.revision >= fence) &&
           [...sent].every(([id, op]) =>
             op.op === "unset"
-              ? !Object.hasOwn(view.user ?? {}, id)
+              ? !Object.hasOwn(view.user ?? {}, id) &&
+                (!addressed ||
+                  (rowPresent(view.source.value, schema.get(id).binding) &&
+                    (!form.rows?.order(id) || view.value[id] === op.value)))
               : (!addressed || Object.hasOwn(view.user, id)) && Object.is(view.value[id], op.value),
           );
         if (accepted) {
@@ -257,13 +275,22 @@ function makeEditor(form, fields, mode) {
           for (const [id, op] of sent) if (draft.get(id) === op) draft.delete(id);
           // The returned snapshot can include other writers' changes. A queued
           // field must keep its old fence until the user reviews that change.
+          const inheritedChanged = (id) =>
+            addressed && draft.get(id).op === "unset" && !Object.is(origins.get(id), view.base[id]);
           const changedElsewhere = [...draft.keys()].some(
             (id) =>
-              !sent.has(id) &&
-              (!Object.is(original.value[id], view.value[id]) ||
-                Object.hasOwn(original.user ?? {}, id) !== Object.hasOwn(view.user ?? {}, id)),
+              inheritedChanged(id) ||
+              (!sent.has(id) &&
+                (!Object.is(original.value[id], view.value[id]) ||
+                  Object.hasOwn(original.user ?? {}, id) !== Object.hasOwn(view.user ?? {}, id))),
           );
-          for (const id of draft.keys()) if (sent.has(id)) capture(id);
+          for (const id of draft.keys())
+            if (sent.has(id)) {
+              const previous = origins.get(id);
+              const reviewDefault = inheritedChanged(id);
+              capture(id);
+              if (reviewDefault) origins.set(id, previous);
+            }
           revision = draft.size ? (changedElsewhere ? fence : view.revision) : undefined;
         } else {
           uncertain = addressed && ok !== "refused";
@@ -317,7 +344,12 @@ function makeEditor(form, fields, mode) {
       return () => listeners.delete(listener);
     },
     target(id, row = undefined) {
-      if (row !== undefined) id = cellId(id, row);
+      if (row !== undefined) {
+        const cell = form.rows?.cells.get(cellId(id, row));
+        if (!cell || cell.key !== row || cell.field.sourceId !== id)
+          throw Error("Unknown repeated field or row: " + id);
+        id = cell.field.id;
+      }
       if (!schema.has(id)) throw Error("Unknown screen field: " + id);
       return addressed ? form.targets.get(id) : id;
     },
@@ -337,20 +369,9 @@ function makeEditor(form, fields, mode) {
     },
     save,
     stageRestore(review, id) {
-      if (
-        !history ||
-        disposed ||
-        pending ||
-        draft.size ||
-        review !== snapshot ||
-        !snapshot.writable
-      )
-        return false;
-      const current = form.getSnapshot();
-      if (!ready(current) || !current.writable || current.revision !== view.revision) {
-        refresh();
-        return false;
-      }
+      if (!history || disposed || pending || draft.size) return false;
+      const current = liveReview(review);
+      if (!current) return false;
       const op = history.inverse(current, id);
       if (!op) return false;
       revision = current.revision;
@@ -370,12 +391,7 @@ function makeEditor(form, fields, mode) {
       publish();
     },
     resolveReview(review, decisions) {
-      if (disposed || !reviewPlan || review !== snapshot || !snapshot.writable) return false;
-      const current = form.getSnapshot();
-      if (!ready(current) || !current.writable || current.revision !== view.revision) {
-        refresh();
-        return false;
-      }
+      if (disposed || !reviewPlan || !liveReview(review)) return false;
       const next = reviewPlan.resolve(draft, decisions);
       if (!next || review !== snapshot) return false;
       draft.clear();
@@ -393,17 +409,18 @@ function makeEditor(form, fields, mode) {
     rebase(review, decisions = []) {
       if (disposed || !snapshot.conflict) return false;
       if (addressed) {
-        if (
-          !snapshot.writable ||
-          review !== snapshot ||
-          review.currentRevision !== view.revision ||
-          !Array.isArray(decisions) ||
-          decisions.length !== draft.size
-        )
+        if (!liveReview(review) || !Array.isArray(decisions) || decisions.length !== draft.size)
           return false;
         const selected = new Map();
-        for (const { target, action } of decisions) {
-          const id = form.locate(target);
+        for (const decision of decisions) {
+          if (!decision) return false;
+          const { target, action } = decision;
+          let id;
+          try {
+            id = form.locate(target);
+          } catch {
+            return false;
+          }
           if (!draft.has(id) || selected.has(id) || !["keep", "discard"].includes(action))
             return false;
           if (form.rows?.order(id) && action === "keep") return false;

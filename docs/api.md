@@ -1,4 +1,4 @@
-# dslyx API · 1.3.0
+# dslyx API · 1.3.1
 
 [Repeatable settings](rows.ko.md) are opt-in. Add a category with `repeat: {rows: "rulesById", order: "ruleOrder"}` for staged editing with stable row keys. Existing 1.0 projects need no changes. Use `editor.target(columnId, rowKey)` for repeated cells. A row removal and a field reset have distinct storage operations.
 
@@ -12,7 +12,7 @@ ES modules, Node 26 for the CLI. Browser modules use the React instance supplied
 |`dslyx add [dir] --feature language`|Plan one feature. Choose check, language, settings, list or custom. Pass `--write` to create missing files. A different file blocks all planned writes. No existing entry points are edited.|
 |`dslyx check [dir] --json`|Read source and locale files without executing the plugin. Inspect errors, warnings, calls, allowed and diagnostics. Dynamic calls may require runtime verification.|
 |`dslyx doctor [dir]`|Inspect settings wiring and distinguish demo controls from verified static connections.|
-|`dslyx update [dir] [--restore ID]`|Preview a vendor update or restoration. Pass `--write` to apply it with a backup.|
+|`dslyx update [dir] [--restore ID]`|Preview a vendor update or restoration. Pass `--write` to apply it with a backup. A partial update of an unverifiable persistent vendor set is blocked with exit 1.|
 |`dslyx check [dir] --playground [--locale en]`|Run trusted code in a local preview and correlate lookups with static results. Exit status follows the static findings.|
 |`dslyx visual [dir] [--full]`|Check a trusted settings project. Replay with `--case ID` or save failure evidence with `--out dir`.|
 |`dslyx dev [entry.jsx or project directory] --port 5173`|Start the loopback Playground. Supply a trusted default React export to replace the sample. Stop with Ctrl+C.|
@@ -32,7 +32,7 @@ All commands except dev accept `--json`. Exit 0 means success with possible warn
 - `dslyx/host` exports `registerSurfaces(ctx, { id, label, settings, sidebar, composer })` and `listen(ctx, target, type, callback)`. Supply at least one surface. The context owns cleanup.
 - `dslyx/tsdown` exports `clientDeps` for browser builds. Merge the bundle rules into the client config while retaining the DSH loader wrapper.
 
-The Stage 12 checkout uses a [shared definition](../templates/definition.mjs) for newly generated settings projects. The previous RC3 archive retains its original two-field template. See the [generated settings adapter](../templates/persistent.mjs), [host schema](../templates/config.mjs) and [integration guide](integration.ko.md).
+The settings template uses a [shared definition](../templates/definition.mjs) for newly generated settings projects. The previous RC3 archive retains its original two-field template. See the [generated settings adapter](../templates/persistent.mjs), [host schema](../templates/config.mjs) and [integration guide](integration.ko.md).
 
 ## TypeScript consumers
 

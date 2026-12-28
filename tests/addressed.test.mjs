@@ -133,6 +133,11 @@ test("review is revision and draft specific, and only selected targets reach the
   assert.equal(editor.rebase(old, [keep, discard]), false);
   assert.equal(editor.rebase(review, [keep]), false);
   assert.equal(editor.rebase(review, [keep, keep]), false);
+  assert.equal(editor.rebase(review, [keep, null]), false);
+  assert.equal(
+    editor.rebase(review, [keep, { ...discard, target: { ...b, namespace: "other" } }]),
+    false,
+  );
   editor.set(b, 18);
   assert.equal(editor.rebase(review, [keep, discard]), false);
   assert.equal(await editor.save(), "refused");
@@ -239,4 +244,74 @@ test("a disappeared row is never recreated by retaining a draft", async () => {
   assert.equal(editor.read(target), 42);
   assert.equal(writes, 0);
   editor.dispose();
+});
+
+test("an unset acknowledgement cannot retire a draft after the row disappears", async (t) => {
+  const form = callbackForm("store", { ...initial, user: base }, () => ({
+    outcome: "applied",
+    snapshot: { ...initial, revision: 2, value: { rulesById: { B: { limit: 10 } } } },
+  }));
+  const editor = make(form);
+  t.after(editor.dispose);
+  editor.unset(editor.target("screen-A"));
+  assert.equal(await editor.save(), "unknown");
+  assert.equal(editor.getSnapshot().changes.length, 1);
+  assert.equal(editor.getSnapshot().review[0].canKeep, false);
+});
+
+test("a queued unset must review a new inherited default even under an unchanged override", async (t) => {
+  const gate = Promise.withResolvers();
+  const sent = [];
+  const form = callbackForm("store", { ...initial, user: base }, (request) => {
+    sent.push(request);
+    return sent.length === 1 ? gate.promise : { outcome: "refused" };
+  });
+  const editor = createEditor({ fields, form, mode: "immediate" });
+  t.after(editor.dispose);
+  const pending = editor.set(editor.target("dot"), 42);
+  await Promise.resolve();
+  editor.unset(editor.target("screen-B"));
+  const value = { ...base, "a.b": 42 };
+  gate.resolve({
+    outcome: "applied",
+    snapshot: {
+      ...initial,
+      revision: 2,
+      value,
+      user: value,
+      base: { ...base, rulesById: { ...base.rulesById, B: { limit: 27 } } },
+    },
+  });
+  assert.equal(await pending, "applied");
+  assert.equal(sent.length, 1);
+  const state = editor.getSnapshot();
+  assert.equal(state.conflict, true);
+  assert.equal(state.review[0].kind, "inheritance");
+  assert.equal(state.review[0].required, true);
+  assert.equal(state.review[0].draft.value, 27);
+});
+
+test("legacy whole-draft confirmation rechecks silent revision changes", (t) => {
+  let live = initial,
+    notify;
+  const editor = make(
+    hostForm("store", {
+      getSnapshot: () => live,
+      subscribe(fn) {
+        notify = fn;
+        return () => {};
+      },
+      mutate: () => assert.fail(),
+    }),
+  );
+  t.after(editor.dispose);
+  const target = editor.target("dot");
+  editor.set(target, 42);
+  live = { ...initial, revision: 2 };
+  notify();
+  const review = editor.getSnapshot();
+  live = { ...initial, revision: 3 };
+  assert.equal(editor.rebase(review, [{ target, action: "keep" }]), false);
+  assert.equal(editor.getSnapshot().currentRevision, 3);
+  assert.equal(editor.read(target), 42);
 });

@@ -42,6 +42,7 @@ function validate(data, feature) {
 }
 
 async function planUpdate(dir, changes, replacements) {
+  let blocked = false;
   for (const feature of features) {
     const path = recordPath(feature);
     const bytes = load(dir, path);
@@ -79,6 +80,7 @@ async function planUpdate(dir, changes, replacements) {
     )
       throw Error("Inconsistent settings generation record");
     let changed = false;
+    let incomplete = false;
     for (const [file, content] of Object.entries(outputs)) {
       // Paths and ownership come from this generator, never from a project record.
       const meta = stat(safePath(dir, file));
@@ -99,6 +101,8 @@ async function planUpdate(dir, changes, replacements) {
                   ? "unchanged"
                   : "update";
       changes.push({ feature, file, status, current, target, from: entry?.version });
+      if (persistent && owner(file) === "vendor" && !["update", "unchanged"].includes(status))
+        incomplete = true;
       if (status === "update") {
         replacements.push({ file, expected: current, content });
         entry.sha256 = target;
@@ -106,6 +110,7 @@ async function planUpdate(dir, changes, replacements) {
         changed = true;
       }
     }
+    if (changed && incomplete) blocked = true;
     if (changed) {
       const content = json(data);
       changes.push({
@@ -118,6 +123,7 @@ async function planUpdate(dir, changes, replacements) {
       replacements.push({ file: path, expected: digest(bytes), content });
     }
   }
+  return blocked;
 }
 
 async function planRestore(dir, id, changes, replacements) {
@@ -151,9 +157,11 @@ export async function update(directory, { write = false, restore = "" } = {}) {
     throw Error("Expected a project with package.json");
   const changes = [],
     replacements = [];
-  if (restore) await planRestore(dir, restore, changes, replacements);
-  else await planUpdate(dir, changes, replacements);
-  const blocked = changes.some((c) => c.status === "conflict");
+  let blocked;
+  if (restore) {
+    await planRestore(dir, restore, changes, replacements);
+    blocked = changes.some((c) => c.status === "conflict");
+  } else blocked = await planUpdate(dir, changes, replacements);
   const result = { dir, version, changes, blocked, written: 0, backup: null };
   if (!write || blocked || !replacements.length) return result;
   const description = json({

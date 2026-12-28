@@ -185,3 +185,66 @@ test("a staged order cannot overwrite a concurrent membership change", async () 
   a.dispose();
   b.dispose();
 });
+
+test("an observed deletion prevents reusing the same row key for a stale draft", async (t) => {
+  const value = { order: ["A"], byId: { A: { amount: 10 } } };
+  const initial = { status: "ready", revision: 1, writable: true, value, user: value, base };
+  const form = callbackForm("store", initial, () => assert.fail("reused key sent"));
+  const editor = setup(form);
+  t.after(editor.dispose);
+  editor.set(editor.target("weight", "A"), 23);
+  form.accept({ ...initial, revision: 2, value: base, user: base });
+  form.accept({ ...initial, revision: 3 });
+  assert.equal(editor.getSnapshot().writable, false);
+  assert.equal(await editor.save(), "refused");
+  assert.equal(editor.getSnapshot().changes[0].after, 23);
+});
+
+test("fixed IDs cannot collide with generated cell, order or toolbar IDs at runtime", () => {
+  for (const id of ["weight:A", "@order:rules", "@row:rules:A", "@add:rules"]) {
+    const fixed = { ...weight, id, binding: { key: "fixed", path: ["fixed"] } };
+    assert.throws(
+      () => createConfig(z, [{ id: "other", label: "Other", items: [fixed] }, group]),
+      /colli/i,
+    );
+  }
+});
+
+test("a literal field ID cannot substitute for a missing repeated target", (t) => {
+  const fixed = { ...weight, id: "other:A", binding: { key: "fixed", path: ["fixed"] } };
+  const editor = createEditor({
+    form: hostForm("demo", scenarioForm("normal", { ...base, fixed: 10 })),
+    fields: [fixed],
+    groups: [group],
+  });
+  t.after(editor.dispose);
+  assert.equal(editor.read(editor.target("other:A")), 10);
+  assert.throws(() => editor.target("other", "A"), /Unknown repeated/);
+  assert.equal(editor.getSnapshot().changes.length, 0);
+});
+
+test("without a UUID provider a row cannot be staged and the panel explains recovery", async (t) => {
+  const { rowTools } = await import("../src/row-ui.mjs");
+  const React = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const editor = setup(hostForm("demo", scenarioForm("normal", base)));
+  t.after(editor.dispose);
+  const crypto = Object.getOwnPropertyDescriptor(globalThis, "crypto");
+  try {
+    Object.defineProperty(globalThis, "crypto", { value: {}, configurable: true });
+    assert.throws(() => editor.addRow("rules"), /localhost/);
+    const store = { t: (key) => key, getSnapshot: () => ({ locale: "ko" }) };
+    const html = renderToStaticMarkup(
+      rowTools(React, editor, store, {
+        category: group,
+        item: { toolbar: { rows: [] } },
+        controlId: "add",
+      }),
+    );
+    assert.match(html, /disabled/);
+    assert.match(html, /localhost 또는 HTTPS/);
+    assert.equal(editor.getSnapshot().changes.length, 0);
+  } finally {
+    Object.defineProperty(globalThis, "crypto", crypto);
+  }
+});

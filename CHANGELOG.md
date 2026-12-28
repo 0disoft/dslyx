@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.1 · Private release review
+
+- Keep drafts when a row disappears during reset or a queued reset would inherit a different default. Recheck the live revision for whole-draft review.
+- Reject ambiguous generated IDs and observed row key reuse. Explain how to enable row creation when the browser cannot issue a key.
+- Block partial persistent settings vendor updates when the runtime, schema or generated types cannot be verified together.
+
 ## 1.3.0 · Private evaluation
 
 - Stage an inverse for one confirmed field or order change from the last save. Preserve inheritance and reject stale restores.

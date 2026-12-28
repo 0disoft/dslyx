@@ -1,14 +1,18 @@
-import { cellId } from "./rows.mjs";
+import { canIssueRowKey, cellId } from "./rows.mjs";
 
 const copy = {
   add: ["Add row", "행 추가"],
+  keyUnavailable: [
+    "To add rows, open this page on localhost or HTTPS in a browser that supports randomUUID.",
+    "행을 추가하려면 randomUUID를 지원하는 브라우저에서 localhost 또는 HTTPS로 접속하세요.",
+  ],
   up: ["Move up", "위로"],
   down: ["Move down", "아래로"],
   remove: ["Remove", "삭제"],
   inherited: ["Inherited", "상속됨"],
   invalid: [
-    "Row order does not match the stored keys. Editing is disabled.",
-    "행 순서와 저장된 키가 달라 편집을 중지했습니다.",
+    "Invalid row order or reused row key. Check the stored rows and order before editing.",
+    "행 순서가 잘못됐거나 삭제한 키를 다시 사용했습니다. 저장된 행과 순서를 확인하세요.",
   ],
   conflict: [
     "Row membership or order needs review. Cancel the draft and reload before changing rows.",
@@ -99,7 +103,15 @@ export function rowTools(React, editor, store, { item, category, controlId }) {
       label,
     );
   }
-  if (!key) return button("add", () => editor.addRow(group), false, true);
+  if (!key) {
+    const available = canIssueRowKey();
+    return h(
+      React.Fragment,
+      null,
+      button("add", () => editor.addRow(group), !available, true),
+      !available && h("small", { role: "status" }, rowMessage(store, "keyUnavailable")),
+    );
+  }
   return h(
     "div",
     {
