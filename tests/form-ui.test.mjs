@@ -4,7 +4,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createI18n } from "dslyx/i18n";
 import { createFormUI } from "dslyx/react";
-import { callbackForm, createEditor } from "dslyx/settings";
+import { flatCallbackForm as callbackForm, createFlatEditor as createEditor } from "dslyx/settings";
 
 const { Field, Review } = createFormUI(React);
 

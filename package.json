@@ -48,7 +48,7 @@
     "./host": "./src/host.mjs",
     "./tsdown": "./src/tsdown.mjs"
   },
-  "version": "0.1.0-rc.5",
+  "version": "1.0.0",
   "license": "UNLICENSED",
   "description": "Multilingual settings and project tooling for DeepSeek Harness web plugins",
   "repository": {

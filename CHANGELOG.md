@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0 · Private evaluation
+
+- Breaking change to persistent settings, editor targets, callback requests and conflict approval. Explicit bindings preserve literal keys and address fixed nested rows. Static pages retain their existing API.
+- Host writes keep the DSH contract. The editor distinguishes applied, refused and unknown outcomes.
+- Use the [RC5 conversion guide](docs/migration-1.ko.md) on a copy. Cross-major persistent vendor updates stop before writing.
+
 ## 0.1.0-rc.5 · Private candidate
 
 - Apply category and field visibility conditions to the current toggle draft in generated settings. Invalid toggle references now stop the build. Review vendor updates before applying them to an existing project.

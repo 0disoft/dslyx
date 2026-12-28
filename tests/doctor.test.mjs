@@ -82,7 +82,8 @@ export function apply(ctx){
     assert.deepEqual(snapshot(dir), added);
     const call = "attach(ctx, React, NAME);";
     const linked =
-      `import {mount as attach} from "${spec}";\n` + src.replace("apply(ctx){", "apply(ctx){" + call);
+      `import {mount as attach} from "${spec}";\n` +
+      src.replace("apply(ctx){", "apply(ctx){" + call);
     writeFileSync(path, linked);
     assert.ok(doctor(dir).issues.some((l) => l.includes("dsh.client.inject")));
     meta.dsh.client.inject = ["@deepseek-ai/dsh-client-ui-settings"];
@@ -116,6 +117,12 @@ test("persistent template needs client services, host Config and matching form I
   assert.equal(doctor(dir).storage, "unknown");
   writeFileSync(client, src.replace("mount(ctx, React, name)", 'mount(ctx, React, "other")'));
   assert.ok(doctor(dir).issues.some((l) => l.includes("ConfigForm ID")));
+  writeFileSync(
+    client,
+    src.replace("mount(ctx, React, name)", 'mount(ctx, React, "screen", name)'),
+  );
+  assert.equal(doctor(dir).storage, "wired");
+  assert.deepEqual(doctor(dir).forms, ["dsh-test"]);
   writeFileSync(client, src);
   writeFileSync(join(dir, "index.js"), "export function apply(){}");
   assert.equal(doctor(dir).status, "missing");

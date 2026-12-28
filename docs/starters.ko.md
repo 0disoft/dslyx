@@ -1,5 +1,7 @@
 # 9단계 · 신규 생성과 점진적 도입
 
+> 1.0 영속 설정은 [이전 절차](migration-1.ko.md)를 따른다. 0.x 영속 프로젝트의 일반 update는 중단된다. 화면 ID와 저장 이름이 다르면 mount(ctx, React, screenId, namespace)를 사용한다.
+
 ## 새 프로젝트
 
 저장소 루트에서 `npm ci --ignore-scripts`를 실행하고 비어 있는 경로나 새 경로를 고른다. 폴더 이름은 `dsh-demo`처럼 dsh- 뒤에 영문 소문자와 숫자로 시작하며 중간에 하이픈을 쓸 수 있다.

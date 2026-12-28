@@ -19,7 +19,7 @@ export async function projectPreview(root) {
     const renderers = {
       limit({React,Field,item,controlId,editor,store}){
         return React.createElement("div",{"data-real":"limit"},
-          React.createElement(Field,{editor,store,id:item.id,controlId}));
+          React.createElement(Field,{editor,store,target:editor.target(item.id),controlId}));
       }
     };`,
     ),
@@ -55,7 +55,7 @@ export async function projectPreview(root) {
     const changed = source
       .replace(
         '{ id: "note",',
-        '{id:"extra",type:"text",label:"settings.extra",default:"seed"},\n      { id: "note",',
+        '{id:"extra",binding:{key:"extra",path:["extra"]},type:"text",label:"settings.extra",default:"seed"},\n      { id: "note",',
       )
       .replace("en: {", 'en: {"settings.extra":"Extra",')
       .replace("ko: {", 'ko: {"settings.extra":"추가",');
@@ -112,8 +112,8 @@ export async function projectPreview(root) {
     }
     await click("정상");
     const conditional = changed
-      .replace('id: "advanced",', 'id: "advanced", when: "enabled",')
-      .replace('id: "mode",', 'id: "mode", when: "enabled",');
+      .replace('id: "advanced",', 'id: "advanced", when: {key:"enabled"},')
+      .replace('id: "mode",', 'id: "mode", when: {key:"enabled"},');
     writeFileSync(definition, conditional);
     const toggle = frame.getByRole("checkbox", { name: "Enabled" });
     await frame.getByRole("tab").first().waitFor({ state: "detached" });

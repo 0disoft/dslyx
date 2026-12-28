@@ -47,11 +47,30 @@ async function planUpdate(dir, changes, replacements) {
     const bytes = load(dir, path);
     const data = bytes && JSON.parse(bytes.toString());
     if (bytes) validate(data, feature);
+    if (
+      data?.persistent &&
+      [
+        data.generatedBy,
+        ...Object.values(data.files)
+          .filter((entry) => entry.owner === "vendor")
+          .map((entry) => entry.version),
+      ].some((v) => v.split(".")[0] !== version.split(".")[0])
+    )
+      throw Error(
+        "Incompatible settings generation in " +
+          path +
+          ". Keep the original CLI and migrate a copy using docs/migration-1.ko.md.",
+      );
     const primary = feature === "check" ? "dslyx.json" : "dslyx/vendor/" + feature + ".mjs";
-    if (!bytes && !stat(safePath(dir, primary)) && !stat(safePath(dir, "dslyx/" + feature + ".mjs")))
+    if (
+      !bytes &&
+      !stat(safePath(dir, primary)) &&
+      !stat(safePath(dir, "dslyx/" + feature + ".mjs"))
+    )
       continue;
     const persistent =
-      data?.persistent ?? (feature === "settings" && !!stat(safePath(dir, "dslyx/vendor/schema.mjs")));
+      data?.persistent ??
+      (feature === "settings" && !!stat(safePath(dir, "dslyx/vendor/schema.mjs")));
     const outputs = await featureFiles(feature, persistent);
     if (
       data &&

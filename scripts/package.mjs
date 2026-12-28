@@ -82,7 +82,14 @@ function prepareLegacy() {
   assert.equal(integrity(readFileSync(previous)), previousIntegrity);
   writeFileSync(join(dir, "package.json"), '{"private":true}');
   npm(dir, "install", resolve(previous));
-  node(dir, join(dir, "node_modules/dslyx/bin/dslyx.mjs"), "create", legacy, "--template", "settings");
+  node(
+    dir,
+    join(dir, "node_modules/dslyx/bin/dslyx.mjs"),
+    "create",
+    legacy,
+    "--template",
+    "settings",
+  );
   npm(legacy, "install");
   npm(legacy, "run", "build");
   const plan = JSON.parse(node(root, cli, "update", legacy, "--write", "--json"));
@@ -97,10 +104,14 @@ async function openAdvanced(page, fresh = false) {
   }
   await page.getByRole("button", { name: "Account menu", exact: true }).click();
   await page.getByRole("menuitem", { name: /^Settings/ }).click();
-  await page.getByRole("dialog", { name: "Settings" }).getByText(name, { exact: true }).first().click();
+  await page
+    .getByRole("dialog", { name: "Settings" })
+    .getByText(name, { exact: true })
+    .first()
+    .click();
   const panel = page.locator(".dslyx-page");
   await panel.getByRole("tab", { name: "Advanced" }).click();
-  await panel.locator('input[type="number"]:enabled').waitFor();
+  await panel.getByRole("spinbutton", { name: "Limit", exact: true, disabled: false }).waitFor();
   return panel;
 }
 
@@ -114,7 +125,9 @@ async function upgrade(host, dir) {
       assert.equal(await input.inputValue(), "10");
       await input.fill("37");
       await panel.getByRole("button", { name: "Apply", exact: true }).click();
-      await panel.getByRole("button", { name: "Apply", exact: true }).waitFor({ state: "detached" });
+      await panel
+        .getByRole("button", { name: "Apply", exact: true })
+        .waitFor({ state: "detached" });
     },
   });
   const profile = join(dir, "dsh/profiles/web");
@@ -138,7 +151,24 @@ async function upgrade(host, dir) {
 
 async function lifecycle(host, dir) {
   if (previous) await upgrade(host, dir + "-upgrade");
-  const original = readFileSync(definition, "utf8");
+  const initial = readFileSync(definition, "utf8");
+  const rows = ["A", "B"].map((row) => ({
+    id: "screen-" + row,
+    type: "number",
+    integer: true,
+    min: 1,
+    max: 80,
+    label: "Rule " + row,
+    default: 10,
+    binding: { key: "limit", row, path: ["rulesById", row, "limit"] },
+  }));
+  const original = initial.replace(
+    '{ id: "note",',
+    rows.map((f) => JSON.stringify(f) + ",").join("") + '{ id: "note",',
+  );
+  assert.notEqual(initial, original);
+  writeFileSync(definition, original);
+  npm(plugin, "run", "build");
   for (const phase of ["save", "restart", "inherit", "restored", "remove"]) {
     console.log(host, phase);
     await runWeb(host, dir, {
@@ -164,7 +194,19 @@ async function lifecycle(host, dir) {
         } else assert.equal(await mode.inputValue(), "manual");
         await panel.getByRole("tab", { name: "Advanced" }).click();
         const limit = panel.getByLabel("Limit", { exact: true });
-        await panel.locator('input[type="number"]:enabled').waitFor();
+        await panel
+          .getByRole("spinbutton", { name: "Limit", exact: true, disabled: false })
+          .waitFor();
+        const rowA = panel.getByLabel("Rule A", { exact: true });
+        const rowB = panel.getByLabel("Rule B", { exact: true });
+        assert.equal(await rowA.inputValue(), ["save", "restored"].includes(phase) ? "10" : "35");
+        assert.equal(await rowB.inputValue(), phase === "save" ? "10" : "46");
+        if (phase === "save") {
+          await rowA.fill("81");
+          assert.ok(await button("Apply").isDisabled());
+          await rowA.fill("35");
+          await rowB.fill("46");
+        }
         const note = panel.getByLabel("Note", { exact: true });
         if (phase === "save") await note.fill("Saved note");
         else assert.equal(await note.inputValue(), "Saved note");
@@ -182,7 +224,9 @@ async function lifecycle(host, dir) {
           const peer = await openAdvanced(other, true);
           await peer.getByLabel("Limit", { exact: true }).fill("24");
           await peer.getByRole("button", { name: "Apply", exact: true }).click();
-          await peer.getByRole("button", { name: "Apply", exact: true }).waitFor({ state: "detached" });
+          await peer
+            .getByRole("button", { name: "Apply", exact: true })
+            .waitFor({ state: "detached" });
           await button("Keep draft on current version").waitFor();
           assert.equal(await limit.inputValue(), "42");
           assert.equal(await note.inputValue(), "Saved note");
@@ -194,7 +238,10 @@ async function lifecycle(host, dir) {
           await page.reload({ waitUntil: "domcontentloaded" });
           const reloaded = await openAdvanced(page, true);
           assert.equal(await reloaded.getByLabel("Limit", { exact: true }).inputValue(), "42");
-          assert.equal(await reloaded.getByLabel("Note", { exact: true }).inputValue(), "Saved note");
+          assert.equal(
+            await reloaded.getByLabel("Note", { exact: true }).inputValue(),
+            "Saved note",
+          );
           console.log("Concurrent draft retained, rebased and reloaded");
         } else if (phase === "restart") {
           assert.equal(await limit.inputValue(), "42");
@@ -207,6 +254,8 @@ async function lifecycle(host, dir) {
           await button("Apply").waitFor({ state: "detached" });
         } else if (phase === "inherit") {
           assert.equal(await limit.inputValue(), "200");
+          await button("Use inherited value · Rule A").click();
+          assert.equal(await rowA.inputValue(), "10");
           await button("Use inherited value · Limit").click();
           assert.equal(await limit.inputValue(), "10");
           await button("Apply").click();
@@ -232,7 +281,7 @@ async function lifecycle(host, dir) {
       unlinkSync(join(profile, "node_modules", name));
     }
   }
-  writeFileSync(definition, original);
+  writeFileSync(definition, initial);
   npm(plugin, "run", "build");
 }
 try {
@@ -248,7 +297,9 @@ try {
     const output = JSON.parse(npm(process.cwd(), "pack", "--pack-destination", root, "--json"));
     pack = output.dslyx ?? output[0];
   }
-  assert.ok(!pack.files.some((f) => /^(tests|fixtures|scripts|artifacts|node_modules)\//.test(f.path)));
+  assert.ok(
+    !pack.files.some((f) => /^(tests|fixtures|scripts|artifacts|node_modules)\//.test(f.path)),
+  );
   const archive = readFileSync(join(root, pack.filename));
   assert.equal(archive.length, pack.size);
   assert.equal(integrity(archive), pack.integrity);

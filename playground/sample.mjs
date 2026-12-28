@@ -1,6 +1,7 @@
+import { put } from "../src/bindings.mjs";
 import { createPeak, rates } from "./peak.mjs";
 import { createI18n } from "../src/i18n.mjs";
-import { callbackForm, createEditor } from "../src/settings.mjs";
+import { createFlatEditor as createEditor } from "../src/settings.mjs";
 import { createFormUI } from "../src/form-ui.mjs";
 import { sampleCopy } from "./sample-copy.mjs";
 
@@ -14,23 +15,44 @@ export function scenarioForm(scenario, base) {
     writable: scenario !== "readonly",
   };
   let attempt = 0;
-  const form = callbackForm(initial, async (operations, revision) => {
+  let current = initial;
+  const listeners = new Set();
+  function publish(next) {
+    current = next;
+    for (const listener of listeners) listener();
+  }
+  async function mutate(operations, revision) {
+    if (!current.writable || revision !== current.revision) return false;
     attempt++;
     if (scenario === "slow") await new Promise((resolve) => setTimeout(resolve, 1500));
-    if (attempt === 1 && scenario === "error") throw Error("simulated");
-    const next = { ...form.getSnapshot(), revision: revision + 1 };
-    if (attempt === 1 && scenario === "conflict") return { ok: false, snapshot: next };
-    const user = new Map(Object.entries(next.user));
-    for (const op of operations) {
-      const [id] = op.path;
-      if (op.op === "unset") user.delete(id);
-      else user.set(id, op.value);
+    if (revision !== current.revision || (attempt === 1 && scenario === "error")) return false;
+    const next = { ...current, revision: revision + 1 };
+    if (attempt === 1 && scenario === "conflict") {
+      publish(next);
+      return false;
     }
-    next.user = Object.fromEntries(user);
-    next.value = { ...base, ...next.user };
-    return { ok: true, snapshot: next };
-  });
-  return form;
+    next.user = structuredClone(next.user);
+    next.value = structuredClone(base);
+    for (const op of operations) put(next.user, op.path, op.value, op.op === "unset");
+    function overlay(target, user) {
+      for (const [key, value] of Object.entries(user)) {
+        if (value && typeof value === "object" && !Array.isArray(value))
+          overlay((target[key] ??= {}), value);
+        else target[key] = value;
+      }
+    }
+    overlay(next.value, next.user);
+    publish(next);
+    return true;
+  }
+  return {
+    getSnapshot: () => current,
+    mutate,
+    subscribe(fn) {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+  };
 }
 
 export function makeModel(scenario) {
@@ -57,7 +79,8 @@ export function createSample(React) {
             "button",
             {
               type: "button",
-              onClick: () => text.current.ownerDocument.getSelection()?.selectAllChildren(text.current),
+              onClick: () =>
+                text.current.ownerDocument.getSelection()?.selectAllChildren(text.current),
             },
             words.selectText,
           ),

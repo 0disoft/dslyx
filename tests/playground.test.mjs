@@ -55,13 +55,18 @@ test("local preview serves built assets only and denies frame network access", a
 });
 
 test("recovering an identical bundle clears the error without resetting the preview", async (t) => {
-  const { mkdtempSync, writeFileSync, rmSync } = await import("node:fs");
+  const { mkdtempSync, writeFileSync, renameSync, rmSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
   const root = mkdtempSync(join(tmpdir(), "dslyx-watch-"));
   const entry = join(root, "example.jsx");
+  // A watcher must see one completed edit, never an intermediate empty file.
+  function replaceEntry(content) {
+    writeFileSync(entry + ".next", content);
+    renameSync(entry + ".next", entry);
+  }
   const source = "export default function Example(){ return <p>Draft</p> }";
-  writeFileSync(entry, source);
+  replaceEntry(source);
   const server = await serve({ entry, port: 0 });
   const stream = await fetch(server.url + "events", { signal: AbortSignal.timeout(12000) });
   const reader = stream.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -85,12 +90,12 @@ test("recovering an identical bundle clears the error without resetting the prev
     }
   }
   await next(() => true);
-  writeFileSync(entry, "export default (");
+  replaceEntry("export default (");
   const broken = await next((event) => event.issue);
-  writeFileSync(entry, source);
+  replaceEntry(source);
   const restored = await next((event) => !event.issue);
   assert.equal(restored.revision, broken.revision);
-  writeFileSync(entry, source.replace("Draft", "Changed"));
+  replaceEntry(source.replace("Draft", "Changed"));
   const changed = await next((event) => event.revision > restored.revision);
   assert.equal(changed.revision, restored.revision + 1);
 });

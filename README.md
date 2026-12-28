@@ -2,9 +2,11 @@
 
 A toolkit in development for multilingual settings pages in DeepSeek Harness plugins.
 
-Version 0.1.0-rc.5 is a private evaluation candidate. See the [changelog](CHANGELOG.md) and check the receipt for the exact archive and environment tested. No public license has been granted for the framework or generated files.
+Version 1.0.0 is a private evaluation candidate. See the [changelog](CHANGELOG.md) and check the receipt for the exact archive and environment tested. No public license has been granted for the framework or generated files.
 
 [API reference](docs/api.md) · [Agent examples](docs/agent-examples.md) · [Support matrix and recovery guide](docs/release.ko.md) · [License review](NOTICE.md)
+
+**Upgrading from 0.x?** Review the [1.0 migration and rollback guide](docs/migration-1.ko.md) before changing vendor files. Settings use explicit bindings, scoped targets and three save outcomes. The host still receives its native path operations.
 
 ## Try the local archive
 
@@ -12,7 +14,7 @@ In an empty project with the trusted archive and Node 26, run the following comm
 
 ```sh
 npm init -y
-npm install --save-dev --ignore-scripts ./dslyx-0.1.0-rc.5.tgz
+npm install --save-dev --ignore-scripts ./dslyx-1.0.0.tgz
 npm exec --offline -- dslyx create dsh-demo --template settings
 npm exec --offline -- dslyx check dsh-demo
 cd dsh-demo
@@ -130,17 +132,17 @@ For tsdown, import `clientDeps` from `dslyx/tsdown` and set `deps: clientDeps` o
 Declare `configForms` in the client module's injections. Create one editor per settings entry and share it across pages. Use `staged` to review a batch or `immediate` to submit a valid edit as soon as the previous write finishes.
 
 ```js
-import { createEditor } from "dslyx/settings";
+import { createEditor, hostForm } from "dslyx/settings";
 import { createFormUI } from "dslyx/react";
 
 // Inside apply(ctx), with the host React and the language store:
-const fields = [{ id: "budget", label: "Budget", type: "number", min: 100, max: 1000 }];
-const editor = createEditor({ form: ctx.configForms.get("my-entry"), fields, mode: "staged" });
+const fields = [{ id: "budget", binding: { key: "budget", path: ["budget"] }, label: "Budget", type: "number", min: 100, max: 1000 }];
+const editor = createEditor({ form: hostForm("my-entry", ctx.configForms.get("my-entry")), fields, mode: "staged" });
 ctx.effect(() => editor.dispose);
 const { Field, Review } = createFormUI(React);
 const options = () => ({
   renderItem: ({ item, controlId }) =>
-    React.createElement(Field, { editor, store, id: item.id, controlId }),
+    React.createElement(Field, { editor, store, target: editor.target(item.id), controlId }),
   actions: () => React.createElement(Review, { editor, store }),
 });
 ```

@@ -1,6 +1,6 @@
 import type * as React from "react";
 import type { LanguageStore, LanguageState } from "./i18n.mjs";
-import type { Editor, EditorState } from "./settings.mjs";
+import type { Editor, EditorState, Target } from "./settings.mjs";
 import type { Page, Category, Item } from "./pages.mjs";
 import type { SlotContext } from "./host.mjs";
 type Component<P> = React.FunctionComponent<P>;
@@ -21,14 +21,18 @@ export function createSettingsUI(react: typeof React): {
   SettingsPage: Component<WithStore & Options & { page: Page; version?: string }>;
   registerPages(
     ctx: SlotContext,
-    config: WithStore & { pages: readonly Page[]; version?: string; options?: (page: Page) => Options },
+    config: WithStore & {
+      pages: readonly Page[];
+      version?: string;
+      options?: (page: Page) => Options;
+    },
   ): void;
 };
 export function createFormUI(react: typeof React): {
   useEditor(editor: Editor): EditorState;
   Field: Component<
     WithStore & {
-      id: string;
+      target: Target;
       controlId: string;
       editor: Editor;
       render?: (

@@ -53,9 +53,12 @@ try {
   console.log("Installed package: 3 representative cases passed");
   const definition = join(dir, "dslyx/definition.mjs");
   const source = readFileSync(definition, "utf8");
-  const fixed = source.replace("items: [", `items: [
-      { id: "fixed", label: "settings.mode", type: "select", default: "auto",
-        options: [{value:"auto", label:"common.auto"}] },`);
+  const fixed = source.replace(
+    "items: [",
+    `items: [
+      { id: "fixed", binding:{key:"fixed",path:["fixed"]}, label: "settings.mode", type: "select", default: "auto",
+        options: [{value:"auto", label:"common.auto"}] },`,
+  );
   assert.notEqual(source, fixed);
   writeFileSync(definition, fixed);
   assert.equal(visual(0, "--case", "en-760-light-conflict").failed, 0);
@@ -71,7 +74,10 @@ try {
   const good = readFileSync(path, "utf8");
   for (const [code, css] of [
     ["covered", ".dslyx-actions>button:last-child{pointer-events:none}"],
-    ["clipped", ".dslyx-actions>button:last-child{max-width:14px;overflow:hidden;white-space:nowrap}"],
+    [
+      "clipped",
+      ".dslyx-actions>button:last-child{max-width:14px;overflow:hidden;white-space:nowrap}",
+    ],
     ["overflow", ".dslyx-page{min-width:1400px!important}"],
   ]) {
     writeFileSync(
@@ -85,7 +91,8 @@ try {
     assert.equal(failure.issue.code, code, JSON.stringify(failure));
     assert.equal(failure.hash, example.cases[0].hash);
     assert.ok(failure.issue.selector);
-    if (code === "covered") assert.equal(failure.issue.selector, ".dslyx-actions > button:last-of-type");
+    if (code === "covered")
+      assert.equal(failure.issue.selector, ".dslyx-actions > button:last-of-type");
     assert.ok(existsSync(join(report.output, failure.screenshot)));
     assert.deepEqual(JSON.parse(readFileSync(join(report.output, "report.json"), "utf8")), report);
     console.log("Detected", code, failure.id, failure.issue.selector);

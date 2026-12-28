@@ -11,9 +11,9 @@ export type MessageKey =
       string);
 
 type Option = { value: string; label: MessageKey };
-type Named = { id: string; label: MessageKey; description?: MessageKey; when?: string };
-type Item = Named &
-  (
+type Ref = { key: string; row?: string };
+type Named = { id: string; label: MessageKey; description?: MessageKey; when?: Ref };
+type Item = Named & { binding: Ref & { path: readonly [string, ...string[]] } } & (
     | { type: "toggle"; default: boolean }
     | { type: "number"; default: number; min?: number; max?: number; integer?: boolean }
     | { type: "text"; default: string; maxLength?: number; required?: boolean }
@@ -39,11 +39,19 @@ export type Values = {
         : string;
 };
 
-// A union of argument pairs keeps IDs and values correlated even for union IDs.
-export type Setting = { [K in FieldId]: [id: K, value: Values[K]] }[FieldId];
+export type Target<K extends FieldId = FieldId> = {
+  [I in K]: { namespace: string } & Pick<Extract<Field, { id: I }>["binding"], "key"> &
+    (Extract<Field, { id: I }>["binding"] extends { row: infer R } ? { row: R } : { row?: never });
+}[K];
+export type Setting = { [K in FieldId]: [target: Target<K>, value: Values[K]] }[FieldId];
+type Outcome = "applied" | "refused" | "unknown";
 export type SettingsEditor = {
-  set(...args: Setting): Promise<boolean> | undefined;
-  unset(id: FieldId): Promise<boolean> | undefined;
+  target<K extends FieldId>(id: K): Target<K>;
+  read<T extends Target>(
+    target: T,
+  ): { [K in FieldId]: T extends Target<K> ? Values[K] : never }[FieldId] | undefined;
+  set(...args: Setting): Promise<Outcome> | undefined;
+  unset(target: Target): Promise<Outcome> | undefined;
 };
 export type Translator = {
   t(key: MessageKey, params?: Record<string, unknown>): string;

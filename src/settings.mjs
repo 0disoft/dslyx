@@ -1,13 +1,14 @@
 import { defineFields, validate } from "./fields.mjs";
 
-// Scalar settings use the same single-segment paths as DSH ConfigForm.set/unset.
+import { bindForm } from "./addressed.mjs";
+export { callbackForm, hostForm, adaptFlatForm } from "./addressed.mjs";
 function ready(view) {
   return view?.status === "ready" && Number.isSafeInteger(view.revision) && view.value != null;
 }
 
 // Callback owners perform an atomic compare-and-write and return the authoritative
 // snapshot. accept() also handles out-of-order subscription or reload responses.
-export function callbackForm(initial, write) {
+export function flatCallbackForm(initial, write) {
   if (!ready(initial) || typeof write !== "function")
     throw TypeError("Expected a ready snapshot and write callback");
   let view = initial;
@@ -27,6 +28,8 @@ export function callbackForm(initial, write) {
       return () => listeners.delete(listener);
     },
     async mutate(operations, expectedRevision) {
+      if (operations.some((op) => op.path.length !== 1))
+        throw Error("Flat callback requires one literal path segment");
       if (!view.writable || expectedRevision !== view.revision) return false;
       const result = await write(structuredClone(operations), expectedRevision);
       if (result.snapshot) accept(result.snapshot);
@@ -40,6 +43,22 @@ export function callbackForm(initial, write) {
 }
 
 export function createEditor({ form, fields, mode = "staged" }) {
+  return makeEditor(bindForm(form, fields), fields, mode);
+}
+
+export function createFlatEditor({ form, fields, mode = "staged" }) {
+  return makeEditor(form, fields, mode);
+}
+
+function makeEditor(form, fields, mode) {
+  const addressed = !!form.targets;
+  const result = (ok, unknown = false) =>
+    addressed ? (ok ? "applied" : unknown ? "unknown" : "refused") : ok;
+  const baseline = new Map();
+  let uncertain = false;
+  function capture(id) {
+    baseline.set(id, { initial: view.value[id], overridden: Object.hasOwn(view.user ?? {}, id) });
+  }
   if (!["staged", "immediate"].includes(mode)) throw TypeError("Unknown save mode");
   const schema = defineFields(fields);
   const listeners = new Set();
@@ -60,12 +79,20 @@ export function createEditor({ form, fields, mode = "staged" }) {
         const issue = validate(schema.get(id), value);
         if (issue) errors[id] = issue;
       }
-      changes.push({ id, before: view.value?.[id], after: value, inherit: op.op === "unset" });
+      changes.push({
+        id,
+        ...(addressed ? { target: form.targets.get(id), ...baseline.get(id) } : {}),
+        before: view.value?.[id],
+        after: value,
+        inherit: op.op === "unset",
+      });
     }
-    const conflict = draft.size > 0 && ready(view) && revision !== view.revision && !pending;
+    const conflict =
+      draft.size > 0 && ready(view) && (uncertain || revision !== view.revision) && !pending;
     const writable = ready(view) && view.writable === true;
     snapshot = {
       mode,
+      uncertain,
       values,
       errors,
       changes,
@@ -117,25 +144,36 @@ export function createEditor({ form, fields, mode = "staged" }) {
     if (!field) throw RangeError("Unknown field: " + id);
     if (disposed || !snapshot.writable) return;
     if (!draft.size) revision = view.revision;
-    if (op.op === "set" && field.type === "number" && typeof op.value === "string" && op.value.trim())
+    if (!draft.has(id)) capture(id);
+    if (
+      op.op === "set" &&
+      field.type === "number" &&
+      typeof op.value === "string" &&
+      op.value.trim()
+    )
       op.value = Number(op.value);
     // Only a dispatched field can still change underneath a local revert.
     if (
       !inFlight?.has(id) &&
-      (op.op === "unset" ? !Object.hasOwn(view.user ?? {}, id) : Object.is(view.value[id], op.value))
+      (op.op === "unset"
+        ? !Object.hasOwn(view.user ?? {}, id)
+        : (!addressed || Object.hasOwn(view.user, id)) && Object.is(view.value[id], op.value))
     )
       draft.delete(id);
     else draft.set(id, op);
-    if (!draft.size) revision = undefined;
+    if (!draft.size) {
+      revision = undefined;
+      uncertain = false;
+    }
     failure = undefined;
     publish();
     if (mode === "immediate" && snapshot.canSave) return save();
   }
 
   function save() {
-    if (disposed) return Promise.resolve(false);
+    if (disposed) return Promise.resolve(result(false, uncertain));
     if (pending) return pending;
-    if (!snapshot.canSave) return Promise.resolve(false);
+    if (!snapshot.canSave) return Promise.resolve(result(false, uncertain));
     const sent = new Map(draft);
     inFlight = sent;
     const original = view;
@@ -145,20 +183,20 @@ export function createEditor({ form, fields, mode = "staged" }) {
     pending = Promise.resolve().then(async () => {
       let accepted = false;
       try {
-        if (disposed) return false;
-        if (!ready(view) || !view.writable || view.revision !== fence) return false;
+        if (disposed) return result(false);
+        if (!ready(view) || !view.writable || view.revision !== fence) return result(false);
         const ok = await form.mutate([...sent.values()], fence);
-        if (disposed) return false;
+        if (disposed) return result(false, addressed);
         refresh();
         // Never retire a draft on an acknowledgement alone.
         accepted =
-          ok === true &&
+          (addressed ? ok === "applied" : ok === true) &&
           ready(view) &&
-          view.revision >= fence &&
+          (addressed ? view.revision > fence : view.revision >= fence) &&
           [...sent].every(([id, op]) =>
             op.op === "unset"
               ? !Object.hasOwn(view.user ?? {}, id)
-              : Object.is(view.value[id], op.value),
+              : (!addressed || Object.hasOwn(view.user, id)) && Object.is(view.value[id], op.value),
           );
         if (accepted) {
           // Keep edits made after dispatch, even when they restored the old value.
@@ -171,19 +209,32 @@ export function createEditor({ form, fields, mode = "staged" }) {
               (!Object.is(original.value[id], view.value[id]) ||
                 Object.hasOwn(original.user ?? {}, id) !== Object.hasOwn(view.user ?? {}, id)),
           );
+          for (const id of draft.keys()) if (sent.has(id)) capture(id);
           revision = draft.size ? (changedElsewhere ? fence : view.revision) : undefined;
-        } else failure = { id: onlyField, code: "refused" };
+        } else {
+          uncertain = addressed && ok !== "refused";
+          failure = { id: onlyField, code: uncertain ? "unknown" : "refused" };
+        }
       } catch (error) {
-        if (disposed) return false;
-        refresh();
-        failure = { id: sent.has(error?.field) ? error.field : onlyField, code: "failed" };
+        if (disposed) return result(false);
+        uncertain = addressed;
+        try {
+          refresh();
+        } catch (readError) {
+          if (!addressed) throw readError;
+          view = { ...view, status: "unavailable", writable: false };
+        }
+        failure = {
+          id: sent.has(error?.field) ? error.field : onlyField,
+          code: addressed ? "unknown" : "failed",
+        };
       } finally {
         inFlight = undefined;
         pending = undefined;
         if (!disposed) publish();
       }
       if (accepted && mode === "immediate" && snapshot.canSave) return save();
-      return accepted;
+      return result(accepted, uncertain);
     });
     publish();
     return pending;
@@ -196,19 +247,57 @@ export function createEditor({ form, fields, mode = "staged" }) {
       if (!disposed) listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    set: (id, value) => edit(id, { op: "set", path: [id], value }),
-    unset: (id) => edit(id, { op: "unset", path: [id] }),
+    target(id) {
+      if (!schema.has(id)) throw Error("Unknown screen field: " + id);
+      return addressed ? form.targets.get(id) : id;
+    },
+    locate: addressed ? form.locate : undefined,
+    read(target) {
+      return snapshot.values[form.locate(target)];
+    },
+    set(target, value) {
+      const id = addressed ? form.locate(target) : target;
+      return edit(id, { op: "set", path: [id], value });
+    },
+    unset(target) {
+      const id = addressed ? form.locate(target) : target;
+      return edit(id, { op: "unset", path: [id] });
+    },
     save,
     discard() {
       if (pending || disposed) return;
       draft.clear();
+      baseline.clear();
+      uncertain = false;
       failure = revision = undefined;
       publish();
     },
     // Only rebase against the exact revision the user reviewed.
-    rebase(reviewedRevision) {
-      if (disposed || !snapshot.conflict || reviewedRevision !== view.revision) return false;
-      revision = reviewedRevision;
+    rebase(review, decisions = []) {
+      if (disposed || !snapshot.conflict) return false;
+      if (addressed) {
+        if (
+          !snapshot.writable ||
+          review !== snapshot ||
+          review.currentRevision !== view.revision ||
+          !Array.isArray(decisions) ||
+          decisions.length !== draft.size
+        )
+          return false;
+        const selected = new Map();
+        for (const { target, action } of decisions) {
+          const id = form.locate(target);
+          if (!draft.has(id) || selected.has(id) || !["keep", "discard"].includes(action))
+            return false;
+          selected.set(id, action);
+        }
+        for (const [id, action] of selected) {
+          if (action === "discard") draft.delete(id);
+          else capture(id);
+        }
+        uncertain = false;
+      } else if (review !== view.revision) return false;
+      revision = draft.size ? view.revision : undefined;
       failure = undefined;
       publish();
       return true;

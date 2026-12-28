@@ -37,7 +37,7 @@ async function earlier(t) {
   const dir = join(root(t), "dsh-early");
   await scaffold("create", dir, "settings", true);
   const data = record(dir);
-  data.generatedBy = "0.1.0-rc.1";
+  data.generatedBy = "1.0.0-rc.1";
   for (const file of [vendor, schema]) {
     const bytes = Buffer.concat([Buffer.from("// previous bundle\n"), read(dir, file)]);
     save(dir, file, bytes);
@@ -71,7 +71,7 @@ test("a newer generator updates verified vendor files only and can undo the comp
   for (const folder of ["bin", "src", "templates"])
     fs.cpSync(folder, join(tool, folder), { recursive: true });
   fs.symlinkSync(resolve("node_modules"), join(tool, "node_modules"), "junction");
-  save(tool, "package.json", JSON.stringify({ version: "0.2.0-test.1", type: "module" }));
+  save(tool, "package.json", JSON.stringify({ version: "1.1.0-test.1", type: "module" }));
   fs.appendFileSync(join(tool, "src/fields.mjs"), '\nconsole.info("next fixture");\n');
   const run = (args = [], code = 0) => command(dir, args, code, join(tool, "bin/dslyx.mjs"));
   const before = snapshot(dir);
@@ -83,7 +83,7 @@ test("a newer generator updates verified vendor files only and can undo the comp
   assert.deepEqual(snapshot(dir), before);
   const applied = run(["--write"]);
   assert.equal(applied.written, 3);
-  assert.equal(record(dir).files[vendor].version, "0.2.0-test.1");
+  assert.equal(record(dir).files[vendor].version, "1.1.0-test.1");
   assert.equal(record(dir).files[vendor].original, original.files[vendor].original);
   assert.equal(record(dir).files[vendor].sha256, digest(read(dir, vendor)));
   assert.deepEqual(read(dir, "dslyx/definition.mjs"), edited);
@@ -204,4 +204,20 @@ test("add never claims previously existing files and add settings stays a demo",
     (await update(dir, { write: true })).changes.find((c) => c.file === vendor).status,
     "untracked",
   );
+});
+
+test("ordinary updates cannot mix a 0.x persistent settings project with 1.x vendor files", async (t) => {
+  const dir = await earlier(t);
+  const data = record(dir);
+  data.generatedBy = "0.1.0-rc.5";
+  save(dir, manifest, JSON.stringify(data));
+  const before = snapshot(dir);
+  for (const write of [false, true]) {
+    await assert.rejects(update(dir, { write }), /migration-1/);
+    assert.deepEqual(snapshot(dir), before);
+  }
+  data.generatedBy = version;
+  data.files[vendor].version = "0.1.0-rc.5";
+  save(dir, manifest, JSON.stringify(data));
+  await assert.rejects(update(dir, { write: true }), /migration-1/);
 });

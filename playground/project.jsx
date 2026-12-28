@@ -1,3 +1,4 @@
+import { bindings, put } from "../src/bindings.mjs";
 import React from "react";
 import { common } from "../src/messages.mjs";
 import { languageOf, track } from "./lookups.mjs";
@@ -7,9 +8,10 @@ import { scenarioForm } from "./sample.mjs";
 
 // Run the real settings entry inside the sandbox. No host process or user profile is loaded.
 function connect(locale, scenario, stress) {
-  const base = Object.fromEntries(
-    categories.flatMap(({ items }) => items.map((item) => [item.id, item.default])),
-  );
+  const base = {};
+  const fields = categories.flatMap((c) => c.items);
+  bindings(fields);
+  for (const field of fields) put(base, field.binding.path, field.default);
   const form = scenarioForm(scenario, base);
   const listeners = new Set();
   const cleanup = [];
@@ -42,7 +44,9 @@ function connect(locale, scenario, stress) {
                   const store = element.props.store;
                   if (stress === "long" && !expanded.has(store)) {
                     const translate = store.t;
-                    const labels = new Set(categories.flatMap((c) => c.items.map((item) => item.label)));
+                    const labels = new Set(
+                      categories.flatMap((c) => c.items.map((item) => item.label)),
+                    );
                     store.t = (key, params) => {
                       const text = translate(key, params);
                       return labels.has(key) || key === "common.apply"

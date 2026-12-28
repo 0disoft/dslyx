@@ -1,5 +1,5 @@
 import { createI18n } from "dslyx/i18n";
-import { createEditor, callbackForm } from "dslyx/settings";
+import { flatCallbackForm as callbackForm, createFlatEditor as createEditor } from "dslyx/settings";
 import { createFormUI, createSettingsUI } from "dslyx/react";
 
 const fields = [

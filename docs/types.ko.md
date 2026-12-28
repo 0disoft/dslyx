@@ -23,13 +23,13 @@ import type {
 
 export function edit(editor: SettingsEditor, store: Translator,
                      mode: Choice<"mode">, limit: Values["limit"]) {
-  editor.set("mode", mode);
-  editor.set("limit", limit);
+  editor.set(editor.target("mode"), mode);
+  editor.set(editor.target("limit"), limit);
   return store.t("settings.limit");
 }
 ```
 
-기본 정의에서 `mode`는 `"auto" | "manual"`, `limit`는 숫자다. `editor.set("limti", 5)`, `editor.set("limit", "5")`, `editor.set("mode", "other")`와 `store.t("settings.limti")`는 호출 위치에서 오류가 난다.
+기본 정의에서 `mode`는 `"auto" | "manual"`, `limit`는 숫자다. `editor.set(editor.target("limti"), 5)`, `editor.set(editor.target("limit"), "5")`, `editor.set(editor.target("mode"), "other")`와 `store.t("settings.limti")`는 호출 위치에서 오류가 난다.
 
 ## JavaScript에서 사용하기
 
@@ -39,7 +39,7 @@ export function edit(editor: SettingsEditor, store: Translator,
 // @ts-check
 /** @param {import("./dslyx/vendor/contract.mjs").SettingsEditor} editor */
 export function enable(editor) {
-  editor.set("enabled", true);
+  editor.set(editor.target("enabled"), true);
 }
 ```
 

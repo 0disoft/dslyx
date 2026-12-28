@@ -17,13 +17,13 @@
 
 ## 조건부 표시
 
-RC5의 영속 설정 템플릿에서는 항목이나 카테고리에 `when: "enabled"`를 넣으면 같은 정의의 `enabled` 토글이 켜진 동안만 탭과 검색 결과에 나타난다. 저장 전 변경과 취소도 즉시 반영한다. 조건으로 쓰는 토글은 사용자가 계속 조작할 수 있는 위치에 둔다. 없는 ID나 토글이 아닌 ID를 참조하면 빌드가 실패한다.
+1.0의 영속 설정 템플릿에서는 항목이나 카테고리에 `when: { key: "enabled" }`를 넣으면 같은 정의의 `enabled` 토글이 켜진 동안만 탭과 검색 결과에 나타난다. 저장 전 변경과 취소도 즉시 반영한다. 조건으로 쓰는 토글은 사용자가 계속 조작할 수 있는 위치에 둔다. 없는 ID나 토글이 아닌 ID를 참조하면 빌드가 실패한다.
 
-숨겨진 필드의 초안과 유효성 검사는 유지된다. 오류를 수정하려면 해당 토글을 다시 켠다. 기존 프로젝트는 [vendor 변경을 먼저 확인](update.ko.md)한다. 직접 만든 SettingsPage의 flags 전달 방식은 그대로다.
+숨겨진 필드의 초안과 유효성 검사는 유지된다. 오류를 수정하려면 해당 토글을 다시 켠다. 0.x는 [별도 복제본으로 이전](migration-1.ko.md)한다. 직접 만든 SettingsPage의 flags 전달 방식은 그대로다.
 
 ## 지원 규칙
 
-모든 항목에 고유한 `id`, 번역 키 `label`, `type`, 명시적 `default`가 필요하다. `description`은 선택 사항이다. 새 라벨은 같은 파일의 `messages`에 추가한다. 예제의 제품 문구는 영어·한국어로 제공하며 다른 언어는 기존 대체 규칙을 따른다.
+모든 항목에 [저장 바인딩](migration-1.ko.md)과 고유한 `id`, 번역 키 `label`, `type`, 명시적 `default`가 필요하다. `description`은 선택 사항이다. 새 라벨은 같은 파일의 `messages`에 추가한다. 예제의 제품 문구는 영어·한국어로 제공하며 다른 언어는 기존 대체 규칙을 따른다.
 
 | 타입 | 기본 예제 | 공통 규칙 |
 |---|---|---|
@@ -42,7 +42,7 @@ RC5의 영속 설정 템플릿에서는 항목이나 카테고리에 `when: "ena
 const renderers = {
   limit({ React, Field, item, controlId, editor, store }) {
     return React.createElement("div", null,
-      React.createElement(Field, { id: item.id, controlId, editor, store }),
+      React.createElement(Field, { target: editor.target(item.id), controlId, editor, store }),
       React.createElement("small", null, store.t("settings.unit")),
     );
   },

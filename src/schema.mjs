@@ -1,3 +1,4 @@
+import { put } from "./bindings.mjs";
 import { validateCategories } from "./starter.mjs";
 import { validate } from "./fields.mjs";
 
@@ -8,7 +9,8 @@ function hostField(z, field) {
     case "number": {
       let schema = z.number();
       // Schemastery anchors step to min, so an integer range must start on an integer.
-      if (field.min !== undefined) schema = schema.min(field.integer ? Math.ceil(field.min) : field.min);
+      if (field.min !== undefined)
+        schema = schema.min(field.integer ? Math.ceil(field.min) : field.min);
       if (field.max !== undefined)
         schema = schema.max(field.integer ? Math.floor(field.max) : field.max);
       return field.integer ? schema.step(1) : schema;
@@ -27,21 +29,45 @@ function hostField(z, field) {
 
 export function createConfig(z, categories, hostOnly = {}) {
   validateCategories(categories);
-  const fields = { ...hostOnly };
+  const fields = {};
+  const leaves = new Set();
+  function object(node) {
+    return z.object(
+      Object.fromEntries(
+        Object.entries(node).map(([key, child]) => [
+          key,
+          leaves.has(child) ? child : object(child),
+        ]),
+      ),
+    );
+  }
+  for (const [key, schema] of Object.entries(hostOnly)) {
+    leaves.add(schema);
+    Object.defineProperty(fields, key, { enumerable: true, value: schema });
+  }
   for (const { items } of categories) {
     for (const field of items) {
-      if (Object.hasOwn(fields, field.id)) throw Error("Host-only field collision: " + field.id);
-      if (field.integer !== undefined && (field.type !== "number" || typeof field.integer !== "boolean"))
+      if (Object.hasOwn(hostOnly, field.binding.path[0]))
+        throw Error("Host-only field collision: " + field.id);
+      if (
+        field.integer !== undefined &&
+        (field.type !== "number" || typeof field.integer !== "boolean")
+      )
         throw Error("Invalid integer flag for " + field.id);
-      if (field.required !== undefined && (field.type !== "text" || typeof field.required !== "boolean"))
+      if (
+        field.required !== undefined &&
+        (field.type !== "text" || typeof field.required !== "boolean")
+      )
         throw Error("Invalid required flag for " + field.id);
       if (field.validate !== undefined)
         throw Error("Custom validators cannot be shared with the host: " + field.id);
       const schema = hostField(z, field);
       const issue = validate(field, field.default);
       if (issue) throw Error("Invalid default for " + field.id + ": " + issue);
-      fields[field.id] = schema.default(field.default).volatile();
+      const leaf = schema.default(field.default).volatile();
+      leaves.add(leaf);
+      put(fields, field.binding.path, leaf);
     }
   }
-  return z.object(fields);
+  return object(fields);
 }

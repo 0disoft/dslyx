@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { callbackForm, createEditor } from "dslyx/settings";
+import { flatCallbackForm as callbackForm, createFlatEditor as createEditor } from "dslyx/settings";
 
 const fields = [
   { id: "enabled", type: "toggle" },

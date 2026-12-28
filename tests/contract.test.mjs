@@ -80,15 +80,15 @@ test("generated JS and TS consumers agree on IDs, per-field types, choices and t
   const goodJS = `// @ts-check
 /** @param {import("./dslyx/vendor/contract.mjs").SettingsEditor} editor */
 export function edit(editor) {
-  editor.set("enabled", true);
-  editor.set("limit", 12);
+  editor.set(editor.target("enabled"), true);
+  editor.set(editor.target("limit"), 12);
 }`;
   const goodTS = `import type {FieldId, Choice, Values, SettingsEditor, Translator} from "./dslyx/vendor/contract.mjs";
 declare const editor: SettingsEditor, store: Translator;
 const id: FieldId = "note";
 const mode: Choice<"mode"> = "manual";
 const values: Values = {enabled:true,mode,limit:7,note:"메모"};
-editor.set(id, values.note);
+editor.set(editor.target(id), values.note);
 store.t("settings.note");
 store.t("common.enabled");`;
   writeFileSync(js, goodJS);
@@ -100,15 +100,17 @@ store.t("common.enabled");`;
     mts,
     goodTS +
       `
-editor.set("missing", 1);
-editor.set("limit", "7");
-editor.set("mode", "unknown");
+editor.set(editor.target("missing"), 1);
+editor.set(editor.target("limit"), "7");
+editor.set(editor.target("mode"), "unknown");
 store.t("settings.typo");
-editor.unset("gone");`,
+editor.unset(editor.target("gone"));`,
   );
   compare([
     ["checked.mjs", 4],
     ["checked.mjs", 5],
+    ["checked.mjs", 5],
+    ["example.mts", 9],
     ...[9, 10, 11, 12, 13].map((n) => ["example.mts", n]),
   ]);
   const path = join(dir, definition);
@@ -120,6 +122,7 @@ editor.unset("gone");`,
   compare([
     ["example.mts", 3],
     ["example.mts", 5],
+    ["example.mts", 6],
     ["example.mts", 6],
     ["example.mts", 7],
   ]);

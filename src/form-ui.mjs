@@ -7,6 +7,7 @@ const copy = {
   range: "Check the allowed range.",
   text: "Enter text.",
   length: "Text is too long.",
+  unknown: "Save not confirmed. Refresh the current values and review your draft before retrying.",
   failed: "Save failed. Your draft is still here.",
   refused: "The saved values could not be confirmed.",
   conflict: "Settings changed elsewhere. Review the latest values.",
@@ -28,7 +29,8 @@ export function createFormUI(React) {
   function useEditor(editor) {
     return React.useSyncExternalStore(editor.subscribe, editor.getSnapshot, editor.getSnapshot);
   }
-  function Field({ editor, store, id, controlId, render }) {
+  function Field({ editor, store, id: flatId, target, controlId, render }) {
+    const id = editor.locate ? editor.locate(target) : flatId;
     const state = useEditor(editor);
     const field = editor.fields.get(id);
     const value = state.values[id];
@@ -40,7 +42,7 @@ export function createFormUI(React) {
       "aria-invalid": !!invalid,
       "aria-describedby": issue ? controlId + "-error" : undefined,
     };
-    const set = (next) => editor.set(id, next);
+    const set = (next) => editor.set(target ?? id, next);
     const onChange = (e) => set(e.target.value);
     let control;
     switch (field.type) {
@@ -94,7 +96,7 @@ export function createFormUI(React) {
             type: "button",
             disabled: !state.writable || state.pending,
             "aria-label": message(store, "inherit") + " · " + store.t(field.label ?? id),
-            onClick: () => editor.unset(id),
+            onClick: () => editor.unset(target ?? id),
           },
           message(store, "inherit"),
         ),
@@ -131,7 +133,7 @@ export function createFormUI(React) {
             : pending
               ? message(store, "pending")
               : conflict
-                ? message(store, "conflict")
+                ? message(store, state.uncertain ? "unknown" : "conflict")
                 : null;
     if (!changes.length && !status) return null;
     return h(
@@ -140,8 +142,12 @@ export function createFormUI(React) {
       h(
         "div",
         { style: { flexBasis: "100%", minWidth: 0 } },
-        status && h("p", { role: conflict ? "alert" : "status", style: { fontWeight: 600 } }, status),
-        failure && !failure.id && !conflict && h("p", { role: "alert" }, message(store, failure.code)),
+        status &&
+          h("p", { role: conflict ? "alert" : "status", style: { fontWeight: 600 } }, status),
+        failure &&
+          !failure.id &&
+          !conflict &&
+          h("p", { role: "alert" }, message(store, failure.code)),
         changes.map(({ id, before, after, inherit }) => {
           const jump = locate?.(id);
           return h(
@@ -213,7 +219,13 @@ export function createFormUI(React) {
             {
               type: "button",
               disabled: !state.writable,
-              onClick: () => editor.rebase(state.currentRevision),
+              onClick: () =>
+                editor.locate
+                  ? editor.rebase(
+                      state,
+                      changes.map(({ target }) => ({ target, action: "keep" })),
+                    )
+                  : editor.rebase(state.currentRevision),
             },
             message(store, "rebase"),
           )

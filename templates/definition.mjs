@@ -1,14 +1,14 @@
 // @ts-check
-// Shared by the DSH host and the settings panel. IDs are persisted storage keys.
+// Shared by the DSH host and the settings panel. IDs locate controls. Binding paths are literal storage segments.
 /** @satisfies {readonly import("./vendor/contract.mjs").Category[]} */
 export const categories = /** @type {const} */ ([
   {
     id: "general",
     label: "common.general",
     items: [
-      { id: "enabled", label: "common.enabled", type: "toggle", default: false },
+      { id: "enabled", binding: { key: "enabled", path: ["enabled"] }, label: "common.enabled", type: "toggle", default: false },
       {
-        id: "mode",
+        id: "mode", binding: { key: "mode", path: ["mode"] },
         label: "settings.mode",
         type: "select",
         default: "auto",
@@ -24,7 +24,7 @@ export const categories = /** @type {const} */ ([
     label: "common.advanced",
     items: [
       {
-        id: "limit",
+        id: "limit", binding: { key: "limit", path: ["limit"] },
         label: "settings.limit",
         type: "number",
         integer: true,
@@ -32,7 +32,7 @@ export const categories = /** @type {const} */ ([
         max: 100,
         default: 10,
       },
-      { id: "note", label: "settings.note", type: "text", default: "", maxLength: 80 },
+      { id: "note", binding: { key: "note", path: ["note"] }, label: "settings.note", type: "text", default: "", maxLength: 80 },
     ],
   },
 ]);

@@ -1,7 +1,7 @@
 import { withPanelStyles } from "./panel-styles.mjs";
 import { definePages } from "./pages.mjs";
-import { defineFields } from "./fields.mjs";
-import { createEditor } from "./settings.mjs";
+import { bindings } from "./bindings.mjs";
+import { createEditor, hostForm } from "./settings.mjs";
 import { createI18n } from "./i18n.mjs";
 import { createFormUI, createLanguageUI, createSettingsUI } from "./react.mjs";
 import { registerSurfaces } from "./host.mjs";
@@ -137,7 +137,11 @@ export function listBody(React, rows) {
           value: query,
           onChange: (e) => search(e.target.value),
         }),
-        h("output", { "aria-label": store.t("common.search") }, index + 1 + " / " + filtered.length),
+        h(
+          "output",
+          { "aria-label": store.t("common.search") },
+          index + 1 + " / " + filtered.length,
+        ),
       ),
       h(
         "ul",
@@ -164,29 +168,36 @@ export function list(ctx, React, id, rows) {
 }
 
 export function validateCategories(categories) {
-  definePages([{ id: "settings", label: "Settings", categories }]);
-  const fields = defineFields(categories.flatMap((category) => category.items));
-  for (const category of categories) {
-    for (const entry of [category, ...category.items]) {
-      if (entry.when && fields.get(entry.when)?.type !== "toggle")
-        throw Error("Expected a toggle ID for " + entry.id + ".when: " + entry.when);
+  const { resolve } = bindings(categories.flatMap((c) => c.items));
+  function link(entry) {
+    if (entry.when === undefined) return entry;
+    let toggle;
+    try {
+      toggle = resolve(entry.when);
+    } catch (error) {
+      throw Error("Expected a toggle ID for " + entry.id + ".when", { cause: error });
     }
+    if (toggle.type !== "toggle") throw Error("Expected a toggle ID for " + entry.id + ".when");
+    return { ...entry, when: toggle.id };
   }
-  return categories;
+  const linked = categories.map((c) => ({ ...link(c), items: c.items.map(link) }));
+  definePages([{ id: "settings", label: "Settings", categories: linked }]);
+  return linked;
 }
 
-export function persistent(ctx, React, id, categories, messages, render) {
+export function persistent(ctx, React, id, categories, messages, render, namespace = id) {
+  categories = validateCategories(categories);
   const { store } = language(ctx, React, id, messages);
   const editor = createEditor({
-    form: ctx.configForms.get(id),
+    form: hostForm(namespace, ctx.configForms.get(namespace)),
     fields: categories.flatMap((category) => category.items),
   });
   ctx.effect(() => () => editor.dispose());
   const { Field, Review, useEditor } = createFormUI(React);
   const controls = {
     renderItem: ({ item, controlId }) =>
-      render?.({ item, editor, store, controlId, Field }) ??
-      React.createElement(Field, { editor, store, id: item.id, controlId }),
+      render?.({ item, target: editor.target(item.id), editor, store, controlId, Field }) ??
+      React.createElement(Field, { editor, store, target: editor.target(item.id), controlId }),
     actions: ({ locate }) => React.createElement(Review, { editor, store, locate }),
   };
   function useConditionalOptions() {

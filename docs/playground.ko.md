@@ -63,7 +63,7 @@ Breeder에서는 지침 원문을 선택한 뒤 복사 단축키를 사용할 �
 
 ## 직접 만든 화면
 
-신뢰하는 로컬 React 컴포넌트를 기본 내보내기로 작성하고 `npm run dev -- ./Preview.jsx`로 지정한다. 다음 예제는 내장 모의 편집기를 사용한다.
+신뢰하는 로컬 React 컴포넌트를 기본 내보내기로 작성하고 `npm run dev -- ./Preview.jsx`로 지정한다. 다음 예제는 단일 키를 받는 내장 모의 편집기(createFlatEditor)를 사용한다. 1.0 영속 프로젝트에서는 editor.set(editor.target("enabled"), value)를 사용한다.
 
 ```jsx
 import { createFormUI } from "dslyx/react";

@@ -58,7 +58,7 @@ async function install(dir, common) {
       `import Schema from "@deepseek-ai/schemastery";
 import {createConfig} from "./schema.mjs";
 import {field} from "../src/shared/preview.ts";
-createConfig(Schema,[{id:"storage",label:"storage",items:[field]}]);
+createConfig(Schema,[{id:"storage",label:"storage",items:[{...field,binding:{key:field.id,path:[field.id]}}]}]);
 const moduleNames = ["shared/preview",`,
     );
     replace(

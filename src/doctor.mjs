@@ -68,7 +68,8 @@ function inspect(ast, path, read) {
       }
     }
   }
-  const value = (n) => literal(n) ?? (n && ts.isIdentifier(n) ? literal(vars.get(n.text)) : undefined);
+  const value = (n) =>
+    literal(n) ?? (n && ts.isIdentifier(n) ? literal(vars.get(n.text)) : undefined);
   let apply = ast.statements.find(
     (s) => ts.isFunctionDeclaration(s) && exported(s) && s.name?.text === "apply",
   );
@@ -112,7 +113,8 @@ function inspect(ast, path, read) {
       if (!ts.isCallExpression(n)) return;
       const call = n.expression.getText();
       const args = n.arguments;
-      if (call === ctx + ".slots.inject" && value(args[0]) === "settings.section") settingsInject = true;
+      if (call === ctx + ".slots.inject" && value(args[0]) === "settings.section")
+        settingsInject = true;
       if (surfaces.has(call) && args[0]?.getText() === ctx) {
         const options = args[1];
         if (
@@ -132,8 +134,15 @@ function inspect(ast, path, read) {
       }
       if (mounts.has(call)) {
         const direct = ts.isExpressionStatement(n.parent) && n.parent.parent === apply.body;
-        if (n.questionDotToken || !direct || args[0]?.getText() !== ctx || !args[1]) uncertain = true;
-        settings.push({ id: value(args[2]) ?? null, file: mounts.get(call) });
+        if (n.questionDotToken || !direct || args[0]?.getText() !== ctx || !args[1])
+          uncertain = true;
+        const namespace = args[3] && value(args[3]);
+        if (args[3] && !namespace) uncertain = true;
+        settings.push({
+          id: value(args[2]) ?? null,
+          file: mounts.get(call),
+          ...(args[3] ? { namespace: namespace ?? null } : {}),
+        });
       } else if (call === ctx + ".slots.register") {
         const name = value(prop(args[0], "name")?.initializer);
         if (!name) uncertain = true;
@@ -250,7 +259,11 @@ export function doctor(dir) {
     choices.push(target.slice(2));
   const files = [...new Set(choices)].filter((f) => read(f) !== undefined);
   const entry = files.length === 1 ? files[0] : null;
-  const format = kit ? "dsh-kit" : pkg.type === "module" || entry?.endsWith(".mjs") ? "esm" : "unknown";
+  const format = kit
+    ? "dsh-kit"
+    : pkg.type === "module" || entry?.endsWith(".mjs")
+      ? "esm"
+      : "unknown";
   const ast = entry && parse(entry, read(entry));
   const info = ast && inspect(ast, entry, read);
   const { settings = [], sidebar = [], forms = [], services = null } = info ?? {};
@@ -312,12 +325,13 @@ export function doctor(dir) {
       row?.length === 3 && row[0] === "- insert:" && row[2] === "name: " + pkg.name
         ? /^- id: ([\w.-]+)$/.exec(row[1])?.[1]
         : undefined;
-    forms.push(mount.id);
+    const namespace = Object.hasOwn(mount, "namespace") ? mount.namespace : mount.id;
+    forms.push(namespace);
     if (!patch && pkg.dsh?.bundle?.patch === "./cordis.patch.yml")
       issues.push("Check the missing cordis.patch.yml.");
     if (!read("dslyx/definition.mjs") || !read("dslyx/vendor/schema.mjs"))
       issues.push("Missing shared definition or schema module.");
-    if (formId && formId !== mount.id && mount.id)
+    if (formId && formId !== namespace && namespace)
       issues.push("Check the ConfigForm ID against cordis.patch.yml.");
     const hostAst = hostSource && parse(host, hostSource);
     if (
@@ -349,16 +363,21 @@ export function doctor(dir) {
     next.push("Reuse the existing settings registration. Do not add a second mount.");
   else if (!unknown && (source === undefined || matches("settings"))) {
     const spec = posix.relative(posix.dirname(entry), file);
-    if (source === undefined) next.push("Preview dslyx add . --feature settings before using --write.");
+    if (source === undefined)
+      next.push("Preview dslyx add . --feature settings before using --write.");
     if (!info.hasImport)
-      next.push(`In ${entry}, import { mount } from "${spec.startsWith(".") ? spec : "./" + spec}";`);
+      next.push(
+        `In ${entry}, import { mount } from "${spec.startsWith(".") ? spec : "./" + spec}";`,
+      );
     if (kit) next.push('Use import * as React from "react" if React is not already bound.');
-    else next.push("Use the host React binding from the loader factory or an external React import.");
+    else
+      next.push("Use the host React binding from the loader factory or an external React import.");
     next.push(
       `Inside apply, use ${info.binding ?? "mount"}(${info.ctx}, React, ${JSON.stringify(pkg.name)});`,
     );
   }
-  if (unknown) next.push("Review dynamic or unsupported wiring manually before adding a registration.");
+  if (unknown)
+    next.push("Review dynamic or unsupported wiring manually before adding a registration.");
   if (storage === "demo")
     next.push("Demo only. Connect your own save adapter before relying on persistence.");
   const status = conflict

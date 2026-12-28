@@ -5,7 +5,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createConfig } from "../src/schema.mjs";
 import { persistent } from "../src/starter.mjs";
-import { callbackForm, createEditor } from "dslyx/settings";
+import { flatCallbackForm as callbackForm, createFlatEditor as createEditor } from "dslyx/settings";
 import { categories, messages } from "../templates/definition.mjs";
 
 function setup(t, definitions) {
@@ -48,7 +48,13 @@ test("one definition drives defaults and scalar boundaries in both host and edit
   }
 });
 
-const group = (...items) => [{ id: "page", label: "Page", items }];
+const group = (...items) => [
+  {
+    id: "page",
+    label: "Page",
+    items: items.map((f) => ({ ...f, binding: { key: f.id, path: [f.id] } })),
+  },
+];
 test("integer steps with fractional lower bounds and required text agree", (t) => {
   const { Config, editor } = setup(
     t,
@@ -83,7 +89,10 @@ test("shared fields reject missing or invalid defaults, collisions and unsupport
   assert.throws(() => createConfig(z, group({ ...field, required: true })), /required flag/);
   assert.throws(() => createConfig(z, group(field, field)), /duplicate id: flag/);
   assert.throws(() => createConfig(z, group(field), { flag: z.string() }), /collision: flag/);
-  assert.throws(() => createConfig(z, group({ ...field, validate: () => undefined })), /validators/);
+  assert.throws(
+    () => createConfig(z, group({ ...field, validate: () => undefined })),
+    /validators/,
+  );
   assert.throws(() => createConfig(z, group({ ...field, type: "custom" })), /Unsupported/);
 });
 
@@ -124,7 +133,12 @@ test("host-only keys stay outside the panel and an optional renderer can reuse F
         ? React.createElement(
             "section",
             { lang: "ko" },
-            React.createElement(Field, { editor, store, controlId, id: item.id }),
+            React.createElement(Field, {
+              editor,
+              store,
+              controlId,
+              target: editor.target(item.id),
+            }),
           )
         : undefined,
   );
@@ -138,7 +152,7 @@ test("host-only keys stay outside the panel and an optional renderer can reuse F
 
 test("shared visibility conditions refer to declared toggles", () => {
   const field = { id: "note", label: "Note", type: "text", default: "" };
-  for (const when of ["unknown", "note"]) {
+  for (const when of [{ key: "unknown" }, { key: "note" }]) {
     assert.throws(() => createConfig(z, group({ ...field, when })), /toggle ID for note.when/);
     assert.throws(() => createConfig(z, [{ ...group(field)[0], when }]), /toggle ID for page.when/);
   }

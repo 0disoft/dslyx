@@ -1,4 +1,4 @@
-# dslyx API · 0.1.0-rc.5
+# dslyx API · 1.0.0
 
 ES modules, Node 26 for the CLI. Browser modules use the React instance supplied by the DSH shell. The Playground installs a separate React runtime for local use.
 
@@ -22,7 +22,9 @@ All commands except dev accept `--json`. Exit 0 means success with possible warn
 - `dslyx/i18n` exports `languages`, `common` and `createI18n({ pluginId, host, messages })`. Use a stable ID, the locale service and dictionaries keyed by language. Call `t(id, params)`, `setLanguage(id)` or `setLanguage("auto")`. Read `getSnapshot()` and unsubscribe with the function returned by `subscribe(listener)`. Use `ctx.effect(() => store.dispose)` to release the store.
 - `dslyx/pages` exports `definePages(pages)`, `visibleCategories(page, flags)`, `searchItems(categories, query, translate)` and `moveIndex(key, index, count)`. Invalid IDs or duplicate item IDs on one page throw. Each page has an ID, label and categories with their own IDs, labels and items.
 - `dslyx/react` provides three factories taking React. `createLanguageUI` returns LanguagePicker and useLanguage. `createSettingsUI` returns SettingsPage and registerPages. `createFormUI` returns Field, Review and useEditor. Pass the same store to controls and their containing page.
-- `dslyx/settings` exports `createEditor({ form, fields, mode })`. Use `ctx.configForms.get(entryId)` with staged or immediate mode. Call `set(id, value)`, `unset(id)` to inherit, `await save()` to obtain a boolean, or `discard()`. Review a conflicting revision before calling `rebase(reviewedRevision)`. Observe via getSnapshot and subscribe. Dispose on teardown. For other storage use `callbackForm(initial, write)` with a ready snapshot and an atomic `write(ops, revision)` returning `{ ok, snapshot }`.
+- `dslyx/settings` exports `createEditor({ form, fields, mode })`. Each item has a screen ID and a binding with a key, optional fixed row and literal path. Use `hostForm(namespace, ctx.configForms.get(namespace))` or `callbackForm(namespace, initial, write)`. A callback takes one request containing revision and operations with target, path and operation. Return an outcome and the authoritative snapshot. Dispose on teardown.
+- Obtain `target = editor.target(screenId)`. Pass it to Field and use `editor.read(target)`, `editor.set(target, value)` and `editor.unset(target)`. The staged save promise resolves to `"applied"`, `"refused"` or `"unknown"`. Compare explicitly. Keep drafts on unknown outcomes and reconcile with a fresh read. Use `editor.rebase(reviewedSnapshot, decisions)` with one explicit `{target, action: "keep" | "discard"}` per reviewed change. Submit separately.
+- Flat integrations can bridge `flatCallbackForm(initial, oldWrite)` with `adaptFlatForm(namespace, form)`. The legacy `createFlatEditor` is for isolated single-key clients only. Never send nested paths to a flat callback. See [migration](migration-1.ko.md).
 - `dslyx/host` exports `registerSurfaces(ctx, { id, label, settings, sidebar, composer })` and `listen(ctx, target, type, callback)`. Supply at least one surface. The context owns cleanup.
 - `dslyx/tsdown` exports `clientDeps` for browser builds. Merge the bundle rules into the client config while retaining the DSH loader wrapper.
 

@@ -131,7 +131,7 @@ export async function featureFiles(feature, persistent) {
   }
   files["dslyx/" + feature + ".mjs"] = template(entry);
   files["dslyx/" + feature + ".d.mts"] =
-    "export function mount(ctx: unknown, React: unknown, id: string): void;\n";
+    `export function mount(ctx: unknown, React: unknown, id: string${persistent ? ", namespace?: string" : ""}): void;\n`;
   return files;
 }
 

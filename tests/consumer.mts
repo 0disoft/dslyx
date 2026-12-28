@@ -9,11 +9,14 @@ import { clientDeps } from "dslyx/tsdown";
 declare const ctx: SlotContext;
 const store = createI18n({ pluginId: "example", aliases: { "ko-KR": "ko" } });
 const initial = { status: "ready" as const, revision: 1, value: { limit: 1 }, writable: true };
-const form = callbackForm(initial, async (ops, revision) => ({
-  ok: true,
+const form = callbackForm("demo", initial, async ({ revision }) => ({
+  outcome: "applied",
   snapshot: { ...initial, revision: revision + 1 },
 }));
-const editor = createEditor({ form, fields: [{ id: "limit", type: "number", min: 1 }] });
+const editor = createEditor({
+  form,
+  fields: [{ id: "limit", binding: { key: "limit", path: ["limit"] }, type: "number", min: 1 }],
+});
 const { Field, Review } = createFormUI(React);
 const { LanguagePicker } = createLanguageUI(React);
 const pages = definePages([
@@ -28,13 +31,16 @@ createSettingsUI(React).registerPages(ctx, {
   store,
   options: () => ({
     renderItem: ({ item, controlId }) =>
-      React.createElement(Field, { id: item.id, controlId, editor, store }),
+      React.createElement(Field, { target: editor.target(item.id), controlId, editor, store }),
     actions: ({ locate }) => React.createElement(Review, { store, editor, locate }),
   }),
 });
-registerSurfaces(ctx, { id: "picker", settings: () => React.createElement(LanguagePicker, { store }) });
+registerSurfaces(ctx, {
+  id: "picker",
+  settings: () => React.createElement(LanguagePicker, { store }),
+});
 clientDeps.alwaysBundle[0].test("dslyx/react");
 // @ts-expect-error select requires options
-createEditor({ form, fields: [{ id: "x", type: "select" }] });
+createEditor({ form, fields: [{ id: "x", binding: { key: "x", path: ["x"] }, type: "select" }] });
 // @ts-expect-error unsupported language target
 createI18n({ pluginId: "test", aliases: { fr: "zz" } });
