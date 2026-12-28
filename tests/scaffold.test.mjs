@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import { pathToFileURL } from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -113,4 +115,60 @@ test("only a new settings project owns the host schema and configForms injection
   await scaffold("add", base, "settings", true);
   assert.ok(!existsSync(join(base, "index.js")));
   assert.ok(!readFileSync(join(base, "dslyx/settings.mjs"), "utf8").includes("persistent"));
+});
+
+test("partial writes roll back only new entries and allow a clean retry", async (t) => {
+  for (const command of ["create", "add"]) {
+    const root = repo(t);
+    const dir = command === "create" ? join(root, "dsh-retry") : root;
+    const original = fs.writeFileSync;
+    let writes = 0;
+    const failure = new Error("simulated disk full");
+    const stub = t.mock.method(fs, "writeFileSync", (fd, data, options) => {
+      if (typeof fd === "number" && ++writes === 2) {
+        original(fd, data.slice(0, 4));
+        throw failure;
+      }
+      return original(fd, data, options);
+    });
+    try {
+      syncBuiltinESMExports();
+      await assert.rejects(scaffold(command, dir, "list", true), (e) => e === failure);
+    } finally {
+      stub.mock.restore();
+      syncBuiltinESMExports();
+    }
+    assert.deepEqual(readdirSync(root), ["package.json"]);
+    assert.equal(readFileSync(join(root, "package.json"), "utf8"), "{}");
+    assert.ok((await scaffold(command, dir, "list", true)).written > 0);
+  }
+});
+
+test("rollback preserves concurrent edits and reports the original failure", async (t) => {
+  const root = repo(t);
+  const dir = join(root, "dsh-retry");
+  const first = join(dir, "locale/en.json");
+  const original = fs.writeFileSync;
+  const failure = new Error("simulated write failure");
+  let writes = 0;
+  const stub = t.mock.method(fs, "writeFileSync", (fd, data, options) => {
+    if (typeof fd === "number" && ++writes === 2) {
+      original(first, "user edit");
+      throw failure;
+    }
+    return original(fd, data, options);
+  });
+  try {
+    syncBuiltinESMExports();
+    await assert.rejects(scaffold("create", dir, "custom", true), (error) => {
+      assert.equal(error.cause, failure);
+      assert.match(error.message, /Preserved changed file/);
+      return true;
+    });
+  } finally {
+    stub.mock.restore();
+    syncBuiltinESMExports();
+  }
+  assert.equal(readFileSync(first, "utf8"), "user edit");
+  assert.deepEqual(readdirSync(join(dir, "locale")), ["en.json"]);
 });

@@ -1,6 +1,17 @@
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  fstatSync,
+  openSync,
+  rmdirSync,
+  unlinkSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  writeFileSync,
+} from "node:fs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const template = (name) => readFileSync(join(root, "templates", name + ".mjs"), "utf8");
@@ -121,14 +132,7 @@ export async function scaffold(command, directory, feature, write = false) {
   if (fresh && existing && readdirSync(dir).length && changes.some((c) => c.status === "create"))
     throw Error("Use an empty directory for create or use add for existing projects.");
   const blocked = changes.some((c) => c.status === "conflict");
-  if (write && !blocked) {
-    for (const { file, status } of changes) {
-      if (status !== "create") continue;
-      const path = join(dir, file);
-      mkdirSync(dirname(path), { recursive: true });
-      writeFileSync(path, files[file], { flag: "wx" });
-    }
-  }
+  if (write && !blocked) writeChanges(dir, changes, files);
   return {
     dir,
     feature,
@@ -136,4 +140,60 @@ export async function scaffold(command, directory, feature, write = false) {
     blocked,
     written: write && !blocked ? changes.filter((c) => c.status === "create").length : 0,
   };
+}
+
+function writeChanges(dir, changes, files) {
+  const undo = [];
+  function ensureDirectory(path) {
+    if (stat(path)) return;
+    if (dirname(path) !== path) ensureDirectory(dirname(path));
+    mkdirSync(path);
+    undo.push(() => rmdirSync(path));
+  }
+  try {
+    for (const { file, status } of changes) {
+      if (status !== "create") continue;
+      const path = join(dir, file);
+      ensureDirectory(dirname(path));
+      const fd = openSync(path, "wx");
+      try {
+        writeFileSync(fd, files[file]);
+      } finally {
+        // Record even partially written files, but never unlink later replacements or edits.
+        try {
+          const written = fstatSync(fd, { bigint: true });
+          undo.push(() => {
+            const current = lstatSync(path, { bigint: true, throwIfNoEntry: false });
+            if (!current) return;
+            if (
+              current.dev !== written.dev ||
+              current.ino !== written.ino ||
+              current.ctimeNs !== written.ctimeNs ||
+              current.size !== written.size
+            )
+              throw Error("Preserved changed file: " + path);
+            unlinkSync(path);
+          });
+        } finally {
+          closeSync(fd);
+        }
+      }
+    }
+  } catch (error) {
+    const failures = [];
+    for (const rollback of undo.reverse()) {
+      try {
+        rollback();
+      } catch (failure) {
+        failures.push(failure);
+      }
+    }
+    if (failures.length)
+      throw new AggregateError(
+        [error, ...failures],
+        error.message + " | Rollback incomplete: " + failures.map((e) => e.message).join("; "),
+        { cause: error },
+      );
+    throw error;
+  }
 }
