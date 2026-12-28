@@ -16,7 +16,8 @@
     "test:starters": "node scripts/starters.mjs",
     "bench:adoption": "node scripts/adoption.mjs",
     "test:package": "node scripts/package.mjs",
-    "typecheck": "tsc -p tsconfig.json && tsc --strict --noEmit --module NodeNext --target ES2023 tests/consumer.mts"
+    "typecheck": "tsc -p tsconfig.json && tsc --strict --noEmit --module NodeNext --target ES2023 tests/consumer.mts",
+    "test:pilot": "node scripts/pilot/run.mjs"
   },
   "devDependencies": {
     "@deepseek-ai/schemastery": "3.20.2-alpha.3",
