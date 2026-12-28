@@ -11,7 +11,8 @@
     "test:settings": "node scripts/settings.mjs",
     "test:integration": "node scripts/integration.mjs",
     "dev": "node bin/dslyx.mjs dev",
-    "test:playground": "node scripts/playground.mjs"
+    "test:playground": "node scripts/playground.mjs",
+    "test:visual": "node scripts/visual/run.mjs"
   },
   "devDependencies": {
     "create-dsh-kit": "0.1.4",

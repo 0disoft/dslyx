@@ -222,6 +222,17 @@ export function createSample(React) {
     const editor = React.useMemo(() => makeModel(scenario), [scenario, example]);
     React.useEffect(() => () => editor.dispose(), [editor]);
     const state = useEditor(editor);
+    const toggle = React.useRef(null);
+    const editing = state.changes.length > 0;
+    const wasEditing = React.useRef(false);
+    React.useLayoutEffect(() => {
+      const button = toggle.current;
+      if (wasEditing.current && !editing && button) {
+        const doc = button.ownerDocument;
+        if (doc.hasFocus() && doc.activeElement === doc.body) button.focus();
+      }
+      wasEditing.current = editing;
+    }, [editing]);
     const store = React.useMemo(() => {
       const messages = {};
       for (const [id, w] of Object.entries(copy)) {
@@ -262,6 +273,7 @@ export function createSample(React) {
           "button",
           {
             type: "button",
+            ref: toggle,
             role: "switch",
             "aria-label": store.t("feature"),
             "aria-checked": enabled,

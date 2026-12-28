@@ -2,7 +2,7 @@
 
 A toolkit in development for multilingual settings pages in DeepSeek Harness plugins.
 
-Stage 7 adds a local Playground with repeatable settings scenarios. The checker and client modules are available from this checkout. No npm release has been published.
+Stage 8 adds browser regression checks and a GitHub Actions workflow for the Playground. The checker and client modules are available from this checkout. No npm release has been published.
 
 ## Preview a settings panel
 
@@ -18,6 +18,19 @@ For your own trusted React component, run `npm run dev -- ./Preview.jsx --port 5
 ![Playground with a Korean rate table](docs/playground.png)
 
 [Scenario guide and DSH comparison](docs/playground.ko.md)
+
+## Test the sample pages
+
+After installing dependencies, install the full Playwright browser once and run the suite.
+
+```sh
+node node_modules/playwright-core/cli.js install chromium --no-shell
+npm run test:visual
+```
+
+Peak Guard and Breeder each run at three widths in two themes and six languages. Two additional cases use 125% tab zoom in a temporary browser profile. Five deliberately broken examples must trigger the expected findings. A wide table must remain scrollable without widening the page.
+
+Inspect `artifacts/visual/report.json` and the matching PNG files locally or download the `settings-regression` artifact from GitHub Actions. [Test scope and replay instructions in Korean](docs/visual.ko.md)
 
 ## Connect existing plugins
 
