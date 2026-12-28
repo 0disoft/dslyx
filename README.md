@@ -2,7 +2,29 @@
 
 A toolkit in development for multilingual settings pages in DeepSeek Harness plugins.
 
-Stage 3 adds ten languages and a React language picker. The checker and client modules are available from this checkout. No npm release has been published.
+Stage 4 adds searchable settings pages and keyboard navigation. The checker and client modules are available from this checkout. No npm release has been published.
+
+## Register settings pages
+
+Define pages once in a [dslyx.pages.json](fixtures/pages/dslyx.pages.json) array at the plugin root. Run `dslyx check .` before bundling to reject duplicate IDs. When working from this checkout use `node bin/dslyx.mjs check fixtures/pages`. Code-based definitions can call `definePages` from `dslyx/pages` in a build script.
+
+```js
+import { createSettingsUI } from "dslyx/react";
+import pages from "./dslyx.pages.json" with { type: "json" };
+
+// In apply(ctx), with the shell React and the plugin store shown below:
+const { registerPages } = createSettingsUI(React);
+registerPages(ctx, {
+  pages, store, version: "v0.1.0",
+  options: page => ({
+    flags: { debug: false },
+    renderItem: ({ controlId }) =>
+      React.createElement("input", { type: "checkbox", id: controlId }),
+  }),
+});
+```
+
+The page manages navigation. Your plugin owns field values and actions. See the [working client](fixtures/pages/client.js) and [page guide](docs/pages.ko.md).
 
 ## Add a language picker
 
@@ -65,6 +87,7 @@ npm install --prefix "$hosts/alpha" --ignore-scripts @deepseek-ai/dsh@0.4.0-alph
 npm install --prefix "$hosts/rc" --ignore-scripts @deepseek-ai/dsh@0.4.0-rc.1
 npm run baseline -- "$hosts/alpha/node_modules/.bin/dsh" "$hosts/rc/node_modules/.bin/dsh"
 npm run test:languages -- "$hosts/alpha/node_modules/.bin/dsh" "$hosts/rc/node_modules/.bin/dsh"
+npm run test:pages -- "$hosts/alpha/node_modules/.bin/dsh" "$hosts/rc/node_modules/.bin/dsh"
 ```
 
 You can also pass an existing CLI path such as `"$(command -v dsh)"`. Use only trusted executables. The runner creates temporary profiles under a fresh home directory, starts loopback web servers, opens headless Chrome and removes the profiles on completion. The two CLI installations remain available for subsequent runs.

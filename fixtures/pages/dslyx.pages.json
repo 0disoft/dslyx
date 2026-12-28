@@ -1,0 +1,40 @@
+[
+  {
+    "id": "dslyx-rules",
+    "label": "Blindspot",
+    "categories": [
+      {
+        "id": "checks",
+        "label": "rules",
+        "items": [
+          { "id": "missing", "label": "missingTitle", "description": "missingHint" },
+          { "id": "atomic", "label": "atomicTitle" },
+          { "id": "stale", "label": "staleTitle" }
+        ]
+      },
+      {
+        "id": "limits",
+        "label": "common.advanced",
+        "items": [
+          { "id": "boundary", "label": "unicode" },
+          { "id": "persist", "label": "local" },
+          { "id": "internal", "label": "Debug checks", "when": "debug" }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dslyx-ci",
+    "label": "CI Diet",
+    "categories": [
+      { "id": "general", "label": "common.general", "items": [{ "id": "summary", "label": "summary" }] }
+    ]
+  },
+  {
+    "id": "dslyx-review",
+    "label": "CI Diet Review",
+    "categories": [
+      { "id": "review", "label": "review", "items": [{ "id": "duration", "label": "duration" }] }
+    ]
+  }
+]

@@ -1,30 +1,10 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { build } from "esbuild";
+import { fixture } from "./web-fixture.mjs";
 import { runWeb } from "./host.mjs";
-
-async function fixture(dir, id) {
-  const dest = join(dir, id);
-  mkdirSync(dest);
-  const pkg = JSON.parse(readFileSync("fixtures/settings/package.json"));
-  pkg.name = id;
-  writeFileSync(join(dest, "package.json"), JSON.stringify(pkg));
-  writeFileSync(join(dest, "index.js"), 'export const name = "' + id + '"; export function apply() {}');
-  writeFileSync(
-    join(dest, "cordis.patch.yml"),
-    "- insert:\n    - id: " + id + "\n      name: " + id + "\n",
-  );
-  await build({
-    entryPoints: ["fixtures/languages/client.js"],
-    bundle: true,
-    define: { PLUGIN_ID: JSON.stringify(id) },
-    outfile: join(dest, "client.js"),
-  });
-  return dest;
-}
 
 function scenario(ids) {
   const events = [];

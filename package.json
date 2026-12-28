@@ -6,7 +6,8 @@
     "test": "node --test tests/*.test.mjs",
     "baseline": "node scripts/baseline.mjs",
     "check": "node bin/dslyx.mjs check",
-    "test:languages": "node scripts/languages.mjs"
+    "test:languages": "node scripts/languages.mjs",
+    "test:pages": "node scripts/pages.mjs"
   },
   "devDependencies": {
     "create-dsh-kit": "0.1.4",
@@ -21,6 +22,7 @@
   },
   "exports": {
     "./i18n": "./src/i18n.mjs",
-    "./react": "./src/react.mjs"
+    "./react": "./src/react.mjs",
+    "./pages": "./src/pages.mjs"
   }
 }

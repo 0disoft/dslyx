@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { definePages } from "./pages.mjs";
 import { extract } from "./extract.mjs";
 
 const variables = (message) =>
@@ -36,6 +37,15 @@ function config(root) {
 
 export function check(root) {
   const { locales, links, allowDynamic } = config(root);
+  const manifest = join(root, "dslyx.pages.json");
+  const hasPages = existsSync(manifest);
+  if (hasPages) {
+    try {
+      definePages(JSON.parse(readFileSync(manifest, "utf8")));
+    } catch (error) {
+      throw Error("dslyx.pages.json: " + error.message);
+    }
+  }
   const { records, calls, unknown } = extract(root);
   const diagnostics = [];
   const groups = new Map();
@@ -229,7 +239,7 @@ export function check(root) {
         }
     }
   }
-  if (!records.length && !calls.length && !unknown.length) {
+  if (!hasPages && !records.length && !calls.length && !unknown.length) {
     report(
       { file: ".", line: 1, column: 1 },
       "warning",
