@@ -52,7 +52,9 @@ export function createPeak(React) {
       );
     function seek(e) {
       const box = e.currentTarget.getBoundingClientRect();
-      change(Math.max(0, Math.min(1435, Math.round(((e.clientX - box.left) * 288) / box.width) * 5)));
+      change(
+        Math.max(0, Math.min(1435, Math.round(((e.clientX - box.left) * 288) / box.width) * 5)),
+      );
     }
     return h(
       "div",
@@ -60,11 +62,19 @@ export function createPeak(React) {
       h(
         "div",
         { className: "rate-summary" },
+        h(
+          "div",
+          { className: "subhead" },
+          h("h2", null, words.comparison),
+          h("small", null, rates.length),
+        ),
         h("strong", null, clock(time)),
         h(
           "span",
           null,
-          words.peak + " " + count + " · " + words.standard + " " + (rates.length - count),
+          h("b", { className: "high" }, words.peak + " " + count),
+          " · ",
+          words.standard + " " + (rates.length - count),
         ),
         h("button", { type: "button", onClick: () => change(now) }, words.now),
       ),

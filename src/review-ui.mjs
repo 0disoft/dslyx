@@ -70,9 +70,10 @@ export function reviewRows(React, plan, store, label, display) {
         key: index,
         style: {
           border: 0,
+          borderBlockEnd: "1px solid var(--rule, currentColor)",
           minWidth: 0,
-          padding: "6px 0",
-          margin: "8px 0",
+          padding: "6px 0 12px",
+          margin: "14px 0",
           overflowWrap: "anywhere",
         },
       },
@@ -89,7 +90,8 @@ export function reviewRows(React, plan, store, label, display) {
         {
           style: {
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,8em),1fr))",
+            gridTemplateColumns:
+              "var(--dslyx-review-columns,repeat(auto-fit,minmax(min(100%,9em),1fr)))",
             gap: 8,
           },
         },
@@ -99,14 +101,18 @@ export function reviewRows(React, plan, store, label, display) {
             part?.value == null ? "—" : structural ? part.value : display(id, part.value);
           return h(
             "div",
-            { key },
+            { key, className: "dslyx-comparison" },
             h(
               "small",
               null,
               t(key),
               part && !structural ? " · " + t(part.explicit ? "explicit" : "inherited") : "",
             ),
-            h("div", { style: { whiteSpace: "pre-wrap" } }, value),
+            h(
+              "div",
+              { style: { whiteSpace: "pre-wrap", fontWeight: key === "draft" ? 650 : 450 } },
+              value,
+            ),
           );
         }),
       ),

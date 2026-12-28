@@ -1,19 +1,20 @@
 .sample {
-  --ink: #192037;
-  --muted: #596480;
-  --line: #e3e6ee;
-  --tint: #f3f5f9;
-  --track: #e4e7f0;
-  --green: #00765e;
-  --high: #aa411e;
-  --bar: #e98a66;
+  --ink: #182e2a;
+  --muted: #536663;
+  --line: #e0e8e5;
+  --tint: #f0f5f3;
+  --track: #e9eeec;
+  --green: #086853;
+  --high: #a63d16;
+  --bar: #dc6434;
   --bg: white;
-  --accent: #5041ce;
+  --accent: #006b56;
   box-sizing: border-box;
   min-height: 100%;
+  --selection: #e0f5ed;
   color: var(--ink);
   background: var(--bg);
-  padding: clamp(16px, 4%, 30px);
+  padding: clamp(16px, 3.5%, 26px);
   font:
     14px/1.5 system-ui,
     sans-serif;
@@ -22,20 +23,22 @@
   overflow-wrap: anywhere;
 }
 .sample[data-theme="dark"] {
-  --ink: #f1f3fc;
-  --muted: #b5bed3;
-  --line: #373e53;
-  --track: #42495e;
-  --tint: #2b3145;
+  --ink: #f1f8f5;
+  --selection: #1f473e;
+  --muted: #b2c6bf;
+  --line: #324543;
+  --track: #324643;
+  --tint: #243735;
   --green: #63deba;
   --high: #ffb189;
   --bar: #f6a784;
-  --bg: #1c2031;
-  --accent: #aba3ff;
+  --bg: #162422;
+  --accent: #71e2c1;
 }
 .sample :is(h1, h2, dl, dd, p) {
   margin: 0;
 }
+.sample-top,
 .sample-head,
 .switch-line,
 .subhead,
@@ -45,10 +48,22 @@
   gap: 10px;
   flex-wrap: wrap;
 }
-.sample-head,
-.switch-line {
+.sample-top {
   justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 18px;
 }
+.sample-head {
+  gap: 6px 14px;
+}
+.switch-line {
+  margin-inline-start: auto;
+}
+.sample .switch-line strong {
+  font-size: 13px;
+  font-weight: 550;
+}
+
 .sample h1 {
   font-size: 24px;
   line-height: 1.3;
@@ -57,16 +72,9 @@
 }
 .sample-head span {
   font:
-    550 12px/1.4 ui-monospace,
+    500 11px/1.4 ui-monospace,
     monospace;
   color: var(--muted);
-}
-.switch-line {
-  border-bottom: 1px solid var(--line);
-  padding-block: 18px;
-}
-.switch-line strong {
-  font-weight: 550;
 }
 .sample button {
   border: 0;
@@ -76,7 +84,11 @@
   border-radius: 6px;
   color: inherit;
   background: var(--tint);
-  padding: 7px 14px;
+  padding: 7px 12px;
+}
+.sample button:hover:not(:disabled, [role="switch"], .timeline) {
+  background: var(--selection);
+  color: var(--accent);
 }
 .sample button:focus-visible {
   outline: 2px solid var(--accent);
@@ -89,7 +101,7 @@
 .sample [role="switch"] {
   width: 40px;
   padding: 3px;
-  background: #767f93;
+  background: #677b75;
   border-radius: 16px;
 }
 .sample [role="switch"] span {
@@ -123,7 +135,7 @@
   font-weight: 600;
 }
 .subhead {
-  margin: 22px 0 12px;
+  margin: 20px 0 12px;
   gap: 8px;
 }
 .sample h2 {
@@ -164,14 +176,16 @@
 .breeder .instruction dd {
   display: block;
   font:
-    20px/1.55 Georgia,
+    24px/1.48 Georgia,
     serif;
-  margin-block: 14px 4px;
+  margin-block: 14px 8px;
+  text-wrap: balance;
+  max-width: 44ch;
   user-select: all;
 }
 .breeder progress {
   width: clamp(80px, 27cqw, 195px);
-  height: 10px;
+  height: 12px;
   accent-color: var(--accent);
 }
 .sample .empty {
@@ -200,27 +214,39 @@
   flex-wrap: wrap;
   gap: 6px 14px;
 }
+.rate-summary {
+  margin: 16px 0 12px;
+}
+.rate-summary .subhead {
+  margin: 0 auto 0 0;
+}
 .rate-summary strong {
-  font:
-    650 26px/1.3 ui-monospace,
-    monospace;
-  letter-spacing: -0.05em;
-  color: var(--accent);
+  font-size: 22px;
+  letter-spacing: -0.025em;
+  font-weight: 650;
 }
-.rate-summary button {
-  margin-left: auto;
+.rate-summary span {
   font-size: 13px;
-}
-.rate-detail {
-  background: var(--tint);
-  padding: 10px 12px;
-  margin: 12px 0;
-  font-size: 12px;
   color: var(--muted);
 }
-.rate-detail strong {
+.rate-summary button {
+  font-size: 13px;
+  color: var(--accent);
+  min-height: 32px;
+}
+.rate-detail {
+  padding: 10px 12px;
+  background: var(--selection);
+  font-size: 12px;
+  gap: 4px 16px;
   color: var(--ink);
+}
+.rate-detail strong {
   font-size: 14px;
+  color: var(--accent);
+}
+.rate-detail span:last-child {
+  margin-left: auto;
 }
 .rates table {
   width: 100%;
@@ -241,30 +267,34 @@
   padding-block: 5px;
 }
 .rates tr > *:first-child {
-  width: 25%;
+  width: 26%;
   text-align: left;
 }
 .rates tr > *:nth-child(3),
 .rates tr > *:last-child {
   width: 13%;
-  font-size: 12px;
+  font-size: 13px;
 }
 .rates tr[data-selected="true"] {
-  background: var(--tint);
+  background: var(--selection);
 }
 .rates td button {
   width: 100%;
-  padding: 8px 6px 8px 0;
+  padding: 6px 8px;
+  font-weight: 500;
   background: none;
   font-size: 13px;
   line-height: 1.28;
   text-align: left;
-  min-height: 38px;
+  min-height: 33px;
   overflow-wrap: anywhere;
 }
 .rates td button[aria-pressed="true"] {
   color: var(--accent);
   font-weight: 700;
+}
+.rates tbody tr:not([data-selected="true"]):hover {
+  background: var(--tint);
 }
 .rates td button:hover {
   color: var(--accent);
@@ -291,7 +321,7 @@
   right: 0;
 }
 .timeline i {
-  background: color-mix(in srgb, var(--accent) 55%, var(--bg));
+  background: color-mix(in srgb, var(--accent) 51%, var(--bg));
   right: auto;
 }
 .timeline i[data-active="true"] {
@@ -303,7 +333,7 @@
   left: var(--cursor);
   top: -1px;
   bottom: -1px;
-  width: 2px;
+  width: 1.5px;
   background: var(--ink);
 }
 .scale {
@@ -350,6 +380,22 @@
   margin-top: 12px;
 }
 
+.rates th:first-child {
+  padding-left: 8px;
+}
+.rates tr > :last-child {
+  padding-right: 8px;
+}
+.rates th {
+  vertical-align: bottom;
+  font-size: 12px;
+}
+.rates .scale {
+  padding: 0;
+}
+.scale div {
+  margin-top: 4px;
+}
 .rates th + th {
   padding-left: 5px;
 }
@@ -360,6 +406,34 @@
   outline-offset: -2px;
 }
 @container (max-width:530px) {
+  .sample-top {
+    gap: 9px;
+    padding-bottom: 12px;
+  }
+  .sample-head {
+    display: block;
+  }
+  .sample-head span {
+    display: block;
+    margin-top: 2px;
+  }
+  .rate-summary {
+    gap: 6px 12px;
+    margin: 12px 0;
+  }
+  .rate-summary .subhead {
+    flex-basis: 100%;
+  }
+  .rate-summary button {
+    margin-left: auto;
+  }
+  .rate-detail {
+    padding: 10px;
+  }
+  .rate-detail span:last-child {
+    margin-left: 0;
+    flex-basis: 100%;
+  }
   .rates :is(table, thead, tbody) {
     display: block;
   }
@@ -378,7 +452,8 @@
     border-bottom: 1px solid var(--line);
   }
   .rates td button {
-    font-size: 12px;
+    padding: 6px 2px;
+    font-size: 13px;
   }
   .rates th {
     font-size: 11px;

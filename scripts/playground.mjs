@@ -201,7 +201,21 @@ async function mock(root) {
     // Reopen a saved scenario from the compact layout, including the width
     // and theme. A narrow table still needs both labels and both time spans.
     await page.setViewportSize({ width: 320, height: 740 });
-    await page.locator(".saved button").first().click();
+    await preview.locator(".sample[lang=ko]").waitFor();
+    await page.waitForFunction(() => document.querySelector("iframe").clientWidth === 320);
+    const saved = page.locator(".saved button").first();
+    await saved.scrollIntoViewIfNeeded();
+    // Verify the compact layout after scrolling past the sandboxed frame.
+    await saved.hover();
+    assert.ok(
+      await saved.evaluate((button) => {
+        const rect = button.getBoundingClientRect();
+        return (
+          rect.top >= 0 && rect.bottom <= innerHeight && rect.left >= 0 && rect.right <= innerWidth
+        );
+      }),
+    );
+    await saved.click();
     await visible("Tarifvergleich");
     assert.equal(page.url(), link);
     assert.ok(await page.getByRole("slider", { name: "패널 너비" }).isVisible());

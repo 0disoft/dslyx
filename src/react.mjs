@@ -49,41 +49,69 @@ export function createLanguageUI(React) {
 const styles = /* @__PURE__ */ withPanelStyles(`
 .dslyx-page :is(button,input,select){font:inherit;color:inherit;max-width:100%;min-width:0;box-sizing:border-box}
 .dslyx-page :is(button,select,[role=option]){cursor:pointer}
-.dslyx-page button{border:0;border-radius:6px;padding:7px 14px;background:var(--wash);font-weight:550}
+.dslyx-page button{border:0;border-radius:7px;padding:8px 14px;background:var(--wash);font-weight:550}
 .dslyx-page button:disabled{cursor:default;opacity:.55}
 .dslyx-page :is(button:not(:disabled),select):hover{background:var(--rule)}
 .dslyx-head,.dslyx-tabs,.dslyx-page .dslyx-actions,.dslyx-row{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px}
 .dslyx-head{justify-content:space-between}
 .dslyx-head small,.dslyx-row small{font-size:.88em;opacity:.8;font-weight:400}
-.dslyx-navigation{display:flex;flex-wrap:wrap;align-items:start;gap:10px 20px;margin:18px 0 4px}
+.dslyx-navigation{display:flex;flex-wrap:wrap;align-items:start;gap:10px 20px;margin:20px 0 2px}
 .dslyx-search{flex:1 1 13em;min-width:0}
 .dslyx-search [role=status]{font-size:.85em;margin-top:6px}
 .dslyx-tabs{flex:2 1 16em;gap:4px 22px;border-bottom:1px solid var(--rule)}
-.dslyx-tabs button{background:transparent;border-radius:0;padding:8px 0 10px;opacity:.78}
-.dslyx-tabs button[aria-selected=true]{font-weight:650;box-shadow:inset 0 -2px currentColor;opacity:1}
+.dslyx-tabs button{background:transparent;border-radius:0;padding:9px 0 10px;opacity:.8}
+.dslyx-tabs button[aria-selected=true]{font-weight:650;color:var(--dslyx-accent);box-shadow:inset 0 -2px currentColor;opacity:1}
 .dslyx-page input[role=combobox]{width:100%;padding:9px 12px}
 .dslyx-page [role=listbox]{max-height:14em;overflow:auto;overscroll-behavior:contain}
-.dslyx-page [role=option][aria-selected=true]{box-shadow:inset 3px 0 currentColor}
+.dslyx-page [role=option][aria-selected=true]{color:var(--dslyx-accent);font-weight:650}
 .dslyx-page [role=option]{padding:8px 12px;border-radius:5px}
-.dslyx-page [role=option]:is(:hover,[aria-selected=true]){background:var(--rule)}
-.dslyx-row{padding:16px 0;border-bottom:1px solid var(--rule);scroll-margin:12px}
+.dslyx-page [role=option]:is(:hover,[aria-selected=true]){background:var(--dslyx-active)}
+.dslyx-row{padding:15px 0;border-bottom:1px solid var(--rule);scroll-margin:12px}
 .dslyx-row>div:first-child{flex:1 1 11em;min-width:0}
 .dslyx-row label{font-weight:550}
 .dslyx-row small{display:block;margin-top:3px}
 .dslyx-page .dslyx-actions{margin-top:16px;justify-content:flex-end;gap:8px}
-.dslyx-page .dslyx-actions>button:last-child:not(:only-child){background:#5243ce;color:white}
-.dslyx-page .dslyx-actions>button:last-child:not(:only-child):hover:not(:disabled){background:#4332b9}
-.dslyx-page .dslyx-change button{background:none;text-decoration:underline;text-underline-offset:3px;padding:0}
+.dslyx-page .dslyx-actions>button:last-child:not(:only-child){background:#006b56;color:white}
+.dslyx-page .dslyx-actions>button:last-child:not(:only-child):hover:not(:disabled){background:#005342}
+.dslyx-page .dslyx-change button{background:none;text-decoration:underline;text-underline-offset:3px;padding:0;color:var(--dslyx-accent)}
+.dslyx-page .dslyx-actions legend{padding:0 0 4px;font-weight:500}
+.dslyx-page .dslyx-actions small{display:block;margin-bottom:3px;font-size:.88em;opacity:.84}
+.dslyx-page .dslyx-actions label{padding-block:5px;cursor:pointer}
+.dslyx-page .dslyx-actions input[type=radio]{accent-color:var(--dslyx-accent)}
+.dslyx-page .dslyx-actions label:has(:checked){font-weight:650;color:var(--dslyx-accent)}
+.dslyx-page .dslyx-actions label:has(:disabled){cursor:default;opacity:.65}
+.dslyx-page .dslyx-restores{width:100%;justify-content:flex-end}
+.dslyx-page .dslyx-restores small{margin-inline-end:auto}
+.dslyx-page .dslyx-restores button{font-size:.94em;color:var(--dslyx-accent);padding:6px 10px}
+.dslyx-page .dslyx-row:has([data-row-key]){margin-top:12px;padding:10px 0 3px;border:0}
+.dslyx-page .dslyx-row:has([data-row-key]) label{font-variant-numeric:tabular-nums;font-weight:650}
+.dslyx-page .dslyx-row:has([data-add-group]){border:0}
+.dslyx-page [data-add-group]{color:var(--dslyx-accent)}
 .dslyx-field{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;max-width:100%;min-width:0}
 .dslyx-field button{padding:6px 9px;font-size:.88em;background:none}
 .dslyx-field [role=alert]{flex-basis:100%;text-align:end}
 .dslyx-page .dslyx-issue,.dslyx-page [role=alert]{display:block;color:light-dark(#ad361c,#ffb297);font-weight:550;margin-block:4px}
-.dslyx-row input[type=checkbox]{width:19px;height:19px;cursor:pointer;accent-color:#5c51d8}
-.dslyx-row input[type=number]{width:8em;font-variant-numeric:tabular-nums}
+.dslyx-row input[type=checkbox]{width:19px;height:19px;cursor:pointer;accent-color:var(--dslyx-accent)}
+.dslyx-row input[type=number]{width:8em;text-align:end;font-variant-numeric:tabular-nums}
+.dslyx-page input::placeholder,.dslyx-starter input::placeholder{color:inherit;opacity:.68}
+@media(forced-colors:none){
+ .dslyx-field>input[type=checkbox]{appearance:none;width:40px;height:23px;margin:0;padding:3px;border:0;background:light-dark(#667b76,#819590);border-radius:16px}
+ .dslyx-field>input[type=checkbox]::before{content:"";display:block;width:17px;height:17px;border-radius:50%;background:light-dark(white,#122b25)}
+ .dslyx-field>input[type=checkbox]:checked{background:var(--dslyx-accent)}
+ .dslyx-field>input[type=checkbox]:checked::before{margin-inline-start:auto}
+ .dslyx-field>input[type=checkbox]:disabled{cursor:default;opacity:.65}
+}
 @container (max-width:410px){
+ .dslyx-actions{--dslyx-review-columns:minmax(0,1fr)}
+ .dslyx-comparison{display:grid;grid-template-columns:44% minmax(0,1fr);align-items:baseline;gap:8px}
  .dslyx-field:not(:has(input[type=checkbox])){width:100%;justify-content:flex-start}
  .dslyx-field [role=alert]{text-align:start}
  .dslyx-head select{width:100%}
+ .dslyx-navigation{margin:10px 0 0}
+ .dslyx-row{gap:6px 10px}
+ .dslyx-field>input:not([type=checkbox]),.dslyx-field>select{flex:1 1 8em;min-width:0}
+ .dslyx-field input[type=number]{text-align:start}
+ .dslyx-page .dslyx-restores{justify-content:flex-start}
 }
 `);
 

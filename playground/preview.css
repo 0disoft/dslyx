@@ -5,3 +5,13 @@ body {
   background: Canvas;
   color: CanvasText;
 }
+html:has(.sample),
+html:has(.sample) body,
+#app:has(.sample) {
+  height: 100%;
+}
+
+body:has(.dslyx-page, .dslyx-starter) {
+  background: light-dark(white, #162422);
+  color: light-dark(#182e2a, #f1f8f5);
+}

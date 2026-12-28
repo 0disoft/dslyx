@@ -40,7 +40,9 @@ function legacyItems() {
     throw error;
   }
   if (!Array.isArray(data)) return [];
-  return data.filter((x) => typeof x === "string").map((x) => encode(parseState(x, Boolean(CUSTOM))));
+  return data
+    .filter((x) => typeof x === "string")
+    .map((x) => encode(parseState(x, Boolean(CUSTOM))));
 }
 function readSaved() {
   const items = new Map(legacyItems().map((item, i) => [item, -i]));
@@ -79,7 +81,8 @@ function App() {
   );
   const reset = () => restart((n) => n + 1);
   const update = (changes) => set((old) => ({ ...old, ...changes }));
-  const sync = () => frame.current?.contentWindow.postMessage({ type: "dslyx-preview", state: s }, "*");
+  const sync = () =>
+    frame.current?.contentWindow.postMessage({ type: "dslyx-preview", state: s }, "*");
   useEffect(() => {
     const ro = new ResizeObserver(([entry]) => resize(Math.floor(entry.contentRect.width)));
     ro.observe(canvas.current);
@@ -147,17 +150,11 @@ function App() {
         </div>
 
         <b>Playground</b>
-      </header>
-      <div className="session">
-        <div className="current">
-          <strong>{presets[s.example]}</strong>
-          <span>/</span>
-          {scenarios[s.scenario]}
-        </div>
-        <span className="tag">
-          <i />
-          로컬 모의 환경 · 외부 연결 차단
-        </span>
+        <span className="tag">로컬 모의 환경 · 외부 연결 차단</span>
+        <button className="restart" onClick={reset}>
+          <Icon id="reset" />
+          재실행
+        </button>
         <button
           className="copy"
           onClick={async () => {
@@ -172,26 +169,96 @@ function App() {
           <Icon id="link" />
           링크 복사
         </button>
-      </div>
+      </header>
       <aside aria-label="미리보기 설정">
-        {Object.entries({ example: presets, scenario: scenarios }).map(([field, choices]) => (
-          <section key={field} className={field}>
-            <h2>{field === "example" ? "미리보기" : "시나리오"}</h2>
-            {Object.entries(choices).map(([value, label]) => (
+        <section className="example" aria-label="미리보기">
+          <h2>미리보기</h2>
+          {Object.entries(presets).map(([value, label]) => (
+            <button
+              key={value}
+              aria-pressed={s.example === value}
+              onClick={() => {
+                update({ example: value });
+                reset();
+              }}
+            >
+              <Icon id={value} />
+              {label}
+            </button>
+          ))}
+        </section>
+        <section className="conditions" aria-label="화면 조건">
+          <h2>화면 조건</h2>
+          <label>
+            <span>언어</span>
+            <select
+              aria-label="언어"
+              value={s.locale}
+              onChange={(e) => update({ locale: e.target.value })}
+            >
+              {languages.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span>너비</span>
+            <select
+              aria-label="너비"
+              value={s.width}
+              onChange={(e) => update({ width: +e.target.value })}
+            >
+              {[...new Set([320, 360, 480, 640, 760, 960, 1200, s.width])]
+                .sort((a, b) => a - b)
+                .map((n) => (
+                  <option value={n} key={n}>
+                    {n} px
+                  </option>
+                ))}
+            </select>
+          </label>
+          <input
+            type="range"
+            min="320"
+            max="1200"
+            step="1"
+            aria-label="패널 너비"
+            aria-valuetext={s.width + " px"}
+            value={s.width}
+            onChange={(e) => update({ width: +e.target.value })}
+          />
+          <div className="theme" role="group" aria-label="테마">
+            {["light", "dark"].map((t, i) => (
               <button
-                key={value}
-                aria-pressed={s[field] === value}
-                onClick={() => {
-                  update({ [field]: value });
-                  reset();
-                }}
+                key={t}
+                title={i ? "다크 테마" : "라이트 테마"}
+                aria-label={i ? "다크 테마" : "라이트 테마"}
+                aria-pressed={s.theme === t}
+                onClick={() => update({ theme: t })}
               >
-                {field === "example" && <Icon id={value} />}
-                {label}
+                <Icon id={i ? "moon" : "sun"} />
+                <span>{i ? "다크" : "라이트"}</span>
               </button>
             ))}
-          </section>
-        ))}
+          </div>
+        </section>
+        <section className="scenario" aria-label="시나리오">
+          <h2>시나리오</h2>
+          {Object.entries(scenarios).map(([value, label]) => (
+            <button
+              key={value}
+              aria-pressed={s.scenario === value}
+              onClick={() => {
+                update({ scenario: value });
+                reset();
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </section>
         <section className="bookmarks">
           <h2>저장한 설정 {saved.length > 0 && <small>{saved.length}</small>}</h2>
           <button className="bookmark" disabled={saved.includes(id)} onClick={() => persist(id)}>
@@ -230,61 +297,6 @@ function App() {
           })}
         </section>
       </aside>
-      <nav aria-label="화면 조건">
-        <label>
-          <span>언어</span>
-          <select
-            aria-label="언어"
-            value={s.locale}
-            onChange={(e) => update({ locale: e.target.value })}
-          >
-            {languages.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span>너비</span>
-          <select aria-label="너비" value={s.width} onChange={(e) => update({ width: +e.target.value })}>
-            {[...new Set([320, 360, 480, 640, 760, 960, 1200, s.width])]
-              .sort((a, b) => a - b)
-              .map((n) => (
-                <option value={n} key={n}>
-                  {n} px
-                </option>
-              ))}
-          </select>
-        </label>
-        <input
-          type="range"
-          min="320"
-          max="1200"
-          step="1"
-          aria-label="패널 너비"
-          aria-valuetext={s.width + " px"}
-          value={s.width}
-          onChange={(e) => update({ width: +e.target.value })}
-        />
-        <div className="theme" role="group" aria-label="테마">
-          {["light", "dark"].map((t, i) => (
-            <button
-              key={t}
-              title={i ? "다크 테마" : "라이트 테마"}
-              aria-label={i ? "다크 테마" : "라이트 테마"}
-              aria-pressed={s.theme === t}
-              onClick={() => update({ theme: t })}
-            >
-              <Icon id={i ? "moon" : "sun"} />
-            </button>
-          ))}
-        </div>
-        <button className="restart" onClick={reset}>
-          <Icon id="reset" />
-          재실행
-        </button>
-      </nav>
       <main>
         <div ref={canvas} className="canvas" data-theme={s.theme}>
           {issue && <pre role="alert">{issue}</pre>}
@@ -300,8 +312,8 @@ function App() {
                 "신뢰하는 dsh-kit 코드만 실행하세요. 메인 화면과 등록 사전만 모의 실행합니다."
               ) : (
                 <>
-                  신뢰하는 프로젝트 코드만 실행하세요. 설정은 메모리에만 저장됩니다. 실제 DSH
-                  등록·권한·저장소는 별도로 확인하세요.
+                  신뢰하는 코드만 실행하세요. 설정은 메모리에만 저장됩니다. DSH 등록·권한·저장은
+                  별도로 확인하세요.
                   {s.stress === "long" &&
                     " 긴 번역 검사 중입니다. 항목 이름과 적용 문구를 세 번 반복합니다."}
                   {s.scenario === "empty" && " 저장된 사용자 값이 없어 기본값을 표시합니다."}

@@ -1,5 +1,5 @@
 import { put } from "../src/bindings.mjs";
-import { createPeak, rates } from "./peak.mjs";
+import { createPeak } from "./peak.mjs";
 import { createI18n } from "../src/i18n.mjs";
 import { createFlatEditor as createEditor } from "../src/settings.mjs";
 import { createFormUI } from "../src/form-ui.mjs";
@@ -138,26 +138,30 @@ export function createSample(React) {
       { className: "sample", lang: locale, "data-theme": theme },
       h(
         "div",
-        { className: "sample-head" },
-        h("h1", null, peak ? "Peak Guard" : "Breeder"),
-        h("span", null, source === "host" ? "DSH · TEST DATA" : "MOCK · UTC+9"),
-      ),
-      h(
-        "div",
-        { className: "switch-line" },
-        h("strong", null, store.t("feature")),
+        { className: "sample-top" },
         h(
-          "button",
-          {
-            type: "button",
-            ref: toggle,
-            role: "switch",
-            "aria-label": store.t("feature"),
-            "aria-checked": enabled,
-            disabled: !state.writable || state.pending,
-            onClick: () => editor.set("enabled", !enabled),
-          },
-          h("span"),
+          "div",
+          { className: "sample-head" },
+          h("h1", null, peak ? "Peak Guard" : "Breeder"),
+          h("span", null, source === "host" ? "DSH · TEST DATA" : "MOCK · UTC+9"),
+        ),
+        h(
+          "div",
+          { className: "switch-line" },
+          h("strong", null, store.t("feature")),
+          h(
+            "button",
+            {
+              type: "button",
+              ref: toggle,
+              role: "switch",
+              "aria-label": store.t("feature"),
+              "aria-checked": enabled,
+              disabled: !state.writable || state.pending,
+              onClick: () => editor.set("enabled", !enabled),
+            },
+            h("span"),
+          ),
         ),
       ),
       h(
@@ -168,12 +172,13 @@ export function createSample(React) {
           state.overrides.includes("enabled") &&
           h("span", { role: "status" }, store.t("common.saved")),
       ),
-      h(
-        "div",
-        { className: "subhead" },
-        h("h2", null, peak ? words.comparison : words.status),
-        h("small", null, peak ? (empty ? 0 : rates.length) : "v3.43.0"),
-      ),
+      (!peak || empty) &&
+        h(
+          "div",
+          { className: "subhead" },
+          h("h2", null, peak ? words.comparison : words.status),
+          h("small", null, peak ? 0 : "v3.43.0"),
+        ),
       empty
         ? h("p", { className: "empty" }, words.empty)
         : peak

@@ -29,7 +29,8 @@ export const starterStyles = /* @__PURE__ */ withPanelStyles(`
 .dslyx-tools,.dslyx-caption{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin-block:12px}
 .dslyx-tools strong,.dslyx-caption span:first-child{margin-inline-end:auto}
 .dslyx-tools button{font:inherit;font-size:.9em;border:0;background:transparent;color:inherit;cursor:pointer;padding:7px 12px;border-radius:6px}
-.dslyx-tools button[aria-pressed=true],.dslyx-tools button:hover{background:var(--wash);font-weight:650}
+.dslyx-tools button:hover{background:var(--wash)}
+.dslyx-tools button[aria-pressed=true]{background:var(--dslyx-active);color:var(--dslyx-accent);font-weight:650}
 .dslyx-caption{font-size:.85em;font-variant-numeric:tabular-nums;opacity:.85}
 .dslyx-reading{min-height:12em;padding:18px 0;white-space:pre-wrap;line-height:1.85;border-block:1px solid var(--rule);max-width:70ch;margin-inline:auto}
 .dslyx-starter textarea{display:block;width:100%;min-height:12em;resize:vertical;line-height:1.65;padding:16px}
@@ -42,13 +43,13 @@ export const starterStyles = /* @__PURE__ */ withPanelStyles(`
 .dslyx-list button{width:100%;color:inherit;font:inherit;cursor:pointer;padding:10px 12px;background:none;border:0;border-radius:6px;text-align:start;overflow-wrap:anywhere}
 .dslyx-list button:focus-visible{outline-offset:-2px}
 .dslyx-list button:hover{background:var(--wash)}
-.dslyx-list button[aria-pressed=true]{background:color-mix(in srgb,#8071ee 18%,transparent);font-weight:650}
-.dslyx-list article{border-inline-start:1px solid var(--rule);padding:6px 0 6px 22px}
+.dslyx-list button[aria-pressed=true]{background:var(--dslyx-active);color:var(--dslyx-accent);font-weight:650}
+.dslyx-list article{border-inline-start:1px solid var(--rule);padding:6px 0 6px 22px;line-height:1.65}
 .dslyx-list article h3{margin:0 0 8px;font-size:1.12em}
 .dslyx-list article p{margin:0;line-height:1.6}
 @container(max-width:440px){
 .dslyx-list{grid-template-columns:minmax(0,1fr)}
-.dslyx-list ul{max-height:9em}
+.dslyx-list ul{max-height:10em}
 .dslyx-list article{border:none;border-top:1px solid var(--rule);padding:14px 0}
 }
 `);
