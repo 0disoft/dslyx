@@ -285,3 +285,30 @@ test("loading cannot make a stale revision writable after a conflict", async () 
   assert.ok(editor.getSnapshot().canSave);
   editor.dispose();
 });
+
+test("reverting an unsent field during another write preserves inheritance", async () => {
+  for (const mode of ["immediate", "staged"]) {
+    const gate = Promise.withResolvers();
+    const { editor, calls, form } = fixture(mode, async (ops) => {
+      await gate.promise;
+      return { ok: true, snapshot: apply(form.getSnapshot(), ops) };
+    });
+    const saving = editor.set("enabled", false) ?? editor.save();
+    await Promise.resolve();
+    assert.equal(calls.length, 1);
+    editor.set("limit", 4);
+    editor.set("limit", 3);
+    assert.deepEqual(editor.getSnapshot().changes.map((change) => change.id), ["enabled"]);
+    gate.resolve();
+    assert.equal(await saving, true);
+    assert.equal(calls.length, 1);
+    assert.deepEqual(editor.getSnapshot().changes, []);
+    assert.deepEqual(form.getSnapshot().user, { enabled: false });
+
+    const updated = { ...base, limit: 7 };
+    const user = form.getSnapshot().user;
+    form.accept({ ...snapshot(3, user), base: updated, value: { ...updated, ...user } });
+    assert.equal(editor.getSnapshot().values.limit, 7);
+    editor.dispose();
+  }
+});

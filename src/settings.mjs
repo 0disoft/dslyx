@@ -62,7 +62,7 @@ export function createEditor({ form, fields, mode = "staged" }) {
   const draft = new Map();
   let view = form.getSnapshot();
   let latestReady = ready(view) ? view.revision : -Infinity;
-  let revision, failure, pending, snapshot;
+  let revision, failure, pending, inFlight, snapshot;
   let disposed = false;
 
   function publish() {
@@ -118,8 +118,9 @@ export function createEditor({ form, fields, mode = "staged" }) {
     if (!draft.size) revision = view.revision;
     if (op.op === "set" && field.type === "number" && typeof op.value === "string" && op.value.trim())
       op.value = Number(op.value);
+    // Only a dispatched field can still change underneath a local revert.
     if (
-      !pending &&
+      !inFlight?.has(id) &&
       (op.op === "unset" ? !Object.hasOwn(view.user ?? {}, id) : Object.is(view.value[id], op.value))
     )
       draft.delete(id);
@@ -135,6 +136,7 @@ export function createEditor({ form, fields, mode = "staged" }) {
     if (pending) return pending;
     if (!snapshot.canSave) return Promise.resolve(false);
     const sent = new Map(draft);
+    inFlight = sent;
     const original = view;
     const fence = revision;
     const onlyField = sent.size === 1 ? sent.keys().next().value : null;
@@ -175,6 +177,7 @@ export function createEditor({ form, fields, mode = "staged" }) {
         refresh();
         failure = { id: sent.has(error?.field) ? error.field : onlyField, code: "failed" };
       } finally {
+        inFlight = undefined;
         pending = undefined;
         if (!disposed) publish();
       }
