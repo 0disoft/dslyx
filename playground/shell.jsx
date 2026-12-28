@@ -89,7 +89,7 @@ function App() {
     };
   }, []);
   useEffect(() => {
-    history.replaceState(null, "", "#" + id);
+    history.replaceState(null, "", "/#" + id);
     sync();
   }, [id]);
   useEffect(() => {
@@ -145,7 +145,7 @@ function App() {
           className="copy"
           onClick={async () => {
             try {
-              await navigator.clipboard.writeText(location.href);
+              await navigator.clipboard.writeText(location.origin + "/#" + id);
               tell("재현 링크를 복사했어요");
             } catch {
               tell("주소 표시줄에서 링크를 복사하세요");
@@ -277,6 +277,14 @@ function App() {
             {actual < s.width && <small>요청 {s.width} px · 화면에 맞춤</small>}
             <span />
           </div>
+          {DSLYX_PROJECT && s.example === "custom" && (
+            <div className="tip" role="note" style={{ width: actual }}>
+              신뢰하는 프로젝트 코드만 실행하세요. 설정은 메모리에만 저장됩니다. 실제 DSH
+              등록·권한·저장소는 별도로 확인하세요.
+              {s.scenario === "empty" && " 저장된 사용자 값이 없어 기본값을 표시합니다."}
+              {prompts[s.scenario] && " " + prompts[s.scenario].replace("스위치를", "값을")}
+            </div>
+          )}
           {s.example !== "custom" && prompts[s.scenario] && (
             <div className="tip" role="note" style={{ width: actual }}>
               {prompts[s.scenario]}

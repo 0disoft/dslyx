@@ -1,7 +1,7 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { createSample } from "./sample.mjs";
-import Custom from "local-example";
+
 import "./preview.css";
 import "./sample.css";
 class PreviewError extends React.Component {
@@ -19,6 +19,8 @@ class PreviewError extends React.Component {
     return this.props.children;
   }
 }
+// Import inside the error boundary so module initialization errors are visible.
+const Custom = React.lazy(() => import("local-example"));
 const Sample = createSample(React);
 const app = createRoot(document.getElementById("app"));
 window.addEventListener("message", (event) => {
@@ -28,7 +30,13 @@ window.addEventListener("message", (event) => {
   document.documentElement.style.colorScheme = props.theme;
   app.render(
     <PreviewError>
-      <Sample {...props} source="mock" Custom={props.example === "custom" ? Custom : null} />
+      <React.Suspense fallback={null}>
+        {DSLYX_PROJECT && props.example === "custom" ? (
+          <Custom {...props} />
+        ) : (
+          <Sample {...props} source="mock" Custom={props.example === "custom" ? Custom : null} />
+        )}
+      </React.Suspense>
     </PreviewError>,
   );
 });

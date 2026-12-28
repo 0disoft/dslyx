@@ -4,25 +4,37 @@ import { callbackForm, createEditor } from "../src/settings.mjs";
 import { createFormUI } from "../src/form-ui.mjs";
 import { sampleCopy } from "./sample-copy.mjs";
 
-export function makeModel(scenario) {
+export function scenarioForm(scenario, base) {
   const initial = {
     status: "ready",
     revision: 1,
-    base: { enabled: true },
-    value: { enabled: true },
+    base,
+    value: { ...base },
     user: {},
     writable: scenario !== "readonly",
   };
   let attempt = 0;
-  const form = callbackForm(initial, async ([op], revision) => {
+  const form = callbackForm(initial, async (operations, revision) => {
     attempt++;
     if (scenario === "slow") await new Promise((resolve) => setTimeout(resolve, 1500));
     if (attempt === 1 && scenario === "error") throw Error("simulated");
-    const next = { ...initial, revision: revision + 1 };
+    const next = { ...form.getSnapshot(), revision: revision + 1 };
     if (attempt === 1 && scenario === "conflict") return { ok: false, snapshot: next };
-    const user = op.op === "unset" ? {} : { enabled: op.value };
-    return { ok: true, snapshot: { ...next, user, value: { ...next.base, ...user } } };
+    const user = new Map(Object.entries(next.user));
+    for (const op of operations) {
+      const [id] = op.path;
+      if (op.op === "unset") user.delete(id);
+      else user.set(id, op.value);
+    }
+    next.user = Object.fromEntries(user);
+    next.value = { ...base, ...next.user };
+    return { ok: true, snapshot: next };
   });
+  return form;
+}
+
+export function makeModel(scenario) {
+  const form = scenarioForm(scenario, { enabled: true });
   return createEditor({ form, fields: [{ id: "enabled", type: "toggle", label: "feature" }] });
 }
 

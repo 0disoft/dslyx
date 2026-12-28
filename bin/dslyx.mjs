@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 const args = process.argv.slice(2);
 const json = args.includes("--json");
 const usage =
-  "Usage: dslyx check [directory] [--json] | dslyx dev [entry.jsx] [--port 5173]\n" +
+  "Usage: dslyx check [directory] [--json] | dslyx dev [entry.jsx|settings-directory] [--port 5173]\n" +
   "  dslyx update [directory] [--restore ID] [--write] [--json]\n" +
   "  dslyx doctor [directory] [--json]\n" +
   "  dslyx create dsh-name --template settings|list|custom [--dry-run] [--json]\n" +
@@ -126,6 +126,10 @@ try {
       else throw Error(usage);
     }
     const { serve } = await import("../playground/server.mjs");
+    if (options.entry)
+      console.error(
+        "Run only trusted local code. Mock storage does not test DSH registration or permissions.",
+      );
     const server = await serve(options);
     console.log("dslyx Playground · MOCK · " + server.url);
     for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => server.close());

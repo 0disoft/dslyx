@@ -1,4 +1,5 @@
 import { context } from "esbuild";
+import { readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { resolve, basename, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,6 +14,22 @@ function html(name) {
 
 export async function serve({ entry = undefined, port = 5173 } = {}) {
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw Error("Invalid --port");
+  const project = entry && statSync(resolve(entry)).isDirectory() ? resolve(entry) : null;
+  let name = "";
+  if (project) {
+    const meta = JSON.parse(readFileSync(resolve(project, "package.json"), "utf8"));
+    if (
+      typeof meta.name !== "string" ||
+      !meta.name ||
+      !["settings.mjs", "definition.mjs"].every((file) =>
+        statSync(resolve(project, "dslyx", file), { throwIfNoEntry: false })?.isFile(),
+      )
+    )
+      throw Error(
+        "Expected a settings project with a package name, dslyx/definition.mjs and dslyx/settings.mjs.",
+      );
+    name = meta.name;
+  }
   const streams = new Set();
   let files = new Map(),
     revision = 0,
@@ -28,7 +45,8 @@ export async function serve({ entry = undefined, port = 5173 } = {}) {
     logLevel: "silent",
     define: {
       "process.env.NODE_ENV": '"production"',
-      CUSTOM: JSON.stringify(entry ? basename(entry) : ""),
+      CUSTOM: JSON.stringify(name || (entry ? basename(entry) : "")),
+      DSLYX_PROJECT: JSON.stringify(Boolean(project)),
     },
     alias: {
       ...Object.fromEntries(
@@ -39,7 +57,13 @@ export async function serve({ entry = undefined, port = 5173 } = {}) {
       ),
       react: dirname(require.resolve("react/package.json")),
       "react-dom": dirname(require.resolve("react-dom/package.json")),
-      ...(entry ? { "local-example": resolve(entry) } : { "local-example": resolve(here, "empty.mjs") }),
+      ...(project
+        ? {
+            "local-example": resolve(here, "project.jsx"),
+            "project-settings": resolve(project, "dslyx/settings.mjs"),
+            "project-definition": resolve(project, "dslyx/definition.mjs"),
+          }
+        : { "local-example": entry ? resolve(entry) : resolve(here, "empty.mjs") }),
     },
     plugins: [
       {
@@ -107,6 +131,23 @@ export async function serve({ entry = undefined, port = 5173 } = {}) {
       res.on("close", () => streams.delete(res));
       return;
     }
+    if (path === "/" && !revision) {
+      res
+        .writeHead(200, { "Content-Type": "text/html; charset=utf-8" })
+        .end(
+          '<!doctype html><html lang="ko"><meta charset="utf-8"><title>dslyx Playground</title><h1>빌드 오류를 수정하면 자동으로 다시 엽니다.</h1><pre role="alert"></pre><script src="/wait.js"></script></html>',
+        );
+      return;
+    }
+    if (path === "/wait.js") {
+      res.writeHead(200, { "Content-Type": "text/javascript" }).end(`
+        new EventSource("/events").onmessage = ({data}) => {
+          const {issue,revision}=JSON.parse(data);
+          if(revision) location.reload();
+          else document.querySelector("pre").textContent=issue;
+        };`);
+      return;
+    }
     if (path === "/" || frame) {
       res
         .writeHead(200, { "Content-Type": "text/html; charset=utf-8" })
@@ -127,7 +168,11 @@ export async function serve({ entry = undefined, port = 5173 } = {}) {
     await build.dispose();
   }
   try {
-    await build.rebuild();
+    try {
+      await build.rebuild();
+    } catch (error) {
+      if (!issue) throw error;
+    }
     await build.watch();
     server.listen(port, "127.0.0.1");
     await once(server, "listening");

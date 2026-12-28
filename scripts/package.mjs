@@ -25,8 +25,8 @@ const npm = (cwd, ...args) =>
 const cli = join(root, "node_modules/dslyx/bin/dslyx.mjs");
 const plugin = join(root, "dsh-persistence");
 const name = "dsh-persistence";
-async function preview() {
-  const child = spawn(process.execPath, [cli, "dev", "--port", "0"], {
+async function preview(entry = "") {
+  const child = spawn(process.execPath, [cli, "dev", ...(entry ? [entry] : []), "--port", "0"], {
     cwd: root,
     stdio: ["ignore", "pipe", "inherit"],
   });
@@ -206,6 +206,7 @@ try {
     assert.equal(result.errors + result.warnings, 0);
     npm(dir, "install");
     if (layout === "settings") {
+      await preview(dir);
       npm(dir, "run", "typecheck");
       const path = definition;
       const original = readFileSync(path, "utf8");

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseState, encode, scenarios } from "../playground/state.mjs";
-import { makeModel } from "../playground/sample.mjs";
+import { makeModel, scenarioForm } from "../playground/sample.mjs";
 import { serve } from "../playground/server.mjs";
 
 test("a URL describes only the reproducible, bounded display state", () => {
@@ -121,4 +121,24 @@ test("all Playground locales supply the same panel labels and use known message 
     for (const text of [...Object.values(localized), ...Object.values(messages)])
       assert.ok(typeof text === "string" && text.trim(), id);
   }
+});
+
+test("project saves preserve other overrides and restore each field's own default", async () => {
+  const form = scenarioForm("normal", { enabled: false, mode: "auto", limit: 10 });
+  const first = form.getSnapshot();
+  assert.equal(
+    await form.mutate(
+      [
+        { op: "set", path: ["enabled"], value: true },
+        { op: "set", path: ["limit"], value: 42 },
+      ],
+      1,
+    ),
+    true,
+  );
+  assert.deepEqual(first.user, {});
+  assert.equal(await form.mutate([{ op: "unset", path: ["limit"] }], 1), false);
+  assert.equal(await form.mutate([{ op: "unset", path: ["limit"] }], 2), true);
+  assert.deepEqual(form.getSnapshot().user, { enabled: true });
+  assert.deepEqual(form.getSnapshot().value, { enabled: true, mode: "auto", limit: 10 });
 });

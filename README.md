@@ -67,7 +67,9 @@ npm run dev
 
 Open [the local Playground](http://127.0.0.1:5173/) to try the sample rate table and status summary. Choose a language, width, theme and scenario. Save a preset locally or copy the URL. Replay starts a clean panel.
 
-For your own trusted React component, run `npm run dev -- ./Preview.jsx --port 5174`. Export the component as default. Source changes trigger a rebuild and a page reload. The preview uses synthetic data in an isolated frame. Run `npm run test:playground` to exercise the local workflow in Chrome.
+To open a trusted settings project, run `npm run dev -- ../dsh-example` or `dslyx dev ../dsh-example`. The Playground loads the project's settings module and field definitions in the preview frame. Changes are saved in memory only. Verify DSH registration, permissions and persistence separately.
+
+For your own trusted React component, run `npm run dev -- ./Preview.jsx --port 5174`. Export the component as default. A changed bundle reloads the page. Identical rebuilds preserve edits. The preview uses synthetic data in an isolated frame. Run `npm run test:playground` to exercise the local workflow in Chrome.
 
 ![Playground with a Korean rate table](docs/playground.png)
 

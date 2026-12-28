@@ -1,0 +1,66 @@
+import React from "react";
+import { categories } from "project-definition";
+import { mount } from "project-settings";
+import { scenarioForm } from "./sample.mjs";
+
+// Run the real settings entry inside the sandbox. No host process or user profile is loaded.
+function connect(locale, scenario) {
+  const base = Object.fromEntries(
+    categories.flatMap(({ items }) => items.map((item) => [item.id, item.default])),
+  );
+  const form = scenarioForm(scenario, base);
+  const listeners = new Set();
+  const cleanup = [];
+  let Panel;
+  const ctx = {
+    locale: {
+      getLocale: () => ({ active: locale }),
+      subscribe(fn) {
+        listeners.add(fn);
+        return () => listeners.delete(fn);
+      },
+    },
+    configForms: { get: () => form },
+    effect(setup) {
+      const dispose = setup();
+      if (typeof dispose === "function") cleanup.push(dispose);
+    },
+    slots: {
+      inject(name, setup) {
+        if (name === "settings.section") ctx.effect(setup);
+      },
+      register(slot, view) {
+        if (slot.name === "settings.section") {
+          if (Panel) throw Error("Expected one settings section");
+          Panel = view;
+        }
+      },
+    },
+  };
+  function dispose() {
+    for (const release of cleanup.splice(0).reverse()) release();
+  }
+  try {
+    mount(ctx, React, CUSTOM);
+    if (!Panel) throw Error("No settings.section registered by dslyx/settings.mjs");
+  } catch (error) {
+    dispose();
+    throw error;
+  }
+  return {
+    Panel,
+    dispose,
+    language(next) {
+      if (locale === next) return;
+      locale = next;
+      for (const notify of listeners) notify();
+    },
+  };
+}
+
+export default function Project({ locale, scenario }) {
+  const session = React.useMemo(() => connect(locale, scenario), [scenario]);
+  React.useLayoutEffect(() => session.language(locale), [locale, session]);
+  React.useEffect(() => session.dispose, [session]);
+  return <session.Panel />;
+}
