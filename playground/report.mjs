@@ -1,4 +1,4 @@
-import { createRequire } from "node:module";
+import { browserEngine } from "./browser.mjs";
 import { relative, extname } from "node:path";
 import ts from "typescript";
 import { extract } from "../src/extract.mjs";
@@ -57,15 +57,6 @@ function instrument(root) {
     },
   };
   return { sites, config, plugin };
-}
-
-function browserEngine() {
-  try {
-    return createRequire(import.meta.url)("playwright-core").chromium;
-  } catch (error) {
-    if (error.code !== "MODULE_NOT_FOUND") throw error;
-    throw Error("Install playwright-core alongside dslyx and install Chrome to use --playground.");
-  }
 }
 
 export async function report(root, diagnostics, locale = "en") {

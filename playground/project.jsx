@@ -6,7 +6,7 @@ import { mount } from "project-settings";
 import { scenarioForm } from "./sample.mjs";
 
 // Run the real settings entry inside the sandbox. No host process or user profile is loaded.
-function connect(locale, scenario) {
+function connect(locale, scenario, stress) {
   const base = Object.fromEntries(
     categories.flatMap(({ items }) => items.map((item) => [item.id, item.default])),
   );
@@ -34,19 +34,32 @@ function connect(locale, scenario) {
       register(slot, view) {
         if (slot.name === "settings.section") {
           if (Panel) throw Error("Expected one settings section");
-          Panel = DSLYX_TRACE
-            ? function TracedPage() {
-                const element = view();
-                const store = element.props.store;
-                // Custom renderers close over this same sandbox store.
-                store.t = track(
-                  store.t,
-                  (key) => languageOf(key, store.getSnapshot().locale, messages, common),
-                  true,
-                );
-                return element;
-              }
-            : view;
+          const expanded = new WeakSet();
+          Panel =
+            DSLYX_TRACE || stress === "long"
+              ? function TracedPage() {
+                  const element = view();
+                  const store = element.props.store;
+                  if (stress === "long" && !expanded.has(store)) {
+                    const translate = store.t;
+                    const labels = new Set(categories.flatMap((c) => c.items.map((item) => item.label)));
+                    store.t = (key, params) => {
+                      const text = translate(key, params);
+                      return labels.has(key) || key === "common.apply"
+                        ? [text, text, text].join(" · ")
+                        : text;
+                    };
+                    expanded.add(store);
+                  }
+                  // Custom renderers close over this same sandbox store.
+                  store.t = track(
+                    store.t,
+                    (key) => languageOf(key, store.getSnapshot().locale, messages, common),
+                    true,
+                  );
+                  return element;
+                }
+              : view;
         }
       },
     },
@@ -72,8 +85,8 @@ function connect(locale, scenario) {
   };
 }
 
-export default function Project({ locale, scenario }) {
-  const session = React.useMemo(() => connect(locale, scenario), [scenario]);
+export default function Project({ locale, scenario, stress }) {
+  const session = React.useMemo(() => connect(locale, scenario, stress), [scenario, stress]);
   React.useLayoutEffect(() => session.language(locale), [locale, session]);
   React.useEffect(() => session.dispose, [session]);
   return <session.Panel />;

@@ -142,3 +142,16 @@ test("project saves preserve other overrides and restore each field's own defaul
   assert.deepEqual(form.getSnapshot().user, { enabled: true });
   assert.deepEqual(form.getSnapshot().value, { enabled: true, mode: "auto", limit: 10 });
 });
+
+test("consumer cases are unique and replay only bounded display conditions", async () => {
+  const { visualCases } = await import("../playground/visual.mjs");
+  const cases = visualCases();
+  assert.equal(cases.length, 120);
+  assert.equal(new Set(cases.map((item) => item.id)).size, 120);
+  for (const { state, hash } of cases) {
+    assert.deepEqual(parseState(hash + "&draft=private", true), state);
+    assert.equal(state.stress === "long", state.width === 320);
+  }
+  assert.equal(parseState("#stress=private", true).stress, undefined);
+  assert.equal(parseState("#stress=long").stress, undefined);
+});

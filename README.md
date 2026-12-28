@@ -75,6 +75,18 @@ For your own trusted React component, run `npm run dev -- ./Preview.jsx --port 5
 
 [Scenario guide and DSH comparison](docs/playground.ko.md)
 
+## Check a generated settings project
+
+Install `playwright-core` alongside dslyx for browser checks. Run only trusted projects. The CLI uses the installed Playwright Chromium or local Chrome. The default runs three representative cases. CI can opt into all 120 combinations.
+
+```sh
+dslyx visual ./dsh-demo
+dslyx visual ./dsh-demo --full --json --out ./reports
+dslyx visual ./dsh-demo --case fr-320-dark-conflict
+```
+
+Failures identify the interaction step and element. Use the case ID to replay keyboard actions, or append the reported hash to the Playground URL to inspect the initial display conditions. With `--out`, reports and failure screenshots go into a new subdirectory. [Scope and setup](docs/visual.ko.md) · [CI Diet pilot](docs/pilot-ci-diet.ko.md)
+
 ## Test the sample pages
 
 After installing dependencies, install the full Playwright browser once and run the suite.

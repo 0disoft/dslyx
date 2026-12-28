@@ -24,6 +24,7 @@ export function parseState(hash, custom = false) {
     width: Number.isInteger(width) && width >= 320 && width <= 1200 ? width : 760,
     theme: p.get("theme") === "dark" ? "dark" : "light",
     scenario: Object.hasOwn(scenarios, p.get("scenario")) ? p.get("scenario") : "normal",
+    ...(custom && p.get("stress") === "long" ? { stress: "long" } : {}),
   };
 }
 export const encode = (state) => new URLSearchParams(state).toString();

@@ -39,3 +39,35 @@ npm run test:visual
 ### 최초 시연 재현
 
 기본 80건에 이어 [번역 시연 검사](../scripts/visual/translation.mjs)가 create-dsh-kit 0.1.4의 임시 TSX 예제에 한국어를 추가한다. 제목에 missing.title을 넣고 정적 진단의 파일·행·열·언어와 브라우저 h1의 실제 노출을 확인한다. 키를 복구한 후 한국어와 중국어 간체로 360px 및 760px 화면을 비교한다. 결과 파일은 artifacts/visual 아래 missing.png, fixed.png, translation.json이다. 이 비교에는 모의 슬롯과 번역 함수를 사용한다. 사용자 프로젝트 코드는 실행하지 않는다.
+
+## 19단계 · 설치한 패키지로 프로젝트 검사
+
+dslyx를 설치한 작업 폴더에서 실행한다. dslyx 원본 저장소와 실제 DSH 프로필이 필요하지 않다. 신뢰하는 프로젝트의 브라우저 코드만 실행한다. 생성한 settings 프로젝트의 `dslyx/definition.mjs`와 `dslyx/settings.mjs`가 있어야 한다.
+
+```sh
+npm install -D playwright-core@1.66.1
+node node_modules/playwright-core/cli.js install chromium --no-shell
+npx --no-install dslyx visual ./dsh-demo
+npx --no-install dslyx visual ./dsh-demo --full --json --out ./reports
+npx --no-install dslyx visual ./dsh-demo --case fr-320-dark-conflict --out ./reports
+```
+
+브라우저 검사를 사용하지 않으면 Playwright와 Chromium도 설치할 필요가 없다. 전체 Chromium이 설치돼 있으면 우선 사용하고 없으면 로컬 Chrome으로 실행한다. 생성된 프로젝트가 현재 폴더면 디렉터리를 생략할 수 있다.
+
+| 기본 검사 ID | 검사 조건 |
+|---|---|
+| ko-320-light-normal | 한국어, 좁은 폭, 긴 문구, 일반 저장 |
+| fr-320-dark-conflict | 프랑스어, 좁은 폭, 긴 문구, 충돌 복구 |
+| en-760-light-conflict | 영어, 넓은 폭, 충돌 복구 |
+
+`--full`은 지원 언어 10개, 320·480·760px, 테마 2종, 일반 저장·충돌 2종의 총 120개 조합이다. 320px에서는 긴 번역을 모사하려고 항목 라벨과 적용 문구를 각각 세 번 반복한다. 원본 사전은 바뀌지 않는다. 언어별 번역 유무는 [번역 진단](check.ko.md)으로 확인한다.
+
+각 조합은 새 브라우저 컨텍스트와 메모리 저장소를 사용한다. 방향키로 탭을 순회하며 넘침과 잘림을 확인한다. 첫 편집 가능한 표준 필드를 키보드로 바꾼 다음 Tab으로 취소와 적용 버튼에 도달해 포커스와 가림을 확인하고 Enter로 저장한다. 충돌 시에는 초안을 보존한 채 최신 리비전에 다시 적용하고 저장 결과까지 확인한다. 읽기 전용 화면, 임의로 구성한 사용자 컨트롤, 별도의 호스트 권한이나 디스크 저장까지 검증하지는 않는다. 표준 필드가 하나도 없으면 성공으로 세지 않는다.
+
+### 실패 다시 보기
+
+- 기본 출력과 `--json`에는 케이스 ID와 재현용 hash가 나온다. 실패하면 issue에 코드, 단계와 프레임 안의 요소 선택자가 포함된다. 종료 코드는 통과 0, 화면 검사 실패 1, 실행 준비 또는 인수 오류 2다.
+- `--case`에 실패한 ID를 넣으면 같은 키보드 동작까지 반복한다. `dslyx dev ./dsh-demo`가 출력한 주소에 hash를 붙이면 초기 조건으로 열린다. 편집값은 URL에 넣지 않는다.
+- `--out`을 사용하면 매번 지정한 폴더 안에 새 하위 폴더를 만들고 report.json과 실패한 화면의 PNG를 남긴다. 스크린샷에는 로컬 화면 내용이 보이므로 공유하기 전에 확인한다. 기본 실행은 파일을 저장하지 않는다.
+
+저장소 개발자는 `npm run test:visual:consumer -- --full`로 [설치 패키지 검증](../scripts/visual/consumer.mjs)을 재현할 수 있다. 임시 소비자 폴더에 npm 아카이브를 설치하고 선택 의존성이 없는 경우, 정상 프로젝트, 저장 버튼 가림·잘림, 페이지 넘침, 포커스 유실, 충돌 복구 버튼 가림, 원상복구를 검사한다. 기존 예제 80건은 별도 유지한다. [CI Diet 도입 비교](pilot-ci-diet.ko.md)는 실제 DSH에서 수행한 별도 실험이다.

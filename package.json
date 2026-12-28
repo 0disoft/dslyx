@@ -19,7 +19,9 @@
     "typecheck": "tsc -p tsconfig.json && tsc --strict --noEmit --module NodeNext --target ES2023 tests/consumer.mts",
     "test:pilot": "node scripts/pilot/run.mjs",
     "test:doctor": "node scripts/doctor.mjs",
-    "test:lookups": "node scripts/lookups.mjs"
+    "test:lookups": "node scripts/lookups.mjs",
+    "test:visual:consumer": "node scripts/visual/consumer.mjs",
+    "test:pilot:ci-diet": "node scripts/pilot/ci-diet.mjs"
   },
   "devDependencies": {
     "@deepseek-ai/schemastery": "3.20.2-alpha.3",

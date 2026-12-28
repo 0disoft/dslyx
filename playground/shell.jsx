@@ -285,6 +285,8 @@ function App() {
                 <>
                   신뢰하는 프로젝트 코드만 실행하세요. 설정은 메모리에만 저장됩니다. 실제 DSH
                   등록·권한·저장소는 별도로 확인하세요.
+                  {s.stress === "long" &&
+                    " 긴 번역 검사 중입니다. 항목 이름과 적용 문구를 세 번 반복합니다."}
                   {s.scenario === "empty" && " 저장된 사용자 값이 없어 기본값을 표시합니다."}
                   {prompts[s.scenario] && " " + prompts[s.scenario].replace("스위치를", "값을")}
                 </>
