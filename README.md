@@ -2,7 +2,7 @@
 
 A toolkit in development for multilingual settings pages in DeepSeek Harness plugins.
 
-Version 0.1.0-rc.1 is a private Linux-tested candidate. Windows and macOS checks are pending. No npm release has been published.
+Version 0.1.0-rc.2 is a private Linux-tested candidate. Windows and macOS checks are pending. No npm release has been published.
 
 [API reference](docs/api.md) · [Agent examples](docs/agent-examples.md) · [Support matrix and recovery guide](docs/release.ko.md) · [License review](NOTICE.md)
 
@@ -12,7 +12,7 @@ In an empty project with the trusted archive and Node 26, run the following comm
 
 ```sh
 npm init -y
-npm install --save-dev --ignore-scripts ./dslyx-0.1.0-rc.1.tgz
+npm install --save-dev --ignore-scripts ./dslyx-0.1.0-rc.2.tgz
 npm exec --offline -- dslyx create dsh-demo --template settings
 npm exec --offline -- dslyx check dsh-demo
 cd dsh-demo
@@ -21,6 +21,8 @@ npm run build
 ```
 
 To produce the tested archive from a checkout, install dependencies and run `npm run test:package`. Pass trusted DSH CLI paths after `--` to include host persistence and removal. Find the archive and integrity record under `artifacts/release/`.
+
+Run `npm run typecheck` and `npm test` from the checkout after installing dependencies. The installed-archive test also checks a strict TypeScript consumer. React adapter users need React 19 types.
 
 ## Start a plugin
 

@@ -8,7 +8,14 @@ const variables = (message) =>
 const list = (value) => Array.isArray(value) && value.every((s) => typeof s === "string" && s.length);
 function config(root) {
   const file = join(root, "dslyx.json");
-  const data = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+  let data;
+  if (existsSync(file)) {
+    try {
+      data = JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
+    } catch (error) {
+      throw Error("dslyx.json: " + error.message);
+    }
+  } else data = {};
   if (!data || typeof data !== "object" || Array.isArray(data))
     throw Error("Expected a dslyx.json object.");
   const { locales = [], fallback = {}, allowDynamic = [] } = data;
@@ -89,6 +96,9 @@ export function check(root) {
     (r) => r.hasMeta || (r.isFile && r.entries.some((e) => e.key.startsWith("meta."))),
   );
   const unresolved = new Set(unknown.map((item) => item.ns).filter(Boolean));
+  const hasFileUI = records.some(
+    (r) => r.isFile && (!r.hasMeta || r.hasUI || r.entries.some((e) => !e.key.startsWith("meta."))),
+  );
   for (const record of records) {
     if (!record.isFile) {
       add(record.ns, record, record.entries);
@@ -103,7 +113,7 @@ export function check(root) {
     const ui = record.entries
       .filter((e) => !e.key.startsWith("meta."))
       .map((e) => ({ ...e, key: e.key.replace(/^ui\./, "") }));
-    if (ui.length || (!namespaces.size && !unresolved.size)) add(defaultNs, record, ui);
+    if (ui.length || (hasFileUI && !namespaces.size && !unresolved.size)) add(defaultNs, record, ui);
   }
   for (const item of unknown)
     report(

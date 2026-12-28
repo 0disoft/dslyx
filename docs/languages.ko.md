@@ -13,7 +13,7 @@
 
 ## 언어와 용어
 
-en · English, zh · 简体中文, ko · 한국어, ja · 日本語, es · Español, fr · Français, de · Deutsch, ru · Русский, pt · Português, hi · हिन्दी를 제공한다. 선택기의 자동 옵션은 현재 적용되는 언어 이름도 함께 표시한다.
+en · English, zh · 简体中文, ko · 한국어, ja · 日本語, es · Español, fr · Français, de · Deutsch, ru · Русский, pt · Português, hi · हिन्दी를 제공한다. 선택기의 자동 옵션은 자동 모드에서 언어 이름과 선택 근거(호스트·브라우저·기본값)를 함께 표시한다. auto는 별칭으로 사용할 수 없다.
 
 common. 뒤에 language, auto, settings, general, advanced, save, cancel, reset, refresh, apply, search, enabled, disabled, loading, saved, error, retry, close를 붙인다. 10개 언어에 18개씩 총 180개다. 제품 사전에는 언어별로 평평한 키와 문자열을 넣는다.
 

@@ -196,3 +196,24 @@ test("catalog registration is opt-in and independent across hosts", () => {
   b.dispose();
   local.dispose();
 });
+
+test("auto cannot be shadowed by a product alias", () => {
+  assert.throws(() => createI18n({ pluginId: "demo", aliases: { auto: "ko" } }), /alias/);
+});
+
+test("the automatic picker shows where its language came from", async () => {
+  const React = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { createLanguageUI } = await import("dslyx/react");
+  const { LanguagePicker } = createLanguageUI(React);
+  for (const [host, browserLanguages, source] of [
+    [catalog(), [], "Host"],
+    [undefined, ["ko"], "브라우저"],
+    [undefined, [], "Default"],
+  ]) {
+    const store = createI18n({ pluginId: "origin", host, browserLanguages, storage: null });
+    const html = renderToStaticMarkup(React.createElement(LanguagePicker, { store }));
+    assert.ok(html.includes("(" + source + ")"));
+    store.dispose();
+  }
+});

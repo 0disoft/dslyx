@@ -53,3 +53,44 @@ test("local preview serves built assets only and denies frame network access", a
   );
   assert.equal((await get("preview.js")).status, 200);
 });
+
+test("recovering an identical bundle clears the error without resetting the preview", async (t) => {
+  const { mkdtempSync, writeFileSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const root = mkdtempSync(join(tmpdir(), "dslyx-watch-"));
+  const entry = join(root, "example.jsx");
+  const source = "export default function Example(){ return <p>Draft</p> }";
+  writeFileSync(entry, source);
+  const server = await serve({ entry, port: 0 });
+  const stream = await fetch(server.url + "events", { signal: AbortSignal.timeout(12000) });
+  const reader = stream.body.pipeThrough(new TextDecoderStream()).getReader();
+  t.after(async () => {
+    await reader.cancel();
+    await server.close();
+    rmSync(root, { recursive: true, force: true });
+  });
+  let buffer = "";
+  async function next(matches) {
+    for (;;) {
+      while (!buffer.includes("\n\n")) {
+        const { value, done } = await reader.read();
+        assert.equal(done, false);
+        buffer += value;
+      }
+      const end = buffer.indexOf("\n\n");
+      const event = JSON.parse(buffer.slice(6, end));
+      buffer = buffer.slice(end + 2);
+      if (matches(event)) return event;
+    }
+  }
+  await next(() => true);
+  writeFileSync(entry, "export default (");
+  const broken = await next((event) => event.issue);
+  writeFileSync(entry, source);
+  const restored = await next((event) => !event.issue);
+  assert.equal(restored.revision, broken.revision);
+  writeFileSync(entry, source.replace("Draft", "Changed"));
+  const changed = await next((event) => event.revision > restored.revision);
+  assert.equal(changed.revision, restored.revision + 1);
+});

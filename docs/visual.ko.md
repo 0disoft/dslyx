@@ -35,3 +35,7 @@ npm run test:visual
 3. `expected`가 있으면 [테스트 전용 결함](../scripts/visual/controls.mjs)을 주입한 사례다. 이 변경은 URL에 포함되지 않으므로 전체 검사를 다시 실행해 재현한다. 예를 들어 `overlay`는 `covered`와 `common.apply`가 함께 검출돼야 통과한다. 검출 결과가 예상과 다르거나 결함을 놓치면 프로세스가 실패한다.
 
 로컬 Chrome for Testing 161에서 80건 중 정상 75건이 통과했고 결함 5건을 모두 검출했다.
+
+### 최초 시연 재현
+
+기본 80건에 이어 [번역 시연 검사](../scripts/visual/translation.mjs)가 create-dsh-kit 0.1.4의 임시 TSX 예제에 한국어를 추가한다. 제목에 missing.title을 넣고 정적 진단의 파일·행·열·언어와 브라우저 h1의 실제 노출을 확인한다. 키를 복구한 후 한국어와 중국어 간체로 360px 및 760px 화면을 비교한다. 결과 파일은 artifacts/visual 아래 missing.png, fixed.png, translation.json이다. 이 비교에는 모의 슬롯과 번역 함수를 사용한다. 사용자 프로젝트 코드는 실행하지 않는다.

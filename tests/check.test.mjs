@@ -216,3 +216,41 @@ test("empty metadata requires both fields, and duplicate flattened keys are repo
     ["a.b", "meta.description", "meta.title"],
   );
 });
+
+test("locale metadata cannot be used as a UI dictionary", (t) => {
+  const root = project(t, {
+    "locale/en.json": { meta: { title: "Title", description: "Demo" } },
+    "client.js": 't("unresolved")',
+  });
+  const result = check(root);
+  assert.equal(result.errors, 0);
+  assert.ok(result.diagnostics.some((d) => d.code === "unresolved-dictionary"));
+});
+
+test("static t aliases report calls while dynamic aliases remain unverified", (t) => {
+  const root = project(t, {
+    "locale/en.json": { ui: { ok: "OK" } },
+    "client.ts": 'const translate = t; translate("missing.title"); translate(dynamic)',
+  });
+  const result = check(root);
+  assert.equal(result.calls, 2);
+  assert.equal(result.errors, 1);
+  assert.equal(result.warnings, 1);
+});
+
+test("invalid input names the file and source location", (t) => {
+  const root = project(t, { "client.ts": "const good = true;\nconst x = ;" });
+  assert.throws(() => check(root), /client.ts:2:\d+/);
+});
+
+test("bad project configuration identifies its source", (t) => {
+  const dir = project(t, { "dslyx.json": "{" });
+  assert.throws(() => check(dir), /dslyx\.json/);
+});
+
+test("an explicitly empty UI dictionary still reports confirmed missing keys", (t) => {
+  for (const dictionary of [{}, { meta: { title: "Title", description: "Demo" }, ui: {} }]) {
+    const dir = project(t, { "locale/en.json": dictionary, "client.js": 't("title")' });
+    assert.equal(check(dir).errors, 1);
+  }
+});

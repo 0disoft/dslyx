@@ -1,6 +1,19 @@
 import { definePages, visibleCategories, searchItems, moveIndex } from "./pages.mjs";
 import { languages } from "./messages.mjs";
 
+const sources = {
+  en: ["Host", "Browser", "Default"],
+  zh: ["宿主", "浏览器", "默认"],
+  ko: ["호스트", "브라우저", "기본값"],
+  ja: ["ホスト", "ブラウザー", "既定"],
+  es: ["Anfitrión", "Navegador", "Predeterminado"],
+  fr: ["Hôte", "Navigateur", "Par défaut"],
+  de: ["Host", "Browser", "Standard"],
+  ru: ["Хост", "Браузер", "По умолчанию"],
+  pt: ["Host", "Navegador", "Padrão"],
+  hi: ["होस्ट", "ब्राउज़र", "डिफ़ॉल्ट"],
+};
+
 // Use the shell's React instance. No bundled React or global DOM mount.
 export function createLanguageUI(React) {
   const h = React.createElement;
@@ -8,7 +21,8 @@ export function createLanguageUI(React) {
     return React.useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
   }
   function LanguagePicker({ store, label, className }) {
-    const { preference, locale } = useLanguage(store);
+    const { preference, locale, source } = useLanguage(store);
+    const origin = sources[locale][["host", "browser", "default"].indexOf(source)];
     const active = languages.find((item) => item.id === locale);
     return h(
       "select",
@@ -20,7 +34,11 @@ export function createLanguageUI(React) {
         style: { maxWidth: "100%", minWidth: 0, font: "inherit" },
         onChange: (event) => store.setLanguage(event.currentTarget.value),
       },
-      h("option", { value: "auto" }, store.t("common.auto") + " · " + active.label),
+      h(
+        "option",
+        { value: "auto" },
+        store.t("common.auto") + (origin ? " · " + active.label + " (" + origin + ")" : ""),
+      ),
       languages.map(({ id, label }) => h("option", { key: id, value: id, lang: id }, label)),
     );
   }
@@ -169,13 +187,17 @@ export function createSettingsUI(React) {
       const input = row?.querySelector(
         "input:not([disabled],[type=hidden]),select:not([disabled]),textarea:not([disabled]),button:not([disabled]),a[href]",
       );
-      (input ?? row)?.focus();
+      (input instanceof HTMLElement ? input : row)?.focus();
       focus(null);
     }, [target]);
     function jump({ category, item }) {
       select(category.id);
       focus(item.id);
     }
+    const locate = (id) => {
+      const category = categories.find((c) => c.items.some((item) => item.id === id));
+      return category ? () => jump({ category, item: { id } }) : undefined;
+    };
     function onTab(event, index) {
       if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) return;
       event.preventDefault();
@@ -247,7 +269,7 @@ export function createSettingsUI(React) {
           ),
         ),
       ),
-      actions && h("footer", { className: "dslyx-actions" }, actions({ store, page })),
+      actions && h("footer", { className: "dslyx-actions" }, actions({ store, page, locate })),
     );
   }
 

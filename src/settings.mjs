@@ -1,3 +1,5 @@
+import { defineFields } from "./fields.mjs";
+
 // Scalar settings use the same single-segment paths as DSH ConfigForm.set/unset.
 function ready(view) {
   return view?.status === "ready" && Number.isSafeInteger(view.revision) && view.value != null;
@@ -55,23 +57,7 @@ function validate(field, value) {
 
 export function createEditor({ form, fields, mode = "staged" }) {
   if (!["staged", "immediate"].includes(mode)) throw TypeError("Unknown save mode");
-  const schema = new Map();
-  for (const field of fields) {
-    if (typeof field.id !== "string" || !field.id || schema.has(field.id))
-      throw Error("Missing or duplicate field id: " + field.id);
-    if (!["text", "select", "number", "toggle", "custom"].includes(field.type))
-      throw Error("Unknown field type");
-    if (field.type === "select") {
-      if (
-        !Array.isArray(field.options) ||
-        !field.options.length ||
-        field.options.some((o) => typeof o.value !== "string" || !o.label) ||
-        new Set(field.options.map((o) => o.value)).size !== field.options.length
-      )
-        throw Error("Expected unique string choices for " + field.id);
-    }
-    schema.set(field.id, field);
-  }
+  const schema = defineFields(fields);
   const listeners = new Set();
   const draft = new Map();
   let view = form.getSnapshot();
@@ -144,6 +130,7 @@ export function createEditor({ form, fields, mode = "staged" }) {
     if (pending) return pending;
     if (!snapshot.canSave) return Promise.resolve(false);
     const sent = new Map(draft);
+    const original = view;
     const fence = revision;
     const onlyField = sent.size === 1 ? sent.keys().next().value : null;
     failure = undefined;
@@ -168,7 +155,15 @@ export function createEditor({ form, fields, mode = "staged" }) {
         if (accepted) {
           // Keep edits made after dispatch, even when they restored the old value.
           for (const [id, op] of sent) if (draft.get(id) === op) draft.delete(id);
-          revision = draft.size ? view.revision : undefined;
+          // The returned snapshot can include other writers' changes. A queued
+          // field must keep its old fence until the user reviews that change.
+          const changedElsewhere = [...draft.keys()].some(
+            (id) =>
+              !sent.has(id) &&
+              (!Object.is(original.value[id], view.value[id]) ||
+                Object.hasOwn(original.user ?? {}, id) !== Object.hasOwn(view.user ?? {}, id)),
+          );
+          revision = draft.size ? (changedElsewhere ? fence : view.revision) : undefined;
         } else failure = { id: onlyField, code: "refused" };
       } catch (error) {
         if (disposed) return false;

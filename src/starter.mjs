@@ -1,3 +1,5 @@
+import { definePages } from "./pages.mjs";
+import { defineFields } from "./fields.mjs";
 import { createEditor } from "./settings.mjs";
 import { createI18n } from "./i18n.mjs";
 import { createFormUI, createLanguageUI, createSettingsUI } from "./react.mjs";
@@ -37,8 +39,10 @@ export function custom(ctx, React, id, Body, messages) {
 export function listBody(React, rows) {
   const h = React.createElement;
   function List({ store }) {
-    const [selected, select] = React.useState(rows[0]);
+    const [choice, select] = React.useState(rows[0]);
     const [query, search] = React.useState("");
+    const filtered = rows.filter((row) => row.title.toLowerCase().includes(query.trim().toLowerCase()));
+    const selected = filtered.includes(choice) ? choice : filtered[0];
     return h(
       React.Fragment,
       null,
@@ -52,20 +56,19 @@ export function listBody(React, rows) {
       h(
         "ul",
         null,
-        rows
-          .filter((row) => row.title.toLowerCase().includes(query.toLowerCase()))
-          .map((row) =>
+        filtered.map((row) =>
+          h(
+            "li",
+            { key: row.id },
             h(
-              "li",
-              { key: row.id },
-              h(
-                "button",
-                { type: "button", "aria-pressed": selected?.id === row.id, onClick: () => select(row) },
-                row.title,
-              ),
+              "button",
+              { type: "button", "aria-pressed": selected?.id === row.id, onClick: () => select(row) },
+              row.title,
             ),
           ),
+        ),
       ),
+      !filtered.length && h("p", { role: "status" }, store.t("common.search") + " · 0"),
       selected &&
         h(
           "article",
@@ -82,6 +85,12 @@ export function list(ctx, React, id, rows) {
   custom(ctx, React, id, listBody(React, rows));
 }
 
+export function validateCategories(categories) {
+  definePages([{ id: "settings", label: "Settings", categories }]);
+  defineFields(categories.flatMap((category) => category.items));
+  return categories;
+}
+
 export function persistent(ctx, React, id, categories) {
   const { store } = language(ctx, React, id);
   const editor = createEditor({
@@ -96,7 +105,7 @@ export function persistent(ctx, React, id, categories) {
     options: () => ({
       renderItem: ({ item, controlId }) =>
         React.createElement(Field, { editor, store, id: item.id, controlId }),
-      actions: () => React.createElement(Review, { editor, store }),
+      actions: ({ locate }) => React.createElement(Review, { editor, store, locate }),
     }),
   });
 }

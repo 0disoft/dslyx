@@ -1,6 +1,8 @@
 # dslyx 개발 로드맵과 dsh-kit 비교
 
 **상태** · [1단계 검증](baseline.ko.md), [2단계 CLI](check.ko.md), [3단계 언어 선택기](languages.ko.md), [4단계 설정 페이지](pages.ko.md), [5단계 검증과 저장](settings.ko.md), [6단계 호스트 연동](integration.ko.md), [7단계 Playground](playground.ko.md), [8단계 화면 회귀 검사와 CI](visual.ko.md), [9단계 신규 생성과 점진적 도입](starters.ko.md) 완료. [10단계 출시 후보](release.ko.md)는 Linux 검증을 마쳤고 Windows·macOS 검증과 공개 배포는 보류 중이다.
+[최초 계획과 RC2 대조표](audit.ko.md)
+
 
 ## 제품 결정
 

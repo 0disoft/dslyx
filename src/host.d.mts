@@ -1,5 +1,5 @@
 type Surface = () => unknown;
-interface SlotContext {
+export interface SlotContext {
   slots: {
     inject(name: string, register: () => () => void): unknown;
     register(options: { name: string }, component: Surface): () => void;

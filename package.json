@@ -15,17 +15,20 @@
     "test:visual": "node scripts/visual/run.mjs",
     "test:starters": "node scripts/starters.mjs",
     "bench:adoption": "node scripts/adoption.mjs",
-    "test:package": "node scripts/package.mjs"
+    "test:package": "node scripts/package.mjs",
+    "typecheck": "tsc -p tsconfig.json && tsc --strict --noEmit --module NodeNext --target ES2023 tests/consumer.mts"
   },
   "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
     "create-dsh-kit": "0.1.4",
     "playwright-core": "1.66.1"
   },
   "dependencies": {
     "esbuild": "0.25.12",
-    "typescript": "5.9.3",
     "react": "19.2.3",
-    "react-dom": "19.2.3"
+    "react-dom": "19.2.3",
+    "typescript": "5.9.3"
   },
   "bin": {
     "dslyx": "bin/dslyx.mjs"
@@ -38,7 +41,7 @@
     "./host": "./src/host.mjs",
     "./tsdown": "./src/tsdown.mjs"
   },
-  "version": "0.1.0-rc.1",
+  "version": "0.1.0-rc.2",
   "license": "UNLICENSED",
   "description": "Multilingual settings and project tooling for DeepSeek Harness web plugins",
   "repository": {

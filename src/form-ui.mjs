@@ -100,7 +100,7 @@ export function createFormUI(React) {
     );
   }
 
-  function Review({ editor, store }) {
+  function Review({ editor, store, locate }) {
     const state = useEditor(editor);
     const { changes, conflict, pending, failure } = state;
     const label = (id) => store.t(editor.fields.get(id)?.label ?? id);
@@ -132,11 +132,14 @@ export function createFormUI(React) {
         { style: { flexBasis: "100%", minWidth: 0 } },
         status && h("p", { role: conflict ? "alert" : "status", style: { fontWeight: 600 } }, status),
         failure && !failure.id && !conflict && h("p", { role: "alert" }, message(store, failure.code)),
-        changes.map(({ id, before, after, inherit }) =>
-          h(
+        changes.map(({ id, before, after, inherit }) => {
+          const jump = (state.errors[id] || (!conflict && failure?.id === id)) && locate?.(id);
+          return h(
             "div",
             { key: id, style: { marginBlock: "6px" } },
-            h("strong", null, label(id)),
+            jump
+              ? h("button", { type: "button", onClick: jump }, label(id))
+              : h("strong", null, label(id)),
             " · ",
             h("span", { style: { opacity: 0.75 } }, display(id, before)),
             " → ",
@@ -144,8 +147,8 @@ export function createFormUI(React) {
             inherit ? " (" + message(store, "inherit") + ")" : null,
             state.errors[id] ? " · " + message(store, state.errors[id]) : null,
             !conflict && failure?.id === id ? " · " + message(store, failure.code) : null,
-          ),
-        ),
+          );
+        }),
       ),
       changes.length > 0 &&
         h(

@@ -1,3 +1,4 @@
+import { translationDemo } from "./translation.mjs";
 import { chromium } from "playwright-core";
 import { mkdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -67,6 +68,7 @@ try {
   const failed = results.filter((r) => !r.ok).length;
   console.log(results.length, "cases,", failed, "unexpected results");
   if (failed) process.exitCode = 1;
+  await translationDemo(page, dir);
 } finally {
   await writeFile(dir + "/report.json", JSON.stringify(results, null, 2) + "\n");
   await context?.close();

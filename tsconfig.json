@@ -1,0 +1,29 @@
+{
+  "compilerOptions": {
+    "module": "NodeNext",
+    "target": "ES2023",
+    "noEmit": true,
+    "allowJs": true,
+    "checkJs": true
+  },
+  "include": [
+    "src/*.mjs",
+    "src/*.d.mts",
+    "bin/*.mjs"
+  ],
+  "files": [
+    "src/check.mjs",
+    "src/extract.mjs",
+    "src/fields.mjs",
+    "src/form-ui.mjs",
+    "src/host.mjs",
+    "src/i18n.mjs",
+    "src/messages.mjs",
+    "src/pages.mjs",
+    "src/react.mjs",
+    "src/scaffold.mjs",
+    "src/settings.mjs",
+    "src/starter.mjs",
+    "src/tsdown.mjs"
+  ]
+}

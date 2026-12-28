@@ -1,4 +1,4 @@
-# dslyx API · 0.1.0-rc.1
+# dslyx API · 0.1.0-rc.2
 
 ES modules, Node 26 for the CLI. Browser modules use the React instance supplied by the DSH shell. The Playground installs a separate React runtime for local use.
 
@@ -23,3 +23,9 @@ The first three commands accept `--json`. Exit 0 means success with possible war
 - `dslyx/tsdown` exports `clientDeps` for browser builds. Merge the bundle rules into the client config while retaining the DSH loader wrapper.
 
 See the [generated settings adapter](../templates/persistent.mjs), [host schema](../templates/config.mjs) and [integration guide](integration.ko.md).
+
+## TypeScript consumers
+
+All six public entry points include ESM declarations. Use NodeNext or Bundler resolution. Supply React 19 types when consuming the React adapter. Run `npm run typecheck` in the checkout to check the JavaScript implementation and a strict [consumer](../tests/consumer.mts). The archive test compiles that consumer again against the installed package.
+
+For cross-tab error navigation, pass `actions: ({ locate }) => React.createElement(Review, { editor, store, locate })`. The action targets the corresponding visible item by stable ID. Hidden items keep their draft. If another writer changes a queued field while a save is pending, review the new revision before rebasing.

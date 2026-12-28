@@ -41,7 +41,7 @@ function project(name, feature) {
         '["slots", "locale"]',
         persistent ? '["slots", "locale", "configForms"]' : '["slots", "locale"]',
       ),
-    "build.mjs": template("build"),
+    "build.mjs": (persistent ? 'import "./dslyx/settings.mjs";\n' : "") + template("build"),
     ".gitignore": "node_modules/\nlib/\n",
   };
 }
@@ -52,7 +52,13 @@ async function featureFiles(feature, fresh) {
   const { build } = await import("esbuild");
   const result = await build({
     absWorkingDir: root,
-    stdin: { contents: "export { " + entry + ' } from "./src/starter.mjs";', resolveDir: root },
+    stdin: {
+      contents:
+        "export { " +
+        (entry === "persistent" ? "persistent, validateCategories" : entry) +
+        ' } from "./src/starter.mjs";',
+      resolveDir: root,
+    },
     bundle: true,
     format: "esm",
     write: false,
@@ -94,7 +100,12 @@ export async function scaffold(command, directory, feature, write = false) {
   if (!["create", "add"].includes(command)) throw Error("Unknown scaffold command");
   const fresh = command === "create";
   if (!(fresh ? layouts : [...layouts, "language", "check"]).includes(feature))
-    throw Error("Invalid feature: " + feature);
+    throw Error(
+      "Invalid feature: " +
+        feature +
+        ". Choose " +
+        (fresh ? layouts : [...layouts, "language", "check"]).join(", "),
+    );
   const dir = resolve(directory);
   const existing = stat(dir);
   if (existing && !existing.isDirectory()) throw Error("Expected a project directory");

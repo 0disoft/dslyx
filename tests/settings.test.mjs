@@ -226,3 +226,29 @@ test("a refused multi-field batch reports a form error without blaming the first
   assert.deepEqual(editor.getSnapshot().failure, { id: null, code: "refused" });
   assert.equal(editor.getSnapshot().changes.length, 2);
 });
+
+test("a pending save cannot silently rebase a queued edit over another writer", async () => {
+  const gate = Promise.withResolvers();
+  const { editor, calls } = fixture("immediate", async (ops, revision) => {
+    if (revision === 1) return gate.promise;
+    return { ok: true, snapshot: snapshot(4, { note: "mine", limit: 5 }) };
+  });
+  const saving = editor.set("note", "mine");
+  await Promise.resolve();
+  editor.set("limit", 5);
+  gate.resolve({ ok: true, snapshot: snapshot(3, { note: "mine", limit: 7 }) });
+  await saving;
+  assert.equal(calls.length, 1);
+  assert.equal(editor.getSnapshot().conflict, true);
+  assert.equal(editor.getSnapshot().values.limit, 5);
+  assert.equal(editor.getSnapshot().changes[0].before, 7);
+});
+
+test("malformed numeric constraints fail before an editor subscribes", () => {
+  const { form } = fixture();
+  for (const limits of [{ min: 10, max: 1 }, { min: NaN }, { max: "99" }])
+    assert.throws(
+      () => createEditor({ form, fields: [{ id: "limit", type: "number", ...limits }] }),
+      /limit/,
+    );
+});

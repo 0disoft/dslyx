@@ -11,7 +11,7 @@ function html(name) {
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>dslyx Playground</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/${name}.css"></head><body style="margin:0"><div id="app"></div><script src="/${name}.js"></script></body></html>`;
 }
 
-export async function serve({ entry, port = 5173 } = {}) {
+export async function serve({ entry = undefined, port = 5173 } = {}) {
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw Error("Invalid --port");
   const streams = new Set();
   let files = new Map(),
@@ -51,10 +51,20 @@ export async function serve({ entry, port = 5173 } = {}) {
                 .map((e) => [e.location?.file, e.location?.line, e.text].filter(Boolean).join(" "))
                 .join("\n");
             } else {
-              files = new Map(
+              const next = new Map(
                 result.outputFiles.map((file) => ["/" + basename(file.path), file.contents]),
               );
-              revision++;
+              // esbuild may rebuild when watched directories change even if
+              // the emitted assets are identical. Preserve the live draft.
+              if (
+                files.size !== next.size ||
+                [...next].some(
+                  ([path, bytes]) => !files.has(path) || !Buffer.from(bytes).equals(files.get(path)),
+                )
+              ) {
+                files = next;
+                revision++;
+              }
               issue = "";
             }
             for (const res of streams) send(res);
@@ -63,8 +73,13 @@ export async function serve({ entry, port = 5173 } = {}) {
       },
     ],
   });
+  function address() {
+    const bound = server.address();
+    if (!bound || typeof bound === "string") throw Error("Missing Playground TCP address");
+    return "127.0.0.1:" + bound.port;
+  }
   const server = createServer((req, res) => {
-    const host = "127.0.0.1:" + server.address().port;
+    const host = address();
     if (
       req.headers.host !== host ||
       req.method !== "GET" ||
@@ -116,7 +131,7 @@ export async function serve({ entry, port = 5173 } = {}) {
     await build.watch();
     server.listen(port, "127.0.0.1");
     await once(server, "listening");
-    return { url: "http://127.0.0.1:" + server.address().port + "/", close };
+    return { url: "http://" + address() + "/", close };
   } catch (error) {
     await close();
     throw error;

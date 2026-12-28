@@ -51,7 +51,12 @@ export function createI18n({
   const ids = new Map(languages.map(({ id }) => [id, id]));
   for (const [tag, id] of Object.entries(aliases)) {
     const normalized = tag.toLowerCase();
-    if (!tag || ids.has(normalized) || !languages.some((lang) => lang.id === id)) {
+    if (
+      !tag.trim() ||
+      normalized === "auto" ||
+      ids.has(normalized) ||
+      !languages.some((lang) => lang.id === id)
+    ) {
       throw RangeError("Invalid language alias " + tag);
     }
     ids.set(normalized, id);

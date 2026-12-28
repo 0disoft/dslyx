@@ -73,6 +73,12 @@ try {
             await dialog.getByText(name, { exact: true }).first().click();
             await dialog.getByRole("heading", { name, exact: true }).waitFor();
             if (name === "dsh-list") {
+              const search = dialog.getByRole("searchbox");
+              await search.fill("B");
+              await dialog.getByRole("heading", { name: "Sample B" }).waitFor();
+              await search.fill("nonexistent");
+              assert.equal(await dialog.getByRole("article").count(), 0);
+              await search.fill("");
               await button("Sample B").click();
               await dialog.getByText("Synthetic request · 404", { exact: true }).waitFor();
             } else if (name === "dsh-custom") {

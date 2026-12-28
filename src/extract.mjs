@@ -70,8 +70,20 @@ export function extract(root) {
       }
     }
     const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
-    const error = source.parseDiagnostics[0];
-    if (error) throw Error(file + ": " + ts.flattenDiagnosticMessageText(error.messageText, " "));
+    const error = /** @type {ts.SourceFile & {parseDiagnostics: readonly ts.Diagnostic[]}} */ (source)
+      .parseDiagnostics[0];
+    if (error) {
+      const { line, character } = source.getLineAndCharacterOfPosition(error.start ?? 0);
+      throw Error(
+        file +
+          ":" +
+          (line + 1) +
+          ":" +
+          (character + 1) +
+          " " +
+          ts.flattenDiagnosticMessageText(error.messageText, " "),
+      );
+    }
     // Resolve only unambiguous lexical constants. A parameter shadows an outer key.
     const bindings = new Map();
     function declare(scope, name, value) {
@@ -86,6 +98,7 @@ export function extract(root) {
     walk(source, (node) => {
       if (ts.isParameter(node)) declare(node.parent, node.name);
       if (!ts.isVariableDeclaration(node)) return;
+      /** @type {ts.Node} */
       let scope = node.parent;
       while (
         !ts.isSourceFile(scope) &&
@@ -125,16 +138,29 @@ export function extract(root) {
           !(ts.isPropertyAssignment(prop) || ts.isShorthandPropertyAssignment(prop))
         ) {
           unknown.push({ ...location(prop), key: prop.getText().slice(0, 60) });
-        } else visit(key, prop.initializer ?? prop.name, prop);
+        } else visit(key, ts.isPropertyAssignment(prop) ? prop.initializer : prop.name, prop);
       }
       return true;
     }
     function dictionary(ns, lang, node, isFile = false) {
-      const record = { ns, lang, isFile, ...location(node), entries: [], incomplete: false };
+      const record = {
+        ns,
+        lang,
+        isFile,
+        ...location(node),
+        entries: [],
+        incomplete: false,
+        hasMeta: false,
+        hasUI: false,
+      };
       record.hasMeta =
         isFile &&
         ts.isObjectLiteralExpression(node) &&
         node.properties.some((prop) => nameOf(prop.name) === "meta");
+      record.hasUI =
+        isFile &&
+        ts.isObjectLiteralExpression(node) &&
+        node.properties.some((prop) => nameOf(prop.name) === "ui");
       const count = unknown.length;
       const stack = new Set();
       function flatten(value, prefix) {
@@ -163,7 +189,9 @@ export function extract(root) {
       records.push(record);
     }
     if (json) {
-      dictionary(null, file.slice(7, -5), source.statements[0].expression, true);
+      const statement = source.statements[0];
+      if (!ts.isExpressionStatement(statement)) throw Error(file + ": expected a JSON object");
+      dictionary(null, file.slice(7, -5), statement.expression, true);
       continue;
     }
     walk(source, (node) => {
@@ -180,7 +208,15 @@ export function extract(root) {
       }
       const fn = resolve(callee);
       const bound = ts.isCallExpression(fn) && localeMethod(fn.expression, "bind");
-      if (!first || !(bound || (ts.isIdentifier(callee) && callee.text === "t"))) return;
+      if (
+        !first ||
+        !(
+          bound ||
+          (ts.isIdentifier(fn) && fn.text === "t") ||
+          (ts.isIdentifier(callee) && callee.text === "t")
+        )
+      )
+        return;
       const params = resolve(second);
       let args = !second
         ? []

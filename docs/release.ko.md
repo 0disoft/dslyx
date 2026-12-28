@@ -1,4 +1,4 @@
-# dslyx 0.1.0-rc.1 검증 및 유지보수
+# dslyx 0.1.0-rc.2 검증 및 유지보수
 
 비공개 후보 패키지다. 아래 지원 표는 직접 확인한 웹 환경에 한정한다.
 
@@ -15,7 +15,7 @@ Chrome 159에서 확인했다. Windows와 macOS는 미검증이다. [CI](../.git
 
 ```sh
 npm init -y
-npm install --save-dev --ignore-scripts ./dslyx-0.1.0-rc.1.tgz
+npm install --save-dev --ignore-scripts ./dslyx-0.1.0-rc.2.tgz
 npm exec --offline -- dslyx create dsh-demo --template settings
 npm exec --offline -- dslyx check dsh-demo --json
 cd dsh-demo
@@ -23,11 +23,11 @@ npm install --ignore-scripts
 npm run build
 ```
 
-설정형 신규 생성물은 호스트 Config에 enabled와 limit를 저장한다. `index.js`의 스키마와 `dslyx/settings.mjs`의 필드 제약을 함께 바꾼다. 생성물의 브라우저 진입점은 `lib/client.js`다. 기존 프로젝트에 `add`로 추가하는 예제는 저장소를 자동 연결하지 않는다. [API](api.md) · [에이전트 예시](agent-examples.md) · [기존 프로젝트 연결](starters.ko.md)
+설정형 생성물의 빌드는 중복 ID와 잘못된 필드 제약을 검사한다. 설정형 신규 생성물은 호스트 Config에 enabled와 limit를 저장한다. `index.js`의 스키마와 `dslyx/settings.mjs`의 필드 제약을 함께 바꾼다. 생성물의 브라우저 진입점은 `lib/client.js`다. 기존 프로젝트에 `add`로 추가하는 예제는 저장소를 자동 연결하지 않는다. [API](api.md) · [에이전트 예시](agent-examples.md) · [기존 프로젝트 연결](starters.ko.md)
 
 ## 재현과 검사 범위
 
-저장소에서 `npm ci --ignore-scripts`, `npm test`, `npm run test:package -- /path/to/alpha/dsh /path/to/rc/dsh` 순서로 실행한다. CLI 경로는 신뢰하는 설치본을 사용한다. [검사기](../scripts/package.mjs)는 공백이 있는 임시 경로에서 압축 파일을 설치한다. 설치한 CLI로 생성한 플러그인을 임시 웹 프로필에 연결하고 Limit 값을 10에서 42로 바꾼다. 호스트 프로세스와 브라우저를 새로 시작해 값을 확인하고, 프로필의 번들 등록과 링크를 제거한 뒤 세 번째로 시작해 설정 항목이 사라졌는지 확인한다. 마지막으로 CLI를 제거한다. 제품 프로필의 저장 데이터를 삭제하는 동작은 검사하지 않는다.
+저장소에서 `npm ci --ignore-scripts`, `npm run typecheck`, `npm test`, `npm run test:package -- /path/to/alpha/dsh /path/to/rc/dsh` 순서로 실행한다. CLI 경로는 신뢰하는 설치본을 사용한다. [검사기](../scripts/package.mjs)는 공백이 있는 임시 경로에서 압축 파일을 설치한다. 설치한 CLI로 생성한 플러그인을 임시 웹 프로필에 연결하고 Limit 값을 10에서 42로 바꾼다. 호스트 프로세스와 브라우저를 새로 시작해 값을 확인하고, 프로필의 번들 등록과 링크를 제거한 뒤 세 번째로 시작해 설정 항목이 사라졌는지 확인한다. 마지막으로 CLI를 제거한다. 제품 프로필의 저장 데이터를 삭제하는 동작은 검사하지 않는다.
 
 성공하면 검사한 파일과 npm 무결성 값이 담긴 receipt.json이 artifacts/release 폴더에 남는다. 검사용 스크립트와 테스트는 압축 파일에 넣지 않는다. 개발용 예제 링크는 원본 저장소에서 연다.
 

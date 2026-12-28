@@ -73,6 +73,11 @@ async function lifecycle(host, dir) {
         await panel.locator('input[type="number"]:enabled').waitFor();
         if (phase === "save") {
           assert.equal(await limit.inputValue(), "10");
+          await limit.fill("101");
+          assert.ok(await button("Apply").isDisabled());
+          await panel.getByRole("tab", { name: "General" }).click();
+          await panel.getByRole("button", { name: "Limit", exact: true }).click();
+          assert.ok(await limit.evaluate((el) => el === document.activeElement));
           await limit.fill("42");
           await button("Apply").click();
           await button("Use inherited value · Limit").waitFor();
@@ -111,6 +116,22 @@ try {
     'for(const key of ["react","host","settings","i18n","pages","tsdown"])await import("dslyx/"+key)',
   );
   await preview();
+  // Resolve declarations from the installed archive, outside the checkout.
+  const reactTypes = JSON.parse(readFileSync("package.json")).devDependencies["@types/react"];
+  npm(root, "install", "--save-dev", "@types/react@" + reactTypes);
+  copyFileSync("tests/consumer.mts", join(root, "consumer.mts"));
+  node(
+    root,
+    join(root, "node_modules/typescript/bin/tsc"),
+    "--noEmit",
+    "--strict",
+    "--module",
+    "NodeNext",
+    "--target",
+    "ES2023",
+    "consumer.mts",
+  );
+  console.log("Installed declaration consumer passed");
   for (const layout of ["settings", "custom", "list"]) {
     const dir = layout === "settings" ? plugin : join(root, "dsh-" + layout);
     node(root, cli, "create", dir, "--template", layout);
@@ -120,6 +141,17 @@ try {
     const result = JSON.parse(node(root, cli, "check", dir, "--json"));
     assert.equal(result.errors + result.warnings, 0);
     npm(dir, "install");
+    if (layout === "settings") {
+      const path = join(dir, "dslyx/settings.mjs");
+      const original = readFileSync(path, "utf8");
+      writeFileSync(path, original.replace('id: "limit"', 'id: "enabled"'));
+      assert.throws(
+        () => execFileSync(process.execPath, ["build.mjs"], { cwd: dir, stdio: "pipe" }),
+        /duplicate id: enabled/,
+      );
+      assert.ok(!existsSync(join(dir, "lib/client.js")));
+      writeFileSync(path, original);
+    }
     npm(dir, "run", "build");
     assert.ok(readFileSync(join(dir, "lib/client.js"), "utf8").includes("__ModuleLoader__"));
   }
