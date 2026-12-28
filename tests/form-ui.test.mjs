@@ -33,3 +33,28 @@ test("untranslated validation codes render as text even for Object prototype nam
     assert.match(review, new RegExp('class="dslyx-issue"[^>]*>' + code + "</span>"));
   }
 });
+
+test("a retired selection remains distinct from the first valid option until edited", (t) => {
+  const field = {
+    id: "tone",
+    type: "select",
+    options: [
+      { value: "plain", label: "Plain" },
+      { value: "", label: "Default" },
+    ],
+  };
+  for (const old of ["common.save", undefined]) {
+    const props = setup(t, field, old);
+    const initial = renderToStaticMarkup(React.createElement(Field, props));
+    assert.match(initial, /<option [^>]*disabled=""[^>]*selected="">(common.save|—)<\/option>/);
+    assert.equal(props.editor.getSnapshot().changes.length, 0);
+    props.editor.set("tone", "plain");
+    assert.ok(props.editor.getSnapshot().canSave);
+    const review = renderToStaticMarkup(React.createElement(Review, props));
+    assert.ok(review.includes(">" + (old ?? "—") + "</span>"));
+    props.editor.set("tone", "");
+    const empty = renderToStaticMarkup(React.createElement(Field, props));
+    assert.match(empty, /<option value="" selected="">Default<\/option>/);
+    assert.ok(!empty.includes("disabled"));
+  }
+});

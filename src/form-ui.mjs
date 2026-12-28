@@ -52,15 +52,22 @@ export function createFormUI(React) {
           onChange: (e) => set(e.target.checked),
         });
         break;
-      case "select":
+      case "select": {
+        const matches = (candidate) => field.options.some((option) => option.value === candidate);
+        const known = matches(value);
+        // Keep absent values distinct even if the empty string is a valid choice.
+        let selected = typeof value === "string" ? value : "";
+        if (!known) while (matches(selected)) selected += "_";
         control = h(
           "select",
-          { ...props, value: value ?? "", onChange },
+          { ...props, value: selected, onChange },
+          !known && h("option", { value: selected, disabled: true }, String(value ?? "—") || "—"),
           field.options.map((option) =>
             h("option", { key: option.value, value: option.value }, store.t(option.label)),
           ),
         );
         break;
+      }
       case "custom":
         control = render({ props, value, set, store });
         break;
@@ -108,8 +115,10 @@ export function createFormUI(React) {
     const display = (id, value) => {
       const field = editor.fields.get(id);
       if (field.type === "toggle") return store.t(value ? "common.enabled" : "common.disabled");
-      if (field.type === "select")
-        return store.t(field.options.find((o) => o.value === value)?.label ?? String(value));
+      if (field.type === "select") {
+        const option = field.options.find((o) => o.value === value);
+        return option ? store.t(option.label) : String(value ?? "—") || "—";
+      }
       return String(value ?? "—");
     };
     const status =
