@@ -2,7 +2,32 @@
 
 A toolkit in development for multilingual settings pages in DeepSeek Harness plugins.
 
-Stage 5 adds validated fields, change review and revision-aware settings writes. The checker and client modules are available from this checkout. No npm release has been published.
+Stage 6 connects settings, sidebar views and composer controls to the DSH web client. The checker and client modules are available from this checkout. No npm release has been published.
+
+## Connect existing plugins
+
+Bundle `dslyx/host` into the browser entry. Declare the `slots` service in your client injection list. Pass only the surfaces you need.
+
+```js
+import { registerSurfaces, listen } from "dslyx/host";
+
+export const inject = ["slots"];
+export function apply(ctx) {
+  // Editor, Icon, Status and refresh are supplied by your plugin.
+  registerSurfaces(ctx, {
+    id: "example",
+    label: "Example",
+    settings: Editor,
+    sidebar: { icon: Icon, view: Editor },
+    composer: Status,
+  });
+  listen(ctx, window, "example-refresh", refresh);
+}
+```
+
+For tsdown, import `clientDeps` from `dslyx/tsdown` and set `deps: clientDeps` on the browser output. Merge any existing external and bundle rules. Retain your ModuleLoader wrapper. React is provided by the shell.
+
+[Host integration guide](docs/integration.ko.md) · [Manual loader](fixtures/integration/manual.js) · [TSX client](fixtures/integration/client.tsx)
 
 ## Edit settings
 
@@ -111,6 +136,7 @@ npm run baseline -- "$hosts/alpha/node_modules/.bin/dsh" "$hosts/rc/node_modules
 npm run test:languages -- "$hosts/alpha/node_modules/.bin/dsh" "$hosts/rc/node_modules/.bin/dsh"
 npm run test:pages -- "$hosts/alpha/node_modules/.bin/dsh" "$hosts/rc/node_modules/.bin/dsh"
 npm run test:settings -- "$hosts/alpha/node_modules/.bin/dsh" "$hosts/rc/node_modules/.bin/dsh"
+npm run test:integration -- "$hosts/alpha/node_modules/.bin/dsh" "$hosts/rc/node_modules/.bin/dsh"
 ```
 
 You can also pass an existing CLI path such as `"$(command -v dsh)"`. Use only trusted executables. The runner creates temporary profiles under a fresh home directory, starts loopback web servers, opens headless Chrome and removes the profiles on completion. The two CLI installations remain available for subsequent runs.

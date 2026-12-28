@@ -10,18 +10,30 @@ export function missingTitle(source) {
   return source.replace(key, '{t("missing.title")}');
 }
 
-export function controls(root) {
+export function generate(root) {
   const cwd = join(root, "dsh-fixture");
-  const run = (cmd, args, dir = cwd) => execFileSync(cmd, args, {
-    cwd: dir, encoding: "utf8", timeout: 180000, stdio: ["ignore", "pipe", "pipe"],
-  });
-  run(process.execPath, [resolve("node_modules/create-dsh-kit/index.mjs"),
-    "dsh-fixture", "--author", "dslyx", "--yes"], root);
+  const run = (cmd, args, dir = cwd) =>
+    execFileSync(cmd, args, {
+      cwd: dir,
+      encoding: "utf8",
+      timeout: 180000,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+  run(
+    process.execPath,
+    [resolve("node_modules/create-dsh-kit/index.mjs"), "dsh-fixture", "--author", "dslyx", "--yes"],
+    root,
+  );
   copyFileSync("fixtures/generated/package-lock.json", join(cwd, "package-lock.json"));
   run("npm", ["ci", "--ignore-scripts", "--no-fund", "--no-audit"]);
+  return { cwd, run };
+}
+
+export function controls(root) {
+  const { cwd, run } = generate(root);
   const path = join(cwd, "src/client/index.tsx");
   const source = readFileSync(path, "utf8");
-  const verify = variant => {
+  const verify = (variant) => {
     const start = performance.now();
     run("npm", ["run", "verify"]);
     console.log(variant, "verify exit 0", Math.round(performance.now() - start), "ms");

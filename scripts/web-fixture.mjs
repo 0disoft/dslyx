@@ -13,11 +13,14 @@ export async function fixture(dir, id, entry = "fixtures/languages/client.js") {
     join(dest, "cordis.patch.yml"),
     "- insert:\n    - id: " + id + "\n      name: " + id + "\n",
   );
-  await build({
+  const { metafile } = await build({
+    metafile: true,
     entryPoints: [entry],
     bundle: true,
     define: { PLUGIN_ID: JSON.stringify(id) },
     outfile: join(dest, "client.js"),
   });
+  if (Object.keys(metafile.inputs).some((path) => /node_modules\/react(?:-dom)?\//.test(path)))
+    throw Error("Fixture bundled a second copy of React");
   return dest;
 }
