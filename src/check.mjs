@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { definePages } from "./pages.mjs";
 import { extract } from "./extract.mjs";
@@ -6,12 +6,29 @@ import { extract } from "./extract.mjs";
 const variables = (message) =>
   [...new Set(Array.from(message.matchAll(/\{(\w+)\}/g), (m) => m[1]))].sort();
 const list = (value) => Array.isArray(value) && value.every((s) => typeof s === "string" && s.length);
+
+function readOptionalFile(file) {
+  const entry = lstatSync(file, { bigint: true, throwIfNoEntry: false });
+  if (!entry || entry.isSymbolicLink()) return undefined;
+  if (!entry.isFile()) throw Error("Expected a regular file: " + file);
+  const flags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
+  const fd = openSync(file, flags);
+  try {
+    const opened = fstatSync(fd, { bigint: true });
+    if (!opened.isFile() || opened.dev !== entry.dev || opened.ino !== entry.ino)
+      throw Error("File changed during check: " + file);
+    return readFileSync(fd, "utf8");
+  } finally {
+    closeSync(fd);
+  }
+}
+
 function config(root) {
-  const file = join(root, "dslyx.json");
+  const text = readOptionalFile(join(root, "dslyx.json"));
   let data;
-  if (existsSync(file)) {
+  if (text !== undefined) {
     try {
-      data = JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
+      data = JSON.parse(text.replace(/^\uFEFF/, ""));
     } catch (error) {
       throw Error("dslyx.json: " + error.message);
     }
@@ -44,11 +61,11 @@ function config(root) {
 
 export function check(root) {
   const { locales, links, allowDynamic } = config(root);
-  const manifest = join(root, "dslyx.pages.json");
-  const hasPages = existsSync(manifest);
+  const manifest = readOptionalFile(join(root, "dslyx.pages.json"));
+  const hasPages = manifest !== undefined;
   if (hasPages) {
     try {
-      definePages(JSON.parse(readFileSync(manifest, "utf8")));
+      definePages(JSON.parse(manifest));
     } catch (error) {
       throw Error("dslyx.pages.json: " + error.message);
     }

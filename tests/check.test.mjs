@@ -1,7 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdtempSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { missingTitle } from "../scripts/control.mjs";
@@ -307,4 +315,27 @@ test("nested var shadows a translation constant only inside its function", (t) =
     result.diagnostics.map((d) => [d.line, d.code]),
     [[5, "dynamic-key"]],
   );
+});
+
+test("the CLI skips linked config and page files just like linked source entries", (t) => {
+  const outside = project(t, { "invalid.json": "invalid JSON" });
+  const root = project(t, { "app.js": 'locale.register("demo",{en:{ok:"OK"}}); t("ok")' });
+  for (const name of ["dslyx.json", "dslyx.pages.json"]) {
+    const link = join(root, name);
+    if (process.platform === "win32") symlinkSync(outside, link, "junction");
+    else symlinkSync(join(outside, "invalid.json"), link);
+  }
+  const result = cli(root, "--json");
+  assert.equal(result.status, 0, result.stdout);
+  const report = JSON.parse(result.stdout);
+  assert.equal(report.calls, 1);
+  assert.deepEqual(report.diagnostics, []);
+});
+
+test("non-file config entries are rejected before reading", (t) => {
+  for (const name of ["dslyx.json", "dslyx.pages.json"]) {
+    const root = project(t);
+    mkdirSync(join(root, name));
+    assert.throws(() => check(root), /Expected a regular file/);
+  }
 });
