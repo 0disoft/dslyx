@@ -61,6 +61,7 @@ export function createEditor({ form, fields, mode = "staged" }) {
   const listeners = new Set();
   const draft = new Map();
   let view = form.getSnapshot();
+  let latestReady = ready(view) ? view.revision : -Infinity;
   let revision, failure, pending, snapshot;
   let disposed = false;
 
@@ -99,7 +100,11 @@ export function createEditor({ form, fields, mode = "staged" }) {
   function refresh() {
     if (disposed) return;
     const next = form.getSnapshot();
-    if (ready(next) && ready(view) && next.revision < view.revision) return;
+    // Loading and error snapshots must not reset the revision fence.
+    if (ready(next)) {
+      if (next.revision < latestReady) return;
+      latestReady = next.revision;
+    }
     view = next;
     publish();
   }

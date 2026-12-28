@@ -252,3 +252,36 @@ test("malformed numeric constraints fail before an editor subscribes", () => {
       /limit/,
     );
 });
+
+test("loading cannot make a stale revision writable after a conflict", async () => {
+  let view = snapshot(3);
+  let notify;
+  const form = {
+    getSnapshot: () => view,
+    subscribe(listener) {
+      notify = listener;
+      return () => {};
+    },
+    mutate: async () => assert.fail("stale draft was submitted"),
+  };
+  const editor = createEditor({ fields, form });
+  editor.set("note", "mine");
+  const latest = snapshot(5, { note: "other" });
+  function publish(next) {
+    view = next;
+    notify();
+  }
+  publish(latest);
+  assert.ok(editor.getSnapshot().conflict);
+  publish({ ...latest, status: "loading" });
+  publish(snapshot(3));
+  assert.equal(editor.getSnapshot().writable, false);
+  assert.equal(await editor.save(), false);
+  publish(latest);
+  assert.ok(editor.getSnapshot().conflict);
+  assert.equal(editor.getSnapshot().changes[0].before, "other");
+  assert.equal(editor.getSnapshot().values.note, "mine");
+  assert.ok(editor.rebase(5));
+  assert.ok(editor.getSnapshot().canSave);
+  editor.dispose();
+});
