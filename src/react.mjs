@@ -30,7 +30,7 @@ export function createLanguageUI(React) {
 const styles = `
 .dslyx-page {box-sizing:border-box;max-width:100%;color:inherit; font:inherit; padding:clamp(12px,3%,28px); overflow-wrap:anywhere; min-width:0}
 .dslyx-page :is(button,input,select) {font:inherit;color:inherit;max-width:100%;box-sizing:border-box}
-.dslyx-page :is(select,input[role=combobox]) {border:1px solid color-mix(in srgb,currentColor 25%,transparent);border-radius:6px;padding:6px 9px;background:transparent}
+.dslyx-page :is(select,input[role=combobox],input[type=number],input[type=text]) {border:1px solid color-mix(in srgb,currentColor 25%,transparent);border-radius:6px;padding:6px 9px;background:transparent}
 .dslyx-page :is(button,select,[role=option]) {cursor:pointer}
 .dslyx-page :focus-visible {outline:2px solid currentColor;outline-offset:2px}
 .dslyx-head,.dslyx-tabs,.dslyx-actions,.dslyx-row {display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px}
@@ -47,8 +47,10 @@ const styles = `
 .dslyx-row>div:first-child {flex:1 1 12em;min-width:0}
 .dslyx-row small {display:block;margin-top:4px}
 .dslyx-actions {margin-top:18px;justify-content:flex-end}
-.dslyx-actions>button {border:0;border-radius:7px;padding:7px 14px;background:color-mix(in srgb,currentColor 9%,transparent)}
-.dslyx-actions>button:hover {background:color-mix(in srgb,currentColor 15%,transparent)}
+.dslyx-field {display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;max-width:100%;min-width:0}
+.dslyx-field [role=alert] {flex-basis:100%;text-align:end}
+.dslyx-field button,.dslyx-actions>button {border:0;border-radius:7px;padding:7px 14px;background:color-mix(in srgb,currentColor 9%,transparent)}
+.dslyx-field button:hover,.dslyx-actions>button:hover {background:color-mix(in srgb,currentColor 15%,transparent)}
 .dslyx-row input[type=checkbox] {width:18px;height:18px;cursor:pointer}
 `;
 
@@ -267,3 +269,4 @@ export function createSettingsUI(React) {
   }
   return { SettingsPage, registerPages };
 }
+export { createFormUI } from "./form-ui.mjs";

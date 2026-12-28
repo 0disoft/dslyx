@@ -2,7 +2,29 @@
 
 A toolkit in development for multilingual settings pages in DeepSeek Harness plugins.
 
-Stage 4 adds searchable settings pages and keyboard navigation. The checker and client modules are available from this checkout. No npm release has been published.
+Stage 5 adds validated fields, change review and revision-aware settings writes. The checker and client modules are available from this checkout. No npm release has been published.
+
+## Edit settings
+
+Declare `configForms` in the client module's injections. Create one editor per settings entry and share it across pages. Use `staged` to review a batch or `immediate` to submit a valid edit as soon as the previous write finishes.
+
+```js
+import { createEditor } from "dslyx/settings";
+import { createFormUI } from "dslyx/react";
+
+// Inside apply(ctx), with the host React and the language store:
+const fields = [{ id: "budget", label: "Budget", type: "number", min: 100, max: 1000 }];
+const editor = createEditor({ form: ctx.configForms.get("my-entry"), fields, mode: "staged" });
+ctx.effect(() => editor.dispose);
+const { Field, Review } = createFormUI(React);
+const options = () => ({
+  renderItem: ({ item, controlId }) =>
+    React.createElement(Field, { editor, store, id: item.id, controlId }),
+  actions: () => React.createElement(Review, { editor, store }),
+});
+```
+
+Pass `options` to `registerPages` with matching item IDs. [Editor guide](docs/settings.ko.md) · [Mixed Host and callback example](fixtures/editor/client.js)
 
 ## Register settings pages
 
@@ -88,6 +110,7 @@ npm install --prefix "$hosts/rc" --ignore-scripts @deepseek-ai/dsh@0.4.0-rc.1
 npm run baseline -- "$hosts/alpha/node_modules/.bin/dsh" "$hosts/rc/node_modules/.bin/dsh"
 npm run test:languages -- "$hosts/alpha/node_modules/.bin/dsh" "$hosts/rc/node_modules/.bin/dsh"
 npm run test:pages -- "$hosts/alpha/node_modules/.bin/dsh" "$hosts/rc/node_modules/.bin/dsh"
+npm run test:settings -- "$hosts/alpha/node_modules/.bin/dsh" "$hosts/rc/node_modules/.bin/dsh"
 ```
 
 You can also pass an existing CLI path such as `"$(command -v dsh)"`. Use only trusted executables. The runner creates temporary profiles under a fresh home directory, starts loopback web servers, opens headless Chrome and removes the profiles on completion. The two CLI installations remain available for subsequent runs.

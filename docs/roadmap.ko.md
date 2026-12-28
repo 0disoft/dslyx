@@ -1,6 +1,6 @@
 # dslyx 개발 로드맵과 dsh-kit 비교
 
-**상태** · [1단계 검증](baseline.ko.md), [2단계 CLI](check.ko.md), [3단계 언어 선택기](languages.ko.md), [4단계 설정 페이지](pages.ko.md) 완료. 5~10단계는 계획이며 npm 배포 전이다.
+**상태** · [1단계 검증](baseline.ko.md), [2단계 CLI](check.ko.md), [3단계 언어 선택기](languages.ko.md), [4단계 설정 페이지](pages.ko.md), [5단계 검증과 저장](settings.ko.md) 완료. 6~10단계는 계획이며 npm 배포 전이다.
 
 ## 제품 결정
 

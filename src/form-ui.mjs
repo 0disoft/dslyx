@@ -1,0 +1,175 @@
+// Product messages can override form.* in the same store as common.*.
+const copy = {
+  boolean: "Choose on or off.",
+  choice: "Choose a listed option.",
+  number: "Enter a number.",
+  integer: "Enter a whole number.",
+  range: "Check the allowed range.",
+  text: "Enter text.",
+  length: "Text is too long.",
+  failed: "Save failed. Your draft is still here.",
+  refused: "The saved values could not be confirmed.",
+  conflict: "Settings changed elsewhere. Review the latest values.",
+  inherit: "Use inherited value",
+  rebase: "Keep draft on current version",
+  readonly: "Read only",
+  unavailable: "Settings unavailable",
+  pending: "Saving…",
+};
+function message(store, code) {
+  const key = "form." + code;
+  const result = store.t(key);
+  return result !== key ? result : (copy[code] ?? code);
+}
+
+export function createFormUI(React) {
+  const h = React.createElement;
+  function useEditor(editor) {
+    return React.useSyncExternalStore(editor.subscribe, editor.getSnapshot, editor.getSnapshot);
+  }
+  function Field({ editor, store, id, controlId, render }) {
+    const state = useEditor(editor);
+    const field = editor.fields.get(id);
+    const value = state.values[id];
+    const invalid = state.errors[id];
+    const issue = invalid || (state.failure?.id === id && !state.conflict && state.failure.code);
+    const props = {
+      id: controlId,
+      disabled: !state.writable,
+      "aria-invalid": !!invalid,
+      "aria-describedby": issue ? controlId + "-error" : undefined,
+    };
+    const set = (next) => editor.set(id, next);
+    const onChange = (e) => set(e.target.value);
+    let control;
+    switch (field.type) {
+      case "toggle":
+        control = h("input", {
+          ...props,
+          type: "checkbox",
+          checked: !!value,
+          onChange: (e) => set(e.target.checked),
+        });
+        break;
+      case "select":
+        control = h(
+          "select",
+          { ...props, value: value ?? "", onChange },
+          field.options.map((option) =>
+            h("option", { key: option.value, value: option.value }, store.t(option.label)),
+          ),
+        );
+        break;
+      case "custom":
+        control = render({ props, value, set, store });
+        break;
+      default:
+        control = h("input", {
+          ...props,
+          type: field.type,
+          value: value ?? "",
+          onChange,
+          min: field.min,
+          max: field.max,
+          step: field.type === "number" ? (field.integer ? 1 : "any") : undefined,
+          required: field.required,
+        });
+    }
+    return h(
+      "div",
+      { className: "dslyx-field" },
+      control,
+      state.overrides.includes(id) &&
+        h(
+          "button",
+          {
+            type: "button",
+            disabled: !state.writable || state.pending,
+            "aria-label": message(store, "inherit") + " · " + store.t(field.label ?? id),
+            onClick: () => editor.unset(id),
+          },
+          message(store, "inherit"),
+        ),
+      issue &&
+        h(
+          "div",
+          { role: "alert", id: controlId + "-error" },
+          message(store, issue),
+          issue === "range" ? " (" + (field.min ?? "−∞") + " – " + (field.max ?? "∞") + ")" : null,
+        ),
+    );
+  }
+
+  function Review({ editor, store }) {
+    const state = useEditor(editor);
+    const { changes, conflict, pending, failure } = state;
+    const label = (id) => store.t(editor.fields.get(id)?.label ?? id);
+    const display = (id, value) => {
+      const field = editor.fields.get(id);
+      if (field.type === "toggle") return store.t(value ? "common.enabled" : "common.disabled");
+      if (field.type === "select")
+        return store.t(field.options.find((o) => o.value === value)?.label ?? String(value));
+      return String(value ?? "—");
+    };
+    const status =
+      state.status === "loading"
+        ? store.t("common.loading")
+        : state.status !== "ready"
+          ? message(store, "unavailable")
+          : !state.writable
+            ? message(store, "readonly")
+            : pending
+              ? message(store, "pending")
+              : conflict
+                ? message(store, "conflict")
+                : null;
+    if (!changes.length && !status) return null;
+    return h(
+      React.Fragment,
+      null,
+      h(
+        "div",
+        { style: { flexBasis: "100%", minWidth: 0 } },
+        status && h("p", { role: conflict ? "alert" : "status", style: { fontWeight: 600 } }, status),
+        failure && !failure.id && !conflict && h("p", { role: "alert" }, message(store, failure.code)),
+        changes.map(({ id, before, after, inherit }) =>
+          h(
+            "div",
+            { key: id, style: { marginBlock: "6px" } },
+            h("strong", null, label(id)),
+            " · ",
+            h("span", { style: { opacity: 0.75 } }, display(id, before)),
+            " → ",
+            display(id, after),
+            inherit ? " (" + message(store, "inherit") + ")" : null,
+            state.errors[id] ? " · " + message(store, state.errors[id]) : null,
+            !conflict && failure?.id === id ? " · " + message(store, failure.code) : null,
+          ),
+        ),
+      ),
+      changes.length > 0 &&
+        h(
+          "button",
+          { type: "button", disabled: pending, onClick: editor.discard },
+          store.t("common.cancel"),
+        ),
+      conflict
+        ? h(
+            "button",
+            {
+              type: "button",
+              disabled: !state.writable,
+              onClick: () => editor.rebase(state.currentRevision),
+            },
+            message(store, "rebase"),
+          )
+        : changes.length > 0 &&
+            h(
+              "button",
+              { type: "button", disabled: !state.canSave, onClick: editor.save },
+              store.t(failure ? "common.retry" : "common.apply"),
+            ),
+    );
+  }
+  return { useEditor, Field, Review };
+}
