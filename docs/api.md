@@ -6,7 +6,7 @@ ES modules, Node 26 for the CLI. Browser modules use the React instance supplied
 
 |Command|Behavior|
 |---|---|
-|`dslyx create dsh-name --template settings`|Create a private plugin with two fields backed by the host Config form. Use `list` or `custom` for temporary UI examples. Pass `--dry-run` to preview.|
+|`dslyx create dsh-name --template settings`|Create a private plugin with shared toggle, number, text and select definitions backed by the host Config form. Use `list` or `custom` for temporary UI examples. Pass `--dry-run` to preview.|
 |`dslyx add [dir] --feature language`|Plan one feature. Choose check, language, settings, list or custom. Pass `--write` to create missing files. A different file blocks all planned writes. No existing entry points are edited.|
 |`dslyx check [dir] --json`|Read source and locale files without executing the plugin. Inspect errors, warnings, calls, allowed and diagnostics. Dynamic calls may require runtime verification.|
 |`dslyx dev [entry.jsx] --port 5173`|Start the loopback Playground. Supply a trusted default React export to replace the sample. Stop with Ctrl+C.|
@@ -22,7 +22,7 @@ The first three commands accept `--json`. Exit 0 means success with possible war
 - `dslyx/host` exports `registerSurfaces(ctx, { id, label, settings, sidebar, composer })` and `listen(ctx, target, type, callback)`. Supply at least one surface. The context owns cleanup.
 - `dslyx/tsdown` exports `clientDeps` for browser builds. Merge the bundle rules into the client config while retaining the DSH loader wrapper.
 
-See the [generated settings adapter](../templates/persistent.mjs), [host schema](../templates/config.mjs) and [integration guide](integration.ko.md).
+The Stage 12 checkout uses a [shared definition](../templates/definition.mjs) for newly generated settings projects. The previous RC3 archive retains its original two-field template. See the [generated settings adapter](../templates/persistent.mjs), [host schema](../templates/config.mjs) and [integration guide](integration.ko.md).
 
 ## TypeScript consumers
 

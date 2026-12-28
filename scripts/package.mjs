@@ -51,8 +51,29 @@ async function preview() {
   }
 }
 
+const definition = join(plugin, "dslyx/definition.mjs");
+function checkHostLimit(max) {
+  node(
+    plugin,
+    "--input-type=module",
+    "-e",
+    `
+    import assert from "node:assert/strict";
+    import { Config } from "./index.js";
+    assert.equal(Config({}).limit.get(), 10);
+    assert.equal(Config({limit: ${max}}).limit.get(), ${max});
+    assert.throws(() => Config({limit: ${max + 1}}), /limit/);
+    assert.throws(() => Config({limit: 1.5}), /limit/);
+    assert.throws(() => Config({mode: 'unknown'}), /mode/);
+    assert.throws(() => Config({note: 'x'.repeat(81)}), /note/);
+    assert.throws(() => Config({enabled: "false"}), /enabled/);
+  `,
+  );
+}
+
 async function lifecycle(host, dir) {
-  for (const phase of ["save", "restart", "remove"]) {
+  const original = readFileSync(definition, "utf8");
+  for (const phase of ["save", "restart", "inherit", "restored", "remove"]) {
     console.log(host, phase);
     await runWeb(host, dir, {
       resume: phase !== "save",
@@ -69,9 +90,18 @@ async function lifecycle(host, dir) {
         }
         await entry.first().click();
         const panel = dialog.locator(".dslyx-page");
+        const mode = panel.getByLabel("Mode", { exact: true });
+        await panel.locator("select[id]:enabled").first().waitFor();
+        if (phase === "save") {
+          assert.equal(await mode.inputValue(), "auto");
+          await mode.selectOption("manual");
+        } else assert.equal(await mode.inputValue(), "manual");
         await panel.getByRole("tab", { name: "Advanced" }).click();
         const limit = panel.getByLabel("Limit", { exact: true });
         await panel.locator('input[type="number"]:enabled').waitFor();
+        const note = panel.getByLabel("Note", { exact: true });
+        if (phase === "save") await note.fill("Saved note");
+        else assert.equal(await note.inputValue(), "Saved note");
         if (phase === "save") {
           assert.equal(await limit.inputValue(), "10");
           await limit.fill("101");
@@ -83,10 +113,33 @@ async function lifecycle(host, dir) {
           await button("Apply").click();
           await button("Use inherited value · Limit").waitFor();
           await button("Apply").waitFor({ state: "detached" });
-        } else assert.equal(await limit.inputValue(), "42");
+        } else if (phase === "restart") {
+          assert.equal(await limit.inputValue(), "42");
+          assert.equal(await limit.getAttribute("max"), "200");
+          await limit.fill("201");
+          assert.ok(await button("Apply").isDisabled());
+          await limit.fill("200");
+          assert.ok(await button("Apply").isEnabled());
+          await button("Apply").click();
+          await button("Apply").waitFor({ state: "detached" });
+        } else if (phase === "inherit") {
+          assert.equal(await limit.inputValue(), "200");
+          await button("Use inherited value · Limit").click();
+          assert.equal(await limit.inputValue(), "10");
+          await button("Apply").click();
+          await button("Use inherited value · Limit").waitFor({ state: "detached" });
+        } else {
+          assert.equal(await limit.inputValue(), "10");
+          assert.equal(await button("Use inherited value · Limit").count(), 0);
+        }
       },
     });
-    if (phase === "restart") {
+    if (phase === "save") {
+      writeFileSync(definition, original.replace("max: 100", "max: 200"));
+      npm(plugin, "run", "build");
+      checkHostLimit(200);
+    }
+    if (phase === "restored") {
       const profile = join(dir, "dsh/profiles/web");
       const file = join(profile, "package.json");
       const pkg = JSON.parse(readFileSync(file));
@@ -96,6 +149,8 @@ async function lifecycle(host, dir) {
       unlinkSync(join(profile, "node_modules", name));
     }
   }
+  writeFileSync(definition, original);
+  npm(plugin, "run", "build");
 }
 try {
   const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
@@ -151,7 +206,7 @@ try {
     assert.equal(result.errors + result.warnings, 0);
     npm(dir, "install");
     if (layout === "settings") {
-      const path = join(dir, "dslyx/settings.mjs");
+      const path = definition;
       const original = readFileSync(path, "utf8");
       writeFileSync(path, original.replace('id: "limit"', 'id: "enabled"'));
       assert.throws(
@@ -159,7 +214,14 @@ try {
         /duplicate id: enabled/,
       );
       assert.ok(!existsSync(join(dir, "lib/client.js")));
+      writeFileSync(path, original.replace("default: 10", "default: 101"));
+      assert.throws(
+        () => execFileSync(process.execPath, ["build.mjs"], { cwd: dir, stdio: "pipe" }),
+        /Invalid default for limit/,
+      );
+      assert.ok(!existsSync(join(dir, "lib/client.js")));
       writeFileSync(path, original);
+      checkHostLimit(100);
     }
     npm(dir, "run", "build");
     assert.ok(readFileSync(join(dir, "lib/client.js"), "utf8").includes("__ModuleLoader__"));

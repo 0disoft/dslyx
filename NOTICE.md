@@ -6,7 +6,7 @@ This private candidate has no public distribution license. The package remains m
 
 The lockfile lists esbuild 0.25.12 and its optional platform binaries, React and React DOM 19.2.3 and scheduler 0.27.0 under MIT, and TypeScript 5.9.3 under Apache-2.0. npm installs these packages separately. React powers the local preview. DSH supplies the React instance for plugin views.
 
-Standalone settings projects install @deepseek-ai/schemastery 3.20.2-alpha.3 (MIT) and all standalone projects use esbuild 0.25.12 for builds. Generated vendor modules include dslyx code. Review the licenses and notices in each installed dependency before redistributing bundles.
+The development tests use the same Schemastery version as generated projects. Standalone settings projects install @deepseek-ai/schemastery 3.20.2-alpha.3 (MIT) and all standalone projects use esbuild 0.25.12 for builds. Generated vendor modules include dslyx code. Review the licenses and notices in each installed dependency before redistributing bundles.
 
 The development tools create-dsh-kit 0.1.4 (MIT) and playwright-core 1.66.1 (Apache-2.0) are excluded from the runtime dependency set. No browser binaries or third-party example projects are included in the archive.
 

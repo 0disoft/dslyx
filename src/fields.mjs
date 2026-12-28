@@ -32,3 +32,19 @@ export function defineFields(fields) {
   }
   return schema;
 }
+
+export function validate(field, value) {
+  if (field.type === "toggle" && typeof value !== "boolean") return "boolean";
+  if (field.type === "select" && !field.options.some((option) => option.value === value))
+    return "choice";
+  if (field.type === "number") {
+    if (!Number.isFinite(value)) return "number";
+    if (field.integer && !Number.isInteger(value)) return "integer";
+    if (value < field.min || value > field.max) return "range";
+  }
+  if (field.type === "text") {
+    if (typeof value !== "string" || (field.required && !value.trim())) return "text";
+    if (value.length > field.maxLength) return "length";
+  }
+  return field.validate?.(value);
+}

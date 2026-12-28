@@ -36,7 +36,7 @@ npm install --ignore-scripts
 npm run build
 ```
 
-The starter includes a local browser runtime and uses the shell's React. New settings projects use the DSH Config form for enabled and limit. Keep index.js and dslyx/settings.mjs in sync. The list and custom examples use temporary state.
+The starter includes a local browser runtime and uses the shell's React. New settings projects from this checkout use [one definition](docs/definition.ko.md) in `dslyx/definition.mjs` for the host Config and panel. Set defaults, constraints, choices and labels there. Host-only schemas belong in `index.js` and optional renderers in `dslyx/settings.mjs`. The archived Stage 11 RC3 predates this change. The list and custom examples use temporary state.
 
 ## Adopt one feature
 

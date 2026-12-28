@@ -8,7 +8,7 @@ Use an installed candidate from a trusted archive. Run commands from a local dev
 
 ## Extend a generated settings plugin
 
-> Create `dsh-sample` with `npm exec --offline -- dslyx create dsh-sample --template settings`. Add a numeric field named retries, default 2, range 1 to 5. Keep the ID and limits identical in index.js and dslyx/settings.mjs. Leave vendor files intact. Install dependencies, build and run the checker. In a disposable web profile, save 4, restart the host, verify 4, then unset the override and verify 2. Report untested steps and do not touch the user's active profile.
+> Create `dsh-sample` with `npm exec --offline -- dslyx create dsh-sample --template settings`. Add a numeric field named retries, default 2, range 1 to 5. Use a build with the Stage 12 template. Define the field and its translated label in dslyx/definition.mjs. Verify the bounds in both the host and the panel. Leave vendor files intact. Install dependencies, build and run the checker. In a disposable web profile, save 4, restart the host, verify 4, then unset the override and verify 2. Report untested steps and do not touch the user's active profile.
 
 ## Restore an earlier integration
 

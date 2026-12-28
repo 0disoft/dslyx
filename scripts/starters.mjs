@@ -108,7 +108,10 @@ try {
                 if (text.length > 100000) {
                   // Set the full multiline fixture in one native input event.
                   await draft.evaluate((el, value) => {
-                    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
+                    const setter = Object.getOwnPropertyDescriptor(
+                      HTMLTextAreaElement.prototype,
+                      "value",
+                    ).set;
                     setter.call(el, value);
                     el.dispatchEvent(new InputEvent("input", { bubbles: true }));
                   }, text);
@@ -122,10 +125,30 @@ try {
               }
             } else {
               await dialog.getByRole("checkbox", { name: "Enabled" }).check();
+              if (name === "dsh-settings") {
+                const mode = dialog.getByLabel("Mode", { exact: true });
+                assert.equal(await mode.inputValue(), "auto");
+                await mode.selectOption("manual");
+              }
               await dialog.getByRole("tab", { name: "Advanced" }).click();
-              await dialog.getByLabel("Limit").fill("8");
+              if (name === "dsh-settings") {
+                await dialog.getByLabel("Limit").fill("1.5");
+                assert.ok(await button("Apply").isDisabled());
+                await dialog.getByLabel("Limit").fill("8");
+                const note = dialog.getByLabel("Note", { exact: true });
+                await note.fill("a".repeat(81));
+                assert.ok(await button("Apply").isDisabled());
+                await note.fill("Example");
+                assert.ok(await button("Apply").isEnabled());
+              } else await dialog.getByLabel("Limit").fill("8");
               await dialog.getByLabel("Language", { exact: true }).selectOption("ko");
               await dialog.getByRole("tab", { name: "고급" }).waitFor();
+              if (name === "dsh-settings") {
+                assert.equal(await dialog.getByLabel("한도", { exact: true }).inputValue(), "8");
+                assert.equal(await dialog.getByLabel("메모", { exact: true }).inputValue(), "Example");
+                await dialog.getByRole("tab", { name: "일반" }).click();
+                assert.equal(await dialog.getByLabel("모드", { exact: true }).inputValue(), "manual");
+              }
             }
           }
           return { names };

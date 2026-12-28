@@ -1,19 +1,14 @@
 import { persistent, validateCategories } from "./vendor/settings.mjs";
+import { categories, messages } from "./definition.mjs";
 
-// Keep field IDs and constraints in sync with Config in index.js.
-const categories = validateCategories([
-  {
-    id: "general",
-    label: "common.general",
-    items: [{ id: "enabled", label: "common.enabled", type: "toggle" }],
-  },
-  {
-    id: "advanced",
-    label: "common.advanced",
-    items: [{ id: "limit", label: "Limit", type: "number", integer: true, min: 1, max: 100 }],
-  },
-]);
+validateCategories(categories);
+
+// Optional React components keyed by field ID. Unlisted fields use the default control.
+const renderers = {};
 
 export function mount(ctx, React, id) {
-  persistent(ctx, React, id, categories);
+  persistent(ctx, React, id, categories, messages, (props) => {
+    const key = props.item.id;
+    if (Object.hasOwn(renderers, key)) return React.createElement(renderers[key], { ...props, React });
+  });
 }

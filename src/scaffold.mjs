@@ -46,7 +46,8 @@ function project(name, feature, persistent) {
       ? template("config").replace("PACKAGE_NAME", name)
       : 'export const name = "' + name + '";\nexport function apply() {}\n',
     "client.mjs": clientSource(name, feature, persistent),
-    "build.mjs": (persistent ? 'import "./dslyx/settings.mjs";\n' : "") + template("build"),
+    "build.mjs":
+      (persistent ? 'import "./index.js";\nimport "./dslyx/settings.mjs";\n' : "") + template("build"),
     ".gitignore": "node_modules/\nlib/\n",
   };
 }
@@ -70,6 +71,18 @@ async function featureFiles(feature, persistent) {
     minify: true,
   });
   const files = { ["dslyx/vendor/" + feature + ".mjs"]: result.outputFiles[0].text };
+  if (persistent) {
+    files["dslyx/definition.mjs"] = template("definition");
+    const schema = await build({
+      absWorkingDir: root,
+      entryPoints: ["src/schema.mjs"],
+      bundle: true,
+      format: "esm",
+      write: false,
+      minify: true,
+    });
+    files["dslyx/vendor/schema.mjs"] = schema.outputFiles[0].text;
+  }
   if (feature === "language") {
     files["dslyx/vendor/language.d.mts"] =
       `export function language(ctx: unknown, React: unknown, id: string, messages?: Record<string, Record<string, string>>): {

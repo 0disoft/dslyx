@@ -169,8 +169,8 @@ export function validateCategories(categories) {
   return categories;
 }
 
-export function persistent(ctx, React, id, categories) {
-  const { store } = language(ctx, React, id);
+export function persistent(ctx, React, id, categories, messages, render) {
+  const { store } = language(ctx, React, id, messages);
   const editor = createEditor({
     form: ctx.configForms.get(id),
     fields: categories.flatMap((category) => category.items),
@@ -182,6 +182,7 @@ export function persistent(ctx, React, id, categories) {
     store,
     options: () => ({
       renderItem: ({ item, controlId }) =>
+        render?.({ item, editor, store, controlId, Field }) ??
         React.createElement(Field, { editor, store, id: item.id, controlId }),
       actions: ({ locate }) => React.createElement(Review, { editor, store, locate }),
     }),

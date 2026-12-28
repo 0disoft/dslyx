@@ -1,0 +1,47 @@
+import { validateCategories } from "./starter.mjs";
+import { validate } from "./fields.mjs";
+
+function hostField(z, field) {
+  switch (field.type) {
+    case "toggle":
+      return z.boolean();
+    case "number": {
+      let schema = z.number();
+      // Schemastery anchors step to min, so an integer range must start on an integer.
+      if (field.min !== undefined) schema = schema.min(field.integer ? Math.ceil(field.min) : field.min);
+      if (field.max !== undefined)
+        schema = schema.max(field.integer ? Math.floor(field.max) : field.max);
+      return field.integer ? schema.step(1) : schema;
+    }
+    case "text": {
+      let schema = z.string();
+      if (field.maxLength !== undefined) schema = schema.max(field.maxLength);
+      return field.required ? schema.pattern(/\S/) : schema;
+    }
+    case "select":
+      return z.union(field.options.map((option) => option.value));
+    default:
+      throw Error("Unsupported shared field type for " + field.id);
+  }
+}
+
+export function createConfig(z, categories, hostOnly = {}) {
+  validateCategories(categories);
+  const fields = { ...hostOnly };
+  for (const { items } of categories) {
+    for (const field of items) {
+      if (Object.hasOwn(fields, field.id)) throw Error("Host-only field collision: " + field.id);
+      if (field.integer !== undefined && (field.type !== "number" || typeof field.integer !== "boolean"))
+        throw Error("Invalid integer flag for " + field.id);
+      if (field.required !== undefined && (field.type !== "text" || typeof field.required !== "boolean"))
+        throw Error("Invalid required flag for " + field.id);
+      if (field.validate !== undefined)
+        throw Error("Custom validators cannot be shared with the host: " + field.id);
+      const schema = hostField(z, field);
+      const issue = validate(field, field.default);
+      if (issue) throw Error("Invalid default for " + field.id + ": " + issue);
+      fields[field.id] = schema.default(field.default).volatile();
+    }
+  }
+  return z.object(fields);
+}
