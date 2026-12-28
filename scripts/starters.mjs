@@ -17,6 +17,7 @@ try {
     const args = ["create", cwd, "--template", layout];
     assert.ok(cli(...args).written);
     execFileSync("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund"], { cwd });
+    if (layout === "settings") execFileSync("npm", ["run", "typecheck"], { cwd });
     execFileSync("npm", ["run", "build"], { cwd });
     assert.equal(cli(...args).written, 0);
     dirs.push(cwd);

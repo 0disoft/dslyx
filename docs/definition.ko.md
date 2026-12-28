@@ -2,6 +2,8 @@
 
 현재 체크아웃에서 `node bin/dslyx.mjs create ../dsh-demo --template settings`를 실행한다. 생성된 폴더에서 의존성을 설치하고 `npm run build`로 검사와 빌드를 수행한다. 11단계에서 보관한 RC3 압축 파일은 이 변경 이전의 후보이므로 예전 템플릿을 생성한다.
 
+신규 프로젝트에서 `npm run typecheck`를 실행하면 [필드 ID, 값, 선택지와 번역 키](types.ko.md)를 검사한다. 생성된 `dslyx/vendor/contract.d.mts`가 실제 정의를 참조하므로 정의를 바꿔도 별도 생성 명령이 필요 없다.
+
 ## 상한을 한 번만 변경하기
 
 생성된 [dslyx/definition.mjs의 원본](../templates/definition.mjs)에서 `limit`의 `max: 100`만 `max: 200`으로 바꾼다. 저장 키 `limit`와 기본값 10을 유지한다. 다시 빌드한 뒤 호스트와 웹 클라이언트를 함께 다시 로드한다. 기존 42는 유지되고 200은 저장할 수 있으며 201은 양쪽에서 거부된다. 상속 복귀는 사용자 설정을 제거하므로 이 예제에서는 다시 10을 읽는다.

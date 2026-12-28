@@ -206,6 +206,7 @@ try {
     assert.equal(result.errors + result.warnings, 0);
     npm(dir, "install");
     if (layout === "settings") {
+      npm(dir, "run", "typecheck");
       const path = definition;
       const original = readFileSync(path, "utf8");
       writeFileSync(path, original.replace('id: "limit"', 'id: "enabled"'));

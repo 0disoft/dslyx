@@ -1,4 +1,5 @@
 import { recordPath, record, digest } from "./ownership.mjs";
+import { common } from "./messages.mjs";
 import { clientSource } from "../templates/client.mjs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -40,10 +41,33 @@ function project(name, feature, persistent) {
         bundle: { patch: "./cordis.patch.yml" },
         client: { platform: "web", inject: ["@deepseek-ai/dsh-client-ui-settings"] },
       },
-      scripts: { build: "node build.mjs" },
+      scripts: { build: "node build.mjs", typecheck: persistent ? "tsc -p tsconfig.json" : undefined },
       dependencies: persistent ? { "@deepseek-ai/schemastery": "3.20.2-alpha.3" } : undefined,
-      devDependencies: { esbuild: "0.25.12" },
+      devDependencies: { esbuild: "0.25.12", typescript: persistent ? "5.9.3" : undefined },
     }),
+    ...(persistent
+      ? {
+          "tsconfig.json": json({
+            compilerOptions: {
+              allowJs: true,
+              strict: true,
+              noEmit: true,
+              module: "NodeNext",
+              target: "ES2023",
+            },
+            include: [
+              "dslyx/definition.mjs",
+              "*.mts",
+              "*.ts",
+              "*.mjs",
+              "src/**/*.mjs",
+              "src/**/*.mts",
+              "src/**/*.ts",
+            ],
+            exclude: ["node_modules", "lib", ".dslyx"],
+          }),
+        }
+      : {}),
     "cordis.patch.yml": "- insert:\n    - id: " + name + "\n      name: " + name + "\n",
     "index.js": persistent
       ? template("config").replace("PACKAGE_NAME", name)
@@ -76,6 +100,15 @@ export async function featureFiles(feature, persistent) {
   const files = { ["dslyx/vendor/" + feature + ".mjs"]: result.outputFiles[0].text };
   if (persistent) {
     files["dslyx/definition.mjs"] = template("definition");
+    files["dslyx/vendor/contract.d.mts"] = readFileSync(
+      join(root, "templates/contract.d.mts"),
+      "utf8",
+    ).replace(
+      "__COMMON_KEYS__",
+      Object.keys(common.en)
+        .map((key) => JSON.stringify(key))
+        .join(" | "),
+    );
     const schema = await build({
       absWorkingDir: root,
       entryPoints: ["src/schema.mjs"],

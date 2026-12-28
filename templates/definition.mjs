@@ -1,5 +1,7 @@
+// @ts-check
 // Shared by the DSH host and the settings panel. IDs are persisted storage keys.
-export const categories = [
+/** @satisfies {readonly import("./vendor/contract.mjs").Category[]} */
+export const categories = /** @type {const} */ ([
   {
     id: "general",
     label: "common.general",
@@ -33,8 +35,12 @@ export const categories = [
       { id: "note", label: "settings.note", type: "text", default: "", maxLength: 80 },
     ],
   },
-];
+]);
 
+// Check each select default against its own options without widening the literal IDs.
+/** @satisfies {import("./vendor/contract.mjs").ValidDefaults} */ (categories);
+
+/** @satisfies {Record<string, Record<string, string>>} */
 export const messages = {
   en: {
     "settings.mode": "Mode",

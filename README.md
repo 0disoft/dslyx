@@ -38,6 +38,8 @@ npm run build
 
 The starter includes a local browser runtime and uses the shell's React. New settings projects from this checkout use [one definition](docs/definition.ko.md) in `dslyx/definition.mjs` for the host Config and panel. Set defaults, constraints, choices and labels there. Host-only schemas belong in `index.js` and optional renderers in `dslyx/settings.mjs`. The archived Stage 11 RC3 predates this change. The list and custom examples use temporary state.
 
+New settings projects support [editor and CI checks](docs/types.ko.md). Run `npm run typecheck` in the generated folder. Import types such as `Values`, `SettingsEditor` and `MessageKey` from `./dslyx/vendor/contract.mjs`. Changes to the JS definition are picked up without regenerating declarations. The JS build remains independent.
+
 ## Adopt one feature
 
 Run [doctor](docs/doctor.ko.md) from the dslyx checkout first. It reads source without running project code. Reuse existing settings and sidebar registrations. Review unknown results manually. If the project is ready, preview the file plan before writing it.
