@@ -113,7 +113,10 @@ export function check(root) {
     const ui = record.entries
       .filter((e) => !e.key.startsWith("meta."))
       .map((e) => ({ ...e, key: e.key.replace(/^ui\./, "") }));
-    if (ui.length || (hasFileUI && !namespaces.size && !unresolved.size)) add(defaultNs, record, ui);
+    // Empty UI dictionaries still declare a locale when code registers other languages.
+    const declaresUI = record.hasUI || (!record.hasMeta && !record.entries.length);
+    if (ui.length || declaresUI || (hasFileUI && !namespaces.size && !unresolved.size))
+      add(defaultNs, record, ui);
   }
   for (const item of unknown)
     report(

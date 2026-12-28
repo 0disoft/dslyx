@@ -254,3 +254,20 @@ test("an explicitly empty UI dictionary still reports confirmed missing keys", (
     assert.equal(check(dir).errors, 1);
   }
 });
+
+test("an empty JSON UI locale participates alongside code registrations", (t) => {
+  for (const dictionary of [{}, { ui: {} }]) {
+    const dir = project(t, {
+      "locale/ko.json": dictionary,
+      "client.js": 'locale.register("view", { en: { title: "Title" } }); t("title")',
+    });
+    const result = cli(dir, "--json");
+    assert.equal(result.status, 1);
+    assert.deepEqual(
+      JSON.parse(result.stdout).diagnostics.map((d) => [d.code, d.namespace, d.locale, d.key]),
+      [["missing-key", "view", "ko", "title"]],
+    );
+    writeFileSync(join(dir, "dslyx.json"), '{"fallback":{"ko":"en"}}');
+    assert.deepEqual(check(dir).diagnostics, []);
+  }
+});
