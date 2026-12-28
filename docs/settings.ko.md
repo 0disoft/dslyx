@@ -1,5 +1,6 @@
 # 5단계 · 설정 검증과 저장
 
+1.2에서는 [항목별 검토와 저장](conflicts.ko.md)을 기본으로 사용한다. 아래 rebase는 기존 전체 검토용이다.
 [1.1 반복 설정과 기존 프로젝트 호환성](rows.ko.md)
 
 [편집기](../src/settings.mjs) · [React 컨트롤](../src/form-ui.mjs) · [문체 설정 예제](../fixtures/editor/client.js) · [격리 브라우저 검증](../scripts/settings.mjs)

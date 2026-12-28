@@ -119,7 +119,27 @@ export function createFlatEditor(options: {
   mode?: Mode;
 }): FlatEditor;
 
+export type ReviewValue = Readonly<{ value: unknown; explicit: boolean }> | null;
+export interface ReviewItem {
+  readonly id: string;
+  readonly row?: string;
+  readonly kind:
+    "independent" | "field" | "inheritance" | "missing" | "order" | "insert" | "remove";
+  readonly initial: ReviewValue;
+  readonly draft: ReviewValue;
+  readonly latest: ReviewValue;
+  readonly required: boolean;
+  readonly canKeep: boolean;
+  readonly parent?: ReviewItem;
+}
+export interface ReviewEditor extends Editor {
+  resolveReview(
+    review: EditorState,
+    decisions: readonly { item: ReviewItem; action: "keep" | "discard" }[],
+  ): boolean;
+}
 export interface EditorState extends Omit<FlatState, "changes" | "failure"> {
+  readonly review?: readonly ReviewItem[];
   uncertain: boolean;
   changes: (FlatState["changes"][number] & {
     target: Target;
@@ -163,9 +183,9 @@ export function createEditor(options: {
   fields: readonly BoundField[];
   groups: readonly RepeatGroup[];
   mode?: "staged";
-}): RowEditor;
+}): RowEditor & ReviewEditor;
 export function createEditor(options: {
   form: Adapter;
   fields: readonly BoundField[];
   mode?: Mode;
-}): Editor;
+}): ReviewEditor;

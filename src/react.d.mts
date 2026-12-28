@@ -45,5 +45,5 @@ export function createFormUI(react: typeof React): {
       ) => React.ReactNode;
     }
   >;
-  Review: Component<WithStore & { editor: Editor; locate?: Locate }>;
+  Review: Component<WithStore & { editor: Editor; locate?: Locate; conflictReview?: boolean }>;
 };

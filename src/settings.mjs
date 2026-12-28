@@ -1,3 +1,4 @@
+import { planReview } from "./conflicts.mjs";
 import { cellId } from "./rows.mjs";
 import { defineFields, validate } from "./fields.mjs";
 
@@ -57,8 +58,11 @@ function makeEditor(form, fields, mode) {
   const result = (ok, unknown = false) =>
     addressed ? (ok ? "applied" : unknown ? "unknown" : "refused") : ok;
   const baseline = new Map();
+  const origins = new Map();
+  let reviewPlan;
   let uncertain = false;
   function capture(id) {
+    if (addressed) origins.set(id, form.rows?.order(id) ? view : view.base[id]);
     baseline.set(id, { initial: view.value[id], overridden: Object.hasOwn(view.user ?? {}, id) });
   }
   if (!["staged", "immediate"].includes(mode)) throw TypeError("Unknown save mode");
@@ -73,8 +77,12 @@ function makeEditor(form, fields, mode) {
   function publish() {
     if (form.rows && ready(view) && !pending) {
       form.rows.prune(view, draft);
-      for (const id of baseline.keys()) if (!draft.has(id)) baseline.delete(id);
     }
+    for (const id of origins.keys())
+      if (!draft.has(id)) {
+        origins.delete(id);
+        baseline.delete(id);
+      }
     const values = { ...view.value };
     const errors = Object.create(null);
     const changes = [];
@@ -96,7 +104,10 @@ function makeEditor(form, fields, mode) {
     const conflict =
       draft.size > 0 && ready(view) && (uncertain || revision !== view.revision) && !pending;
     const writable = ready(view) && view.writable === true;
+    reviewPlan =
+      addressed && conflict ? planReview(form, view, changes, origins, uncertain) : undefined;
     snapshot = {
+      ...(reviewPlan ? { review: reviewPlan.items } : {}),
       mode,
       uncertain,
       values,
@@ -317,6 +328,26 @@ function makeEditor(form, fields, mode) {
       uncertain = false;
       failure = revision = undefined;
       publish();
+    },
+    resolveReview(review, decisions) {
+      if (disposed || !reviewPlan || review !== snapshot || !snapshot.writable) return false;
+      const current = form.getSnapshot();
+      if (!ready(current) || !current.writable || current.revision !== view.revision) {
+        refresh();
+        return false;
+      }
+      const next = reviewPlan.resolve(draft, decisions);
+      if (!next || review !== snapshot) return false;
+      draft.clear();
+      for (const [id, op] of next) {
+        draft.set(id, op);
+        capture(id);
+      }
+      revision = draft.size ? view.revision : undefined;
+      uncertain = false;
+      failure = undefined;
+      publish();
+      return true;
     },
     // Only rebase against the exact revision the user reviewed.
     rebase(review, decisions = []) {

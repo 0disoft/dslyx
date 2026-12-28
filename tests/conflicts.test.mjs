@@ -1,0 +1,317 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createEditor, hostForm, callbackForm } from "dslyx/settings";
+import { scenarioForm } from "../playground/sample.mjs";
+import { createFormUI } from "dslyx/react";
+import * as React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
+const number = (id) => ({
+  id,
+  label: id,
+  type: "number",
+  default: 10,
+  binding: { key: id, path: [id] },
+});
+const fields = [number("limit"), number("budget")];
+const groups = [
+  {
+    id: "rules",
+    label: "Rules",
+    repeat: { rows: "rows", order: "order" },
+    items: [number("score")],
+  },
+];
+function pair(t) {
+  const raw = scenarioForm("normal", { rows: {}, order: [], limit: 10, budget: 10 });
+  const calls = [];
+  const form = hostForm("demo", {
+    ...raw,
+    mutate(ops, rev) {
+      calls.push({ ops, rev });
+      return raw.mutate(ops, rev);
+    },
+  });
+  const a = createEditor({ form, fields, groups }),
+    b = createEditor({ form, fields, groups });
+  t.after(() => {
+    a.dispose();
+    b.dispose();
+  });
+  return { a, b, calls, raw };
+}
+const decide = (state, choose = () => "keep") =>
+  state.review.map((item) => ({ item, action: choose(item) }));
+function resolve(a, choose) {
+  const s = a.getSnapshot();
+  assert.equal(s.canSave, false);
+  assert.equal(a.resolveReview(s, decide(s, choose)), true);
+}
+async function seeded(t) {
+  const pairOfEditors = pair(t);
+  const { a, calls } = pairOfEditors;
+  const keys = Array.from({ length: 4 }, () => a.addRow("rules"));
+  assert.equal(await a.save(), "applied");
+  calls.length = 0;
+  return { ...pairOfEditors, keys };
+}
+test("peer reorder and local A edit submit only the A cell at the reviewed revision", async (t) => {
+  const {
+    a,
+    b,
+    calls,
+    raw,
+    keys: [A, B, C, D],
+  } = await seeded(t);
+  a.set(a.target("score", A), 42);
+  b.moveRow("rules", B, A);
+  assert.equal(await b.save(), "applied");
+  const [entry] = a.getSnapshot().review;
+  assert.equal(entry.kind, "independent");
+  assert.equal(entry.required, false);
+  resolve(a);
+  assert.equal(calls.length, 1);
+  assert.equal(await a.save(), "applied");
+  assert.deepEqual(calls[1], {
+    ops: [{ op: "set", path: ["rows", A, "score"], value: 42 }],
+    rev: 3,
+  });
+  assert.deepEqual(raw.getSnapshot().value.order, [B, A, C, D]);
+});
+test("partial, duplicate, fabricated and stale choices never approve writes", async (t) => {
+  const { a, b, calls } = pair(t);
+  a.set(a.target("limit"), 42);
+  a.set(a.target("budget"), 99);
+  b.set(b.target("limit"), 24);
+  await b.save();
+  const s = a.getSnapshot(),
+    old = decide(s);
+  assert.deepEqual(
+    s.review.map((i) => i.required),
+    [true, false],
+  );
+  for (const invalid of [
+    [],
+    old.slice(1),
+    [old[0], old[0]],
+    structuredClone(old),
+    [old[0], null],
+  ]) {
+    assert.equal(a.resolveReview(s, invalid), false);
+  }
+  b.set(b.target("limit"), 30);
+  await b.save();
+  assert.equal(a.resolveReview(s, old), false);
+  assert.equal(a.resolveReview(a.getSnapshot(), old), false);
+  assert.equal(await a.save(), "refused");
+  assert.equal(a.read(a.target("limit")), 42);
+  resolve(a, (i) => (i.required ? "discard" : "keep"));
+  assert.equal(calls.length, 2);
+  assert.equal(a.read(a.target("limit")), 30);
+  b.set(b.target("budget"), 15);
+  await b.save();
+  assert.equal(await a.save(), "refused");
+  assert.equal(a.getSnapshot().review[0].required, true);
+  resolve(a);
+  assert.equal(await a.save(), "applied");
+  assert.deepEqual(calls[3], { rev: 4, ops: [{ path: ["budget"], op: "set", value: 99 }] });
+});
+test("equal displayed values still distinguish an override in both directions", async (t) => {
+  const { a, b } = pair(t);
+  for (const explicit of [true, false]) {
+    a.set(a.target("limit"), 23);
+    if (explicit) b.set(b.target("limit"), 10);
+    else b.unset(b.target("limit"));
+    assert.equal(await b.save(), "applied");
+    const [item] = a.getSnapshot().review;
+    assert.equal(item.kind, "inheritance");
+    assert.equal(item.required, true);
+    assert.deepEqual(item.initial, { value: 10, explicit: !explicit });
+    assert.deepEqual(item.latest, { value: 10, explicit });
+    resolve(a, () => "discard");
+    assert.equal(a.getSnapshot().canSave, false);
+  }
+});
+test("local unset versus changed explicit value needs approval, with legacy UI opt-out", async (t) => {
+  const { a, b } = pair(t);
+  b.set(b.target("limit"), 12);
+  await b.save();
+  a.unset(a.target("limit"));
+  b.set(b.target("limit"), 19);
+  await b.save();
+  const [item] = a.getSnapshot().review;
+  assert.equal(item.kind, "inheritance");
+  assert.deepEqual(item.draft, { value: 10, explicit: false });
+  const store = { t: (k) => k, getSnapshot: () => ({ locale: "ko" }) };
+  const render = (conflictReview) =>
+    renderToStaticMarkup(
+      React.createElement(createFormUI(React).Review, { editor: a, store, conflictReview }),
+    );
+  assert.match(render(true), /선택 필요.*기준.*12.*초안.*상속.*10.*최신.*19.*radio.*disabled/);
+  assert.doesNotMatch(render(false), /radio/);
+  resolve(a);
+  assert.equal(await a.save(), "applied");
+  assert.equal(b.read(b.target("limit")), 10);
+});
+test("deleted row cannot be resurrected even with local order and independent edits", async (t) => {
+  const {
+    a,
+    b,
+    calls,
+    keys: [A, B, C, D],
+  } = await seeded(t);
+  a.set(a.target("score", A), 21);
+  a.set(a.target("score", B), 24);
+  a.moveRow("rules", D, C);
+  b.removeRow("rules", A);
+  await b.save();
+  const s = a.getSnapshot();
+  const missing = s.review.find((i) => i.row === A);
+  assert.equal(missing.canKeep, false);
+  assert.equal(missing.required, true);
+  assert.equal(a.resolveReview(s, decide(s)), false);
+  resolve(a, (i) => (i.canKeep ? "keep" : "discard"));
+  assert.equal(await a.save(), "applied");
+  assert.deepEqual(
+    calls[1].ops.map((o) => o.path),
+    [["order"], ["rows", B, "score"]],
+  );
+  assert.deepEqual(
+    b.rows("rules").map((r) => r.key),
+    [B, D, C],
+  );
+});
+test("two disputed removals have separate decisions and preserve peer additions", async (t) => {
+  const {
+    a,
+    b,
+    raw,
+    keys: [A, B, C, D],
+  } = await seeded(t);
+  a.removeRow("rules", A);
+  a.removeRow("rules", B);
+  b.set(b.target("score", A), 15);
+  b.set(b.target("score", B), 16);
+  const X = b.addRow("rules", C);
+  await b.save();
+  assert.deepEqual(
+    a.getSnapshot().review.map((i) => [i.row, i.required]),
+    [
+      [A, true],
+      [B, true],
+    ],
+  );
+  resolve(a, (i) => (i.row === A ? "keep" : "discard"));
+  assert.equal(await a.save(), "applied");
+  assert.deepEqual(raw.getSnapshot().value.order, [B, X, C, D]);
+  assert.equal(raw.getSnapshot().value.rows[B].score, 16);
+});
+for (const choice of ["keep", "discard"])
+  test("competing orders preserve inserts with " + choice, async (t) => {
+    const {
+      a,
+      b,
+      raw,
+      keys: [A, B, C, D],
+    } = await seeded(t);
+    a.moveRow("rules", D, A);
+    const Y = a.addRow("rules", B);
+    a.set(a.target("score", Y), 76);
+    b.moveRow("rules", C, B);
+    const X = b.addRow("rules", C);
+    await b.save();
+    const s = a.getSnapshot();
+    assert.equal(s.review.find((i) => i.kind === "order").required, true);
+    assert.equal(
+      a.resolveReview(
+        s,
+        decide(s, (i) => (i.kind === "insert" ? "discard" : "keep")),
+      ),
+      false,
+    );
+    resolve(a, (i) => (i.kind === "order" ? choice : "keep"));
+    assert.equal(await a.save(), "applied");
+    assert.deepEqual(
+      raw.getSnapshot().value.order,
+      choice === "keep" ? [D, X, A, Y, B, C] : [A, X, C, Y, B, D],
+    );
+    assert.equal(raw.getSnapshot().value.rows[Y].score, 76);
+  });
+test("silent revision changes invalidate confirmation and unknown outcomes require a decision", async (t) => {
+  let live = { status: "ready", revision: 1, writable: true, value: { limit: 10 } };
+  const form = {
+    namespace: "demo",
+    subscribe: () => () => {},
+    getSnapshot: () => live,
+    commit: async () => "unknown",
+  };
+  const a = createEditor({ form, fields });
+  t.after(a.dispose);
+  a.set(a.target("limit"), 42);
+  assert.equal(await a.save(), "unknown");
+  const s = a.getSnapshot();
+  assert.equal(s.review[0].required, true);
+  live = { ...live, revision: 2 };
+  assert.equal(a.resolveReview(s, decide(s)), false);
+  assert.equal(a.getSnapshot().currentRevision, 2);
+  assert.equal(a.getSnapshot().uncertain, true);
+});
+test("fixed rows distinguish absent leaf from absent parent", (t) => {
+  const initial = {
+    status: "ready",
+    revision: 1,
+    writable: true,
+    value: { rows: { A: { score: 23 } } },
+  };
+  const form = callbackForm("demo", initial, () => assert.fail());
+  const a = createEditor({
+    form,
+    fields: [
+      { ...number("score"), binding: { key: "score", row: "A", path: ["rows", "A", "score"] } },
+    ],
+  });
+  t.after(a.dispose);
+  a.set(a.target("score"), 25);
+  form.accept({ ...initial, revision: 2, value: { rows: { A: {} } } });
+  assert.equal(a.getSnapshot().review[0].canKeep, true);
+  form.accept({ ...initial, revision: 3, value: { rows: {} } });
+  assert.equal(a.getSnapshot().review[0].canKeep, false);
+});
+
+test("peer reset to the same default still blocks a staged row removal", async (t) => {
+  const {
+    a,
+    b,
+    keys: [A],
+  } = await seeded(t);
+  a.removeRow("rules", A);
+  b.unset(b.target("score", A));
+  assert.equal(await b.save(), "applied");
+  const [entry] = a.getSnapshot().review;
+  assert.equal(entry.kind, "remove");
+  assert.equal(entry.required, true);
+  resolve(a, () => "discard");
+  assert.equal(a.getSnapshot().changes.length, 0);
+  assert.equal(a.read(a.target("score", A)), 10);
+});
+
+test("peer edits of the same explicit cell are distinct from independent siblings", async (t) => {
+  const {
+    a,
+    b,
+    keys: [A, B],
+    calls,
+  } = await seeded(t);
+  a.set(a.target("score", A), 22);
+  a.set(a.target("score", B), 23);
+  b.set(b.target("score", A), 55);
+  assert.equal(await b.save(), "applied");
+  const [first, second] = a.getSnapshot().review;
+  assert.equal(first.kind, "field");
+  assert.equal(first.required, true);
+  assert.equal(second.kind, "independent");
+  resolve(a, (item) => (item === first ? "discard" : "keep"));
+  assert.equal(await a.save(), "applied");
+  assert.deepEqual(calls[1].ops, [{ path: ["rows", B, "score"], op: "set", value: 23 }]);
+  assert.equal(a.read(a.target("score", A)), 55);
+});

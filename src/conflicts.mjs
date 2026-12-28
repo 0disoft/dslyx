@@ -1,0 +1,227 @@
+import { at } from "./bindings.mjs";
+
+const owns = (view, id) => Object.hasOwn(view.user, id);
+const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+const layer = (value, explicit) => Object.freeze({ value, explicit });
+
+function missing(view, path) {
+  const row = at(view.source.value, path.slice(0, -1));
+  return !row || typeof row !== "object" || Array.isArray(row);
+}
+
+// Only permute shared slots. Insert local rows before their next surviving anchor.
+function mergeOrder(latest, local, shared, removed, added, reorder) {
+  const desired = local.filter((k) => shared.has(k));
+  let slot = 0;
+  const sequence = latest
+    .filter((k) => !removed.has(k))
+    .map((k) => (reorder && shared.has(k) ? desired[slot++] : k));
+  const before = new Map();
+  let anchor;
+  for (let i = local.length - 1; i >= 0; i--) {
+    const key = local[i];
+    if (shared.has(key)) anchor = key;
+    if (added.has(key)) {
+      if (!before.has(anchor)) before.set(anchor, []);
+      before.get(anchor).push(key);
+    }
+  }
+  return sequence
+    .flatMap((k) => [...(before.get(k) ?? []).reverse(), k])
+    .concat((before.get(undefined) ?? []).reverse());
+}
+
+function rowChanged(original, view, group, key) {
+  const root = group.repeat.rows;
+  for (const layer of ["value", "user"]) {
+    const a = original.source[layer]?.[root]?.[key] ?? {};
+    const b = view.source[layer]?.[root]?.[key] ?? {};
+    const keys = Object.keys(a);
+    if (
+      keys.length !== Object.keys(b).length ||
+      keys.some((name) => !Object.hasOwn(b, name) || !Object.is(a[name], b[name]))
+    )
+      return true;
+  }
+  return false;
+}
+
+function describeRow(view, group, key) {
+  const root = group.repeat.rows;
+  const value = view.source.value[root][key],
+    user = view.source.user?.[root]?.[key];
+  return group.items
+    .map((f) => {
+      const name = f.binding.path[0];
+      return (
+        name +
+        " = " +
+        JSON.stringify(value[name] ?? f.default) +
+        (Object.hasOwn(user ?? {}, name) ? " *" : "")
+      );
+    })
+    .join("\n");
+}
+
+function planRows(index, original, view, local, add) {
+  const { group, id, sequence: latest, owned } = index;
+  const initial = JSON.parse(original.value[id]);
+  const start = new Set(initial),
+    live = new Set(latest),
+    wanted = new Set(local);
+  const shared = new Set(initial.filter((k) => live.has(k) && wanted.has(k)));
+  const common = initial.filter((k) => shared.has(k));
+  const mine = local.filter((k) => shared.has(k)),
+    theirs = latest.filter((k) => shared.has(k));
+  const removals = new Map(),
+    additions = new Map();
+  for (const key of initial) {
+    if (wanted.has(key) || !live.has(key)) continue;
+    const a = describeRow(original, group, key),
+      b = describeRow(view, group, key);
+    removals.set(
+      key,
+      add(
+        id,
+        key,
+        "remove",
+        layer(a, true),
+        null,
+        layer(b, owned.has(key)),
+        rowChanged(original, view, group, key) || !owned.has(key),
+        owned.has(key),
+      ),
+    );
+  }
+  for (const key of local) {
+    if (start.has(key)) continue;
+    const collision = live.has(key);
+    additions.set(
+      key,
+      add(
+        id,
+        key,
+        "insert",
+        null,
+        layer(key, true),
+        collision ? layer(describeRow(view, group, key), true) : null,
+        collision,
+        !collision,
+      ),
+    );
+  }
+  const order = !same(common, mine)
+    ? add(
+        id,
+        undefined,
+        "order",
+        layer(original.value[id], owns(original, id)),
+        layer(JSON.stringify(local), true),
+        layer(view.value[id], owns(view, id)),
+        !same(common, theirs) || owns(original, id) !== owns(view, id),
+      )
+    : undefined;
+  return {
+    live,
+    additions,
+    apply(keep, next) {
+      const chosen = (map) => new Set([...map.keys()].filter((k) => keep(map.get(k))));
+      const sequence = mergeOrder(
+        latest,
+        local,
+        shared,
+        chosen(removals),
+        chosen(additions),
+        order && keep(order),
+      );
+      if (same(sequence, latest)) next.delete(id);
+      else next.set(id, { op: "set", path: [id], value: JSON.stringify(sequence) });
+    },
+  };
+}
+
+export function planReview(form, view, changes, origins, uncertain) {
+  const items = [],
+    layouts = new Map(),
+    fields = new Map();
+  function add(
+    id,
+    row,
+    kind,
+    initial,
+    draft,
+    latest,
+    required,
+    canKeep = true,
+    parent = undefined,
+  ) {
+    const item = Object.freeze({
+      id,
+      row,
+      kind,
+      initial,
+      draft,
+      latest,
+      required: required || uncertain,
+      canKeep,
+      parent,
+    });
+    items.push(item);
+    return item;
+  }
+  for (const change of changes) {
+    const { id, after } = change;
+    const index = form.rows?.layout(id);
+    if (!index) continue;
+    layouts.set(id, planRows(index, origins.get(id), view, JSON.parse(after), add));
+  }
+  for (const { id, initial, overridden, after, before, inherit, target } of changes) {
+    if (layouts.has(id)) continue;
+    const cell = form.rows?.cells.get(id);
+    const layout = cell && layouts.get(cell.index.id);
+    const insertion = layout?.additions.get(cell.key);
+    const gone = cell
+      ? insertion
+        ? !insertion.canKeep
+        : !(layout ? layout.live.has(cell.key) : cell.index.sequence.includes(cell.key))
+      : target.row !== undefined && missing(view, form.byId.get(id).binding.path);
+    const explicit = owns(view, id);
+    const changed = !Object.is(initial, before) || explicit !== overridden;
+    const inherited =
+      explicit !== overridden ||
+      (inherit && (changed || !Object.is(origins.get(id), view.base[id])));
+    const kind = gone ? "missing" : inherited ? "inheritance" : changed ? "field" : "independent";
+    const item = add(
+      id,
+      target.row,
+      kind,
+      layer(initial, overridden),
+      layer(after, !inherit),
+      gone ? null : layer(before, explicit),
+      kind !== "independent",
+      !gone,
+      insertion,
+    );
+    fields.set(id, { item, insertion });
+  }
+  return {
+    items: Object.freeze(items),
+    resolve(draft, decisions) {
+      if (!Array.isArray(decisions) || decisions.length !== items.length) return;
+      const actions = new Map();
+      for (const decision of decisions) {
+        if (!decision || !["keep", "discard"].includes(decision.action)) return;
+        actions.set(decision.item, decision.action);
+      }
+      const keep = (item) => actions.get(item) === "keep";
+      if (items.some((item) => !actions.has(item) || (!item.canKeep && keep(item)))) return;
+      const next = new Map(draft);
+      for (const [id, { item, insertion }] of fields) {
+        if (!keep(item)) next.delete(id);
+        else if (insertion && !keep(insertion)) return;
+      }
+      for (const layout of layouts.values()) layout.apply(keep, next);
+      return next;
+    },
+  };
+}

@@ -286,7 +286,12 @@ async function lifecycle(host, dir) {
           await button("Keep draft on current version").waitFor();
           assert.equal(await limit.inputValue(), "42");
           assert.equal(await note.inputValue(), "Saved note");
-          await button("Keep draft on current version").click();
+          const confirm = button("Keep draft on current version");
+          assert.equal(await confirm.isDisabled(), true);
+          await panel.getByRole("radio", { name: "Keep draft · Limit", exact: true }).check();
+          assert.equal(await confirm.isEnabled(), true);
+          await confirm.click();
+          assert.equal(await peer.getByLabel("Limit", { exact: true }).inputValue(), "24");
           await other.close();
           await button("Apply").click();
           await button("Use inherited value · Limit").waitFor();

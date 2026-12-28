@@ -44,3 +44,10 @@ clientDeps.alwaysBundle[0].test("dslyx/react");
 createEditor({ form, fields: [{ id: "x", binding: { key: "x", path: ["x"] }, type: "select" }] });
 // @ts-expect-error unsupported language target
 createI18n({ pluginId: "test", aliases: { fr: "zz" } });
+const reviewed = editor.getSnapshot();
+if (reviewed.review) {
+  editor.resolveReview(
+    reviewed,
+    reviewed.review.map((item) => ({ item, action: "discard" })),
+  );
+}

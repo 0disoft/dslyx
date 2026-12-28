@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0 · Private evaluation
+
+- Compare original, draft and latest settings. Require fresh choices for competing edits, inheritance changes, removals and ordering. Confirm the draft before saving.
+- Preserve existing storage, callback requests and whole-draft review. See [conflict handling and rollback](docs/conflicts.ko.md).
+
 ## 1.1.0 · Private evaluation
 
 - Add opt-in repeat groups with stable keys, staged insertion, removal and reordering. Bind drafts, validation, search and focus to the row key.

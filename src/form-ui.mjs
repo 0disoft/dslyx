@@ -1,3 +1,4 @@
+import { useReview, reviewRows, reviewText } from "./review-ui.mjs";
 import { rowMessage, shortKey } from "./row-ui.mjs";
 // Product messages can override form.* in the same store as common.*.
 const copy = {
@@ -115,10 +116,11 @@ export function createFormUI(React) {
     );
   }
 
-  function Review({ editor, store, locate }) {
+  function Review({ editor, store, locate, conflictReview = true }) {
     const state = useEditor(editor);
     const { changes, conflict, pending, failure } = state;
-    const layoutConflict = conflict && changes.some((c) => editor.fields.get(c.id)?.order);
+    const plan = useReview(React, state, conflictReview);
+    const layoutConflict = !plan && conflict && changes.some((c) => editor.fields.get(c.id)?.order);
     const label = (id) => {
       const f = editor.fields.get(id);
       return store.t(f?.label ?? id) + (f?.sourceId ? " · " + shortKey(f.binding.row) : "");
@@ -167,64 +169,66 @@ export function createFormUI(React) {
           !failure.id &&
           !conflict &&
           h("p", { role: "alert" }, message(store, failure.code)),
-        changes.map(({ id, before, after, inherit }) => {
-          const jump = locate?.(id);
-          return h(
-            "div",
-            {
-              key: id,
-              className: "dslyx-change",
-              style: {
-                display: "flex",
-                flexWrap: "wrap",
-                alignItems: "baseline",
-                gap: "4px 12px",
-                paddingBlock: "7px",
-                overflowWrap: "anywhere",
-              },
-            },
-            h(
-              "div",
-              { style: { flex: "1 1 9em", minWidth: 0 } },
-              jump
-                ? h("button", { type: "button", onClick: jump }, label(id))
-                : h("strong", null, label(id)),
-            ),
-            h(
-              "div",
-              {
-                style: {
-                  flex: "2 1 14em",
-                  display: "grid",
-                  gridTemplateColumns: "minmax(0,1fr) auto minmax(0,1fr)",
-                  gap: "10px",
-                  whiteSpace: "pre-wrap",
+        plan
+          ? reviewRows(React, plan, store, label, display)
+          : changes.map(({ id, before, after, inherit }) => {
+              const jump = locate?.(id);
+              return h(
+                "div",
+                {
+                  key: id,
+                  className: "dslyx-change",
+                  style: {
+                    display: "flex",
+                    flexWrap: "wrap",
+                    alignItems: "baseline",
+                    gap: "4px 12px",
+                    paddingBlock: "7px",
+                    overflowWrap: "anywhere",
+                  },
                 },
-              },
-              h("span", { style: { opacity: 0.75 } }, display(id, before)),
-              " → ",
-              h(
-                "strong",
-                null,
-                display(id, after),
-                inherit ? " (" + message(store, "inherit") + ")" : null,
-              ),
-            ),
-            state.errors[id] &&
-              h(
-                "span",
-                { className: "dslyx-issue", style: { flexBasis: "100%" } },
-                message(store, state.errors[id]),
-              ),
-            !conflict &&
-              failure?.id === id &&
-              h(
-                "span",
-                { className: "dslyx-issue", style: { flexBasis: "100%" } },
-                message(store, failure.code),
-              ),
-          );
-        }),
+                h(
+                  "div",
+                  { style: { flex: "1 1 9em", minWidth: 0 } },
+                  jump
+                    ? h("button", { type: "button", onClick: jump }, label(id))
+                    : h("strong", null, label(id)),
+                ),
+                h(
+                  "div",
+                  {
+                    style: {
+                      flex: "2 1 14em",
+                      display: "grid",
+                      gridTemplateColumns: "minmax(0,1fr) auto minmax(0,1fr)",
+                      gap: "10px",
+                      whiteSpace: "pre-wrap",
+                    },
+                  },
+                  h("span", { style: { opacity: 0.75 } }, display(id, before)),
+                  " → ",
+                  h(
+                    "strong",
+                    null,
+                    display(id, after),
+                    inherit ? " (" + message(store, "inherit") + ")" : null,
+                  ),
+                ),
+                state.errors[id] &&
+                  h(
+                    "span",
+                    { className: "dslyx-issue", style: { flexBasis: "100%" } },
+                    message(store, state.errors[id]),
+                  ),
+                !conflict &&
+                  failure?.id === id &&
+                  h(
+                    "span",
+                    { className: "dslyx-issue", style: { flexBasis: "100%" } },
+                    message(store, failure.code),
+                  ),
+              );
+            }),
       ),
       changes.length > 0 &&
         h(
@@ -239,16 +243,20 @@ export function createFormUI(React) {
               "button",
               {
                 type: "button",
-                disabled: !state.writable,
+                disabled: !state.writable || (plan && !plan.complete),
                 onClick: () =>
-                  editor.locate
-                    ? editor.rebase(
-                        state,
-                        changes.map(({ target }) => ({ target, action: "keep" })),
-                      )
-                    : editor.rebase(state.currentRevision),
+                  plan
+                    ? editor.resolveReview(state, plan.decisions)
+                    : editor.locate
+                      ? editor.rebase(
+                          state,
+                          changes.map(({ target }) => ({ target, action: "keep" })),
+                        )
+                      : editor.rebase(state.currentRevision),
               },
-              message(store, "rebase"),
+              plan && (!plan.items.length || plan.decisions.some((d) => d.action === "discard"))
+                ? reviewText(store, "confirm")
+                : message(store, "rebase"),
             )
           : changes.length > 0 &&
             h(

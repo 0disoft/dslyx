@@ -240,6 +240,9 @@ export function rowBindings(groups, register, unregister) {
     change,
     operations,
     cells,
+    layout(id) {
+      return [...indexes.values()].find((index) => index.id === id);
+    },
     active(id, values) {
       const cell = cells.get(id);
       return !cell || current(cell.index, values).includes(cell.key);

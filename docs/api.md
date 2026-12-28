@@ -1,4 +1,4 @@
-# dslyx API · 1.1.0
+# dslyx API · 1.2.0
 
 [Repeatable settings](rows.ko.md) are opt-in. Add a category with `repeat: {rows: "rulesById", order: "ruleOrder"}` for staged editing with stable row keys. Existing 1.0 projects need no changes. Use `editor.target(columnId, rowKey)` for repeated cells. A row removal and a field reset have distinct storage operations.
 
@@ -26,6 +26,7 @@ All commands except dev accept `--json`. Exit 0 means success with possible warn
 - `dslyx/react` provides three factories taking React. `createLanguageUI` returns LanguagePicker and useLanguage. `createSettingsUI` returns SettingsPage and registerPages. `createFormUI` returns Field, Review and useEditor. Pass the same store to controls and their containing page.
 - `dslyx/settings` exports `createEditor({ form, fields, mode })`. Each item has a screen ID and a binding with a key, optional fixed row and literal path. Use `hostForm(namespace, ctx.configForms.get(namespace))` or `callbackForm(namespace, initial, write)`. A callback takes one request containing revision and operations with target, path and operation. Return an outcome and the authoritative snapshot. Dispose on teardown.
 - Obtain `target = editor.target(screenId)`. Pass it to Field and use `editor.read(target)`, `editor.set(target, value)` and `editor.unset(target)`. The staged save promise resolves to `"applied"`, `"refused"` or `"unknown"`. Compare explicitly. Keep drafts on unknown outcomes and reconcile with a fresh read. Use `editor.rebase(reviewedSnapshot, decisions)` with one explicit `{target, action: "keep" | "discard"}` per reviewed change. Submit separately.
+- In 1.2, use `snapshot.review` on addressed conflicts. Pass the exact snapshot and one `{item, action: "keep" | "discard"}` per original item to `editor.resolveReview(snapshot, decisions)`. Ask for explicit choices when `required`, allow keep only when `canKeep`, and discard children when discarding their parent insert. A false result leaves the draft unresolved. A true result only updates the draft. Call save separately. Set `conflictReview={false}` on Review to use the earlier flow. See [decision table](conflicts.ko.md).
 - Flat integrations can bridge `flatCallbackForm(initial, oldWrite)` with `adaptFlatForm(namespace, form)`. The legacy `createFlatEditor` is for isolated single-key clients only. Never send nested paths to a flat callback. See [migration](migration-1.ko.md).
 - `dslyx/host` exports `registerSurfaces(ctx, { id, label, settings, sidebar, composer })` and `listen(ctx, target, type, callback)`. Supply at least one surface. The context owns cleanup.
 - `dslyx/tsdown` exports `clientDeps` for browser builds. Merge the bundle rules into the client config while retaining the DSH loader wrapper.

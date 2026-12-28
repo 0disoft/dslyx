@@ -129,6 +129,7 @@ export function bindForm(form, input, groups = []) {
       const all = rows ? [...byId.values()] : fields;
       const projected = {
         ...view,
+        source: view,
         value: view.value == null ? undefined : project(view.value, all),
         user: project(view.user, all),
         base: project(view.base, all),

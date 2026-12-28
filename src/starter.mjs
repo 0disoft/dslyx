@@ -195,7 +195,16 @@ export function validateCategories(categories) {
   return linked;
 }
 
-export function persistent(ctx, React, id, categories, messages, render, namespace = id) {
+export function persistent(
+  ctx,
+  React,
+  id,
+  categories,
+  messages,
+  render,
+  namespace = id,
+  { conflictReview = true } = {},
+) {
   categories = validateCategories(categories);
   const { store } = language(ctx, React, id, messages);
   const editor = createEditor({
@@ -211,7 +220,7 @@ export function persistent(ctx, React, id, categories, messages, render, namespa
         ? rowTools(React, editor, store, { item, controlId, category })
         : (render?.({ item, target: editor.target(item.id), editor, store, controlId, Field }) ??
           React.createElement(Field, { editor, store, target: editor.target(item.id), controlId })),
-    actions: ({ locate }) => React.createElement(Review, { editor, store, locate }),
+    actions: ({ locate }) => React.createElement(Review, { editor, store, locate, conflictReview }),
   };
   function useConditionalOptions() {
     const flags = useEditor(editor).values;
