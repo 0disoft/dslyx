@@ -27,7 +27,14 @@
     "id": "dslyx-ci",
     "label": "CI Diet",
     "categories": [
-      { "id": "general", "label": "common.general", "items": [{ "id": "summary", "label": "summary" }] }
+      {
+        "id": "general",
+        "label": "common.general",
+        "items": [
+          { "id": "summary", "label": "summary" },
+          { "id": "summary-control", "label": "Include timings" }
+        ]
+      }
     ]
   },
   {

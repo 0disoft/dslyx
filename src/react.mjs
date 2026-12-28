@@ -198,7 +198,8 @@ export function createSettingsUI(React) {
     const multiple = categories.length > 1;
     const tabId = (id) => prefix + "-tab-" + id;
     const panelId = (id) => prefix + "-panel-" + id;
-    const rowId = (id) => prefix + "-item-" + id;
+    // A valid item ID can itself end in a generated suffix such as "-control".
+    const rowId = (id) => prefix + "-item-" + id.length + "-" + id;
     const [target, focus] = React.useState(null);
     React.useLayoutEffect(() => {
       if (!target) return;

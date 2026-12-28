@@ -89,6 +89,12 @@ const scenario = {
     await go("CI Diet");
     await panel.getByLabel("Show run summary").waitFor();
     assert.equal(await tabs.count(), 0);
+    await search.fill("summary-control");
+    assert.equal(await options.count(), 1);
+    await search.press("Enter");
+    assert.ok(await focused(panel.getByLabel("Include timings", { exact: true })));
+    const ids = await panel.locator("[id]").evaluateAll((nodes) => nodes.map((node) => node.id));
+    assert.equal(new Set(ids).size, ids.length);
     await go("CI Diet Review");
     await panel.getByText("2m 14s").waitFor();
     assert.equal(await tabs.count(), 0);
