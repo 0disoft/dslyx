@@ -79,10 +79,20 @@ try {
               await search.fill("nonexistent");
               assert.equal(await dialog.getByRole("article").count(), 0);
               await search.fill("");
+              await search.press("ArrowDown");
+              await button("Sample A").press("End");
+              assert.ok(await button("Sample B").evaluate((el) => el === document.activeElement));
+              await button("Sample B").press("ArrowUp");
+              await dialog.getByRole("heading", { name: "Sample A" }).waitFor();
               await button("Sample B").click();
               await dialog.getByText("Synthetic request · 404", { exact: true }).waitFor();
             } else if (name === "dsh-custom") {
-              await dialog.getByLabel("Draft").fill("Example");
+              const draft = dialog.getByLabel("Draft", { exact: true });
+              await draft.fill("Example");
+              await button("Read").click();
+              assert.equal(await dialog.locator(".dslyx-reading").innerText(), "Example");
+              await button("Edit").click();
+              assert.equal(await draft.inputValue(), "Example");
             } else {
               await dialog.getByRole("checkbox", { name: "Enabled" }).check();
               await dialog.getByRole("tab", { name: "Advanced" }).click();

@@ -56,6 +56,8 @@ function scenario(cli) {
       await label("Budget").fill("20");
       assert.ok(await button("Apply").isDisabled());
       assert.equal(await label("Budget").getAttribute("aria-invalid"), "true");
+      await panel.locator(".dslyx-change").getByRole("button", { name: "Budget" }).click();
+      assert.ok(await label("Budget").evaluate((el) => document.activeElement === el));
       await label("Budget").fill("420");
       await page.getByTestId("external").evaluate((button) => button.click());
       await hostValue("Other editor");

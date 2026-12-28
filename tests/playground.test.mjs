@@ -94,3 +94,18 @@ test("recovering an identical bundle clears the error without resetting the prev
   const changed = await next((event) => event.revision > restored.revision);
   assert.equal(changed.revision, restored.revision + 1);
 });
+
+test("the common time scale covers both peak windows of every provider", async () => {
+  const { rates, nextBoundary } = await import("../playground/peak.mjs");
+  assert.equal(rates.length, 12);
+  assert.equal(nextBoundary(rates[0], 600), "13:00");
+  assert.equal(nextBoundary(rates[0], 780), "16:00");
+  assert.equal(nextBoundary(rates[0], 1140), "10:00 (+1)");
+  assert.equal(nextBoundary(rates[10], 1435), "24:00");
+  for (const { periods, mult, next } of rates) {
+    const [[start, end], [second, finish]] = periods;
+    assert.ok(start < end && end <= second && second < finish && finish <= 24);
+    assert.equal(mult > 1, start * 60 <= 560 && 560 < end * 60);
+    assert.equal(next, mult > 1 ? end : start);
+  }
+});

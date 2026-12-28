@@ -133,23 +133,61 @@ export function createFormUI(React) {
         status && h("p", { role: conflict ? "alert" : "status", style: { fontWeight: 600 } }, status),
         failure && !failure.id && !conflict && h("p", { role: "alert" }, message(store, failure.code)),
         changes.map(({ id, before, after, inherit }) => {
-          const jump = (state.errors[id] || (!conflict && failure?.id === id)) && locate?.(id);
+          const jump = locate?.(id);
           return h(
             "div",
-            { key: id, className: "dslyx-change", style: { marginBlock: "6px" } },
-            jump
-              ? h("button", { type: "button", onClick: jump }, label(id))
-              : h("strong", null, label(id)),
-            " ",
-            h("span", { style: { opacity: 0.75 } }, display(id, before)),
-            " → ",
-            display(id, after),
-            inherit ? " (" + message(store, "inherit") + ")" : null,
+            {
+              key: id,
+              className: "dslyx-change",
+              style: {
+                display: "flex",
+                flexWrap: "wrap",
+                alignItems: "baseline",
+                gap: "4px 12px",
+                paddingBlock: "7px",
+                overflowWrap: "anywhere",
+              },
+            },
+            h(
+              "div",
+              { style: { flex: "1 1 9em", minWidth: 0 } },
+              jump
+                ? h("button", { type: "button", onClick: jump }, label(id))
+                : h("strong", null, label(id)),
+            ),
+            h(
+              "div",
+              {
+                style: {
+                  flex: "2 1 14em",
+                  display: "grid",
+                  gridTemplateColumns: "minmax(0,1fr) auto minmax(0,1fr)",
+                  gap: "10px",
+                  whiteSpace: "pre-wrap",
+                },
+              },
+              h("span", { style: { opacity: 0.75 } }, display(id, before)),
+              " → ",
+              h(
+                "strong",
+                null,
+                display(id, after),
+                inherit ? " (" + message(store, "inherit") + ")" : null,
+              ),
+            ),
             state.errors[id] &&
-              h("span", { className: "dslyx-issue" }, message(store, state.errors[id])),
+              h(
+                "span",
+                { className: "dslyx-issue", style: { flexBasis: "100%" } },
+                message(store, state.errors[id]),
+              ),
             !conflict &&
               failure?.id === id &&
-              h("span", { className: "dslyx-issue" }, message(store, failure.code)),
+              h(
+                "span",
+                { className: "dslyx-issue", style: { flexBasis: "100%" } },
+                message(store, failure.code),
+              ),
           );
         }),
       ),

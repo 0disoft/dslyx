@@ -52,6 +52,18 @@ async function mock(root) {
     const visible = (t) => preview.getByText(t, { exact: true }).waitFor();
     await visible("MOCK · UTC+9");
     const reference = await sample(preview);
+    const axis = preview.getByRole("slider");
+    await axis.press("ArrowRight");
+    assert.equal(await axis.getAttribute("aria-valuetext"), "09:25");
+    await preview.getByRole("button", { name: "현재로" }).click();
+    assert.equal(await axis.inputValue(), "560");
+    await preview.getByRole("button", { name: "DeepSeek", exact: true }).click();
+    await preview.locator(".rate-detail").getByText("DeepSeek").waitFor();
+    await preview
+      .locator(".timeline")
+      .first()
+      .click({ position: { x: 12, y: 15 } });
+    assert.notEqual(await axis.inputValue(), "560");
     await click("재실행");
     await preview.getByRole("switch", { checked: true }).waitFor();
     assert.deepEqual(await preview.locator("tbody td").allTextContents(), reference);
@@ -69,12 +81,15 @@ async function mock(root) {
         .evaluate((el) => el.clientWidth > 100),
     );
     await click("현재 설정 저장");
+    const selected = page.locator(".saved button[aria-current=true]");
+    await selected.filter({ hasText: "Deutsch · 360px · 다크" }).waitFor();
     const link = page.url();
     await click("Breeder");
     await visible("Breeder");
     await page.locator(".saved button").first().click();
     await visible("Tarifvergleich");
     assert.equal(page.url(), link);
+    await selected.waitFor();
     await page.reload();
     await visible("Tarifvergleich");
     await page.getByLabel("언어").selectOption("ko");
@@ -98,6 +113,14 @@ async function mock(root) {
     }
     await click("Breeder");
     await visible("현재 지침");
+    await preview.getByRole("button", { name: "원문 선택" }).click();
+    assert.equal(
+      await preview
+        .locator(".instruction dd")
+        .evaluate((el) => getSelection().toString() === el.textContent),
+      true,
+    );
+    assert.equal(await preview.locator("progress").getAttribute("value"), "4");
     for (const id of ["en", "zh", "ko", "ja", "es", "fr", "de", "ru", "pt", "hi"]) {
       await page.getByLabel("언어").selectOption(id);
       await preview.locator(".sample[lang=" + id + "]").waitFor();

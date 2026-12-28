@@ -1,3 +1,4 @@
+import { createPeak, rates } from "./peak.mjs";
 import { createI18n } from "../src/i18n.mjs";
 import { callbackForm, createEditor } from "../src/settings.mjs";
 import { createFormUI } from "../src/form-ui.mjs";
@@ -176,21 +177,6 @@ const copy = {
     "वर्तमान निर्देश",
   ],
 };
-const rates = [
-  ["DeepSeek", "D", 10, 13, 1],
-  ["Alibaba Cloud", "A", 11, 14, 1],
-  ["Command Code", "C", 8, 11, 2],
-  ["Northstar AI", "N", 13, 16, 1],
-  ["Orchid Studio", "O", 9, 12, 1.5],
-  ["Atlas Cloud", "A", 14, 17, 1],
-  ["Summit Compute", "S", 7, 10, 2],
-  ["Mosaic Labs", "M", 12, 15, 1],
-  ["Lighthouse Research Cloud", "L", 10, 12, 1],
-  ["Cedar Inference", "C", 6, 10, 2],
-  ["Meridian", "M", 15, 19, 1],
-  ["Cloudline", "C", 9, 11, 1.5],
-];
-
 export function makeModel(scenario) {
   const initial = {
     status: "ready",
@@ -215,6 +201,55 @@ export function makeModel(scenario) {
 
 export function createSample(React) {
   const h = React.createElement;
+  const Peak = createPeak(React);
+  function Breeder({ words, locale }) {
+    const text = React.useRef(null);
+    const select = {
+      ko: "원문 선택",
+      en: "Select text",
+      ja: "本文を選択",
+      zh: "选择文本",
+      es: "Seleccionar texto",
+      fr: "Sélectionner le texte",
+      de: "Text markieren",
+      hi: "टेक्स्ट चुनें",
+      pt: "Selecionar texto",
+      ru: "Выделить текст",
+    };
+    return h(
+      "dl",
+      { className: "breeder" },
+      h(
+        "div",
+        { className: "instruction" },
+        h(
+          "dt",
+          null,
+          h("span", null, words[13]),
+          h(
+            "button",
+            {
+              type: "button",
+              onClick: () => text.current.ownerDocument.getSelection()?.selectAllChildren(text.current),
+            },
+            select[locale] ?? select.en,
+          ),
+        ),
+        h(
+          "dd",
+          { ref: text, lang: "en" },
+          "Preserve existing behavior. Keep the change small and verify it.",
+        ),
+      ),
+      h("div", null, h("dt", null, words[12]), h("dd", null, "deepseek-v4.1-flash · demo")),
+      h(
+        "div",
+        null,
+        h("dt", null, words[11]),
+        h("dd", null, h("progress", { value: 4, max: 5, "aria-label": words[11] }), "4 / 5"),
+      ),
+    );
+  }
   const { Review, useEditor } = createFormUI(React);
   return function Sample({ example, locale, theme, scenario, source, Custom }) {
     const peak = example === "peak";
@@ -253,7 +288,6 @@ export function createSample(React) {
       return result;
     }, [locale, peak]);
     if (Custom) return h(Custom, { locale, theme, scenario, source, editor, state, store });
-    const time = (n) => String(n).padStart(2, "0") + ":00";
     const enabled = state.values.enabled;
     const empty = scenario === "empty";
     return h(
@@ -300,76 +334,8 @@ export function createSample(React) {
       empty
         ? h("p", { className: "empty" }, words[8])
         : peak
-          ? h(
-              "div",
-              { className: "rates" },
-              h(
-                "table",
-                null,
-                h(
-                  "thead",
-                  null,
-                  h(
-                    "tr",
-                    null,
-                    words.slice(1, 5).map((label) => h("th", { key: label }, label)),
-                  ),
-                ),
-                h(
-                  "tbody",
-                  null,
-                  rates.map(([name, , start, end, mult]) =>
-                    h(
-                      "tr",
-                      { key: name },
-                      h("td", null, h("div", { className: "provider" }, name)),
-                      h(
-                        "td",
-                        null,
-                        h(
-                          "span",
-                          { className: mult > 1 ? "high" : "low" },
-                          words[mult > 1 ? 7 : 6] + " · " + mult + "×",
-                        ),
-                      ),
-                      h("td", { "data-label": words[3] }, time(mult > 1 ? end : start)),
-                      h(
-                        "td",
-                        { "data-label": words[4] },
-                        h(
-                          "div",
-                          { className: "timeline", "aria-hidden": true },
-                          h("i", {
-                            style: {
-                              left: (start / 24) * 100 + "%",
-                              width: ((end - start) / 24) * 100 + "%",
-                            },
-                          }),
-                          h("i", { style: { left: ((start + 6) / 24) * 100 + "%", width: "12.5%" } }),
-                        ),
-                        h(
-                          "div",
-                          { className: "intervals" },
-                          h("span", null, time(start) + "–" + time(end)),
-                          h("span", null, time(start + 6) + "–" + time(start + 9)),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            )
-          : h(
-              "dl",
-              null,
-              [
-                [words[11], "4 / 5"],
-                [words[12], "deepseek-v4.1-flash · demo"],
-                [words[13], "Preserve existing behavior. Keep the change small and verify it."],
-              ].map(([label, value]) =>
-                h("div", { key: label }, h("dt", null, label), h("dd", null, value)),
-              ),
-            ),
+          ? h(Peak, { words, locale, key: scenario })
+          : h(Breeder, { words, locale }),
     );
   };
 }

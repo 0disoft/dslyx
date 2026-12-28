@@ -91,12 +91,12 @@ window.__ModuleLoader__.load({
                     value ? "On" : "Off",
                   ),
               }),
-            actions: () =>
+            actions: ({ locate }) =>
               h(
                 React.Fragment,
                 null,
                 h(Review, { editor: instant, store }),
-                h(Review, { editor, store }),
+                h(Review, { editor, store, locate }),
                 h(
                   "output",
                   { hidden: true, "data-testid": "accepted" },

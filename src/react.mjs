@@ -1,3 +1,4 @@
+import { withPanelStyles } from "./panel-styles.mjs";
 import { definePages, visibleCategories, searchItems, moveIndex } from "./pages.mjs";
 import { languages } from "./messages.mjs";
 
@@ -45,23 +46,24 @@ export function createLanguageUI(React) {
   return { LanguagePicker, useLanguage };
 }
 
-const styles = `
-.dslyx-page{--rule:color-mix(in srgb,currentColor 14%,transparent);--wash:color-mix(in srgb,currentColor 7%,transparent);box-sizing:border-box;max-width:100%;color:inherit;font:inherit;padding:clamp(12px,3%,28px);overflow-wrap:anywhere;min-width:0;line-height:1.5;container-type:inline-size}
+const styles = /* @__PURE__ */ withPanelStyles(`
 .dslyx-page :is(button,input,select){font:inherit;color:inherit;max-width:100%;min-width:0;box-sizing:border-box}
-.dslyx-page :is(select,input[role=combobox],input[type=number],input[type=text]){border:0;border-radius:6px;padding:7px 10px;background:var(--wash);min-height:36px}
 .dslyx-page :is(button,select,[role=option]){cursor:pointer}
 .dslyx-page button{border:0;border-radius:6px;padding:7px 14px;background:var(--wash);font-weight:550}
 .dslyx-page button:disabled{cursor:default;opacity:.55}
 .dslyx-page :is(button:not(:disabled),select):hover{background:var(--rule)}
-.dslyx-page :focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .dslyx-head,.dslyx-tabs,.dslyx-page .dslyx-actions,.dslyx-row{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px}
-.dslyx-head h2{font-size:1.32em;letter-spacing:-.025em;margin:0;flex:1 1 auto}
+.dslyx-head{justify-content:space-between}
 .dslyx-head small,.dslyx-row small{font-size:.88em;opacity:.8;font-weight:400}
-.dslyx-tabs{margin-top:16px;gap:4px 22px;border-bottom:1px solid var(--rule)}
+.dslyx-navigation{display:flex;flex-wrap:wrap;align-items:start;gap:10px 20px;margin:18px 0 4px}
+.dslyx-search{flex:1 1 13em;min-width:0}
+.dslyx-search [role=status]{font-size:.85em;margin-top:6px}
+.dslyx-tabs{flex:2 1 16em;gap:4px 22px;border-bottom:1px solid var(--rule)}
 .dslyx-tabs button{background:transparent;border-radius:0;padding:8px 0 10px;opacity:.78}
 .dslyx-tabs button[aria-selected=true]{font-weight:650;box-shadow:inset 0 -2px currentColor;opacity:1}
-.dslyx-page input[role=combobox]{margin:16px 0 6px;width:100%;padding:9px 12px}
-.dslyx-page [role=listbox]{max-height:14em;overflow:auto}
+.dslyx-page input[role=combobox]{width:100%;padding:9px 12px}
+.dslyx-page [role=listbox]{max-height:14em;overflow:auto;overscroll-behavior:contain}
+.dslyx-page [role=option][aria-selected=true]{box-shadow:inset 3px 0 currentColor}
 .dslyx-page [role=option]{padding:8px 12px;border-radius:5px}
 .dslyx-page [role=option]:is(:hover,[aria-selected=true]){background:var(--rule)}
 .dslyx-row{padding:16px 0;border-bottom:1px solid var(--rule);scroll-margin:12px}
@@ -71,8 +73,7 @@ const styles = `
 .dslyx-page .dslyx-actions{margin-top:16px;justify-content:flex-end;gap:8px}
 .dslyx-page .dslyx-actions>button:last-child:not(:only-child){background:#5243ce;color:white}
 .dslyx-page .dslyx-actions>button:last-child:not(:only-child):hover:not(:disabled){background:#4332b9}
-.dslyx-page .dslyx-change>button{background:none;text-decoration:underline;text-underline-offset:3px;padding:0}
-.dslyx-page .dslyx-change>:first-child{margin-right:8px}
+.dslyx-page .dslyx-change button{background:none;text-decoration:underline;text-underline-offset:3px;padding:0}
 .dslyx-field{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;max-width:100%;min-width:0}
 .dslyx-field button{padding:6px 9px;font-size:.88em;background:none}
 .dslyx-field [role=alert]{flex-basis:100%;text-align:end}
@@ -83,9 +84,8 @@ const styles = `
  .dslyx-field:not(:has(input[type=checkbox])){width:100%;justify-content:flex-start}
  .dslyx-field [role=alert]{text-align:start}
  .dslyx-head select{width:100%}
- .dslyx-page .dslyx-change>:first-child{display:block;margin:0}
 }
-`;
+`);
 
 export function createSettingsUI(React) {
   const h = React.createElement;
@@ -95,7 +95,10 @@ export function createSettingsUI(React) {
     const [query, setQuery] = React.useState("");
     const [active, setActive] = React.useState(null);
     const [open, setOpen] = React.useState(false);
-    const results = searchItems(categories, query, store.t);
+    const results = React.useMemo(
+      () => searchItems(categories, query, store.t),
+      [categories, query, store, store.getSnapshot()],
+    );
     const index = results.findIndex((r) => r.item.id === active);
     const expanded = open && Boolean(query.trim());
     const listId = prefix + "-matches";
@@ -136,8 +139,9 @@ export function createSettingsUI(React) {
     }
     return h(
       "div",
-      null,
+      { className: "dslyx-search" },
       h("input", {
+        type: "search",
         role: "combobox",
         value: query,
         autoComplete: "off",
@@ -181,7 +185,7 @@ export function createSettingsUI(React) {
           ),
         ),
       ),
-      expanded && !results.length && h("div", { role: "status" }, store.t("common.search"), " · 0"),
+      expanded && h("div", { role: "status" }, store.t("common.search"), " · ", results.length),
     );
   }
 
@@ -231,29 +235,33 @@ export function createSettingsUI(React) {
         h("h2", null, title, version && h("small", null, " ", version)),
         h(LanguagePicker, { store }),
       ),
-      multiple &&
-        h(
-          "div",
-          { className: "dslyx-tabs", role: "tablist", "aria-label": title },
-          categories.map((category, index) =>
-            h(
-              "button",
-              {
-                type: "button",
-                role: "tab",
-                id: tabId(category.id),
-                key: category.id,
-                "aria-controls": panelId(category.id),
-                "aria-selected": current.id === category.id,
-                tabIndex: current.id === category.id ? 0 : -1,
-                onClick: () => select(category.id),
-                onKeyDown: (e) => onTab(e, index),
-              },
-              store.t(category.label),
+      h(
+        "div",
+        { className: "dslyx-navigation" },
+        multiple &&
+          h(
+            "div",
+            { className: "dslyx-tabs", role: "tablist", "aria-label": title },
+            categories.map((category, index) =>
+              h(
+                "button",
+                {
+                  type: "button",
+                  role: "tab",
+                  id: tabId(category.id),
+                  key: category.id,
+                  "aria-controls": panelId(category.id),
+                  "aria-selected": current.id === category.id,
+                  tabIndex: current.id === category.id ? 0 : -1,
+                  onClick: () => select(category.id),
+                  onKeyDown: (e) => onTab(e, index),
+                },
+                store.t(category.label),
+              ),
             ),
           ),
-        ),
-      current && h(Search, { categories, store, jump, prefix }),
+        current && h(Search, { categories, store, jump, prefix }),
+      ),
       categories.map((category) =>
         h(
           "div",

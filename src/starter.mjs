@@ -1,3 +1,4 @@
+import { withPanelStyles } from "./panel-styles.mjs";
 import { definePages } from "./pages.mjs";
 import { defineFields } from "./fields.mjs";
 import { createEditor } from "./settings.mjs";
@@ -20,30 +21,35 @@ export function settings(ctx, React, id, { categories, messages, renderItem }) {
   });
 }
 
-export const starterStyles = `
-.dslyx-starter{padding:clamp(12px,3%,28px);overflow-wrap:anywhere;container-type:inline-size;--wash:color-mix(in srgb,currentColor 8%,transparent);--line:color-mix(in srgb,currentColor 16%,transparent)}
-.dslyx-starter>.dslyx-title{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding-bottom:16px;border-bottom:1px solid var(--line);margin-bottom:18px}
-.dslyx-title h2{margin:0;font-size:1.32em;letter-spacing:-.025em}
-.dslyx-title select,.dslyx-list input,.dslyx-starter textarea{background:var(--wash);border:none;color:inherit;border-radius:6px;padding:9px 12px;font:inherit;box-sizing:border-box;max-width:100%}
-.dslyx-starter :focus-visible{outline:2px solid currentColor;outline-offset:2px}
+export const starterStyles = /* @__PURE__ */ withPanelStyles(`
+.dslyx-starter>.dslyx-title{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding-bottom:16px;border-bottom:1px solid var(--rule);margin-bottom:18px}
+.dslyx-starter textarea[hidden]{display:none}
+.dslyx-tools,.dslyx-caption{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin-block:12px}
+.dslyx-tools strong,.dslyx-caption span:first-child{margin-inline-end:auto}
+.dslyx-tools button{font:inherit;font-size:.9em;border:0;background:transparent;color:inherit;cursor:pointer;padding:7px 12px;border-radius:6px}
+.dslyx-tools button[aria-pressed=true],.dslyx-tools button:hover{background:var(--wash);font-weight:650}
+.dslyx-caption{font-size:.85em;font-variant-numeric:tabular-nums;opacity:.85}
+.dslyx-reading{min-height:12em;padding:18px 0;white-space:pre-wrap;line-height:1.85;border-block:1px solid var(--rule);max-width:70ch;margin-inline:auto}
 .dslyx-starter textarea{display:block;width:100%;min-height:12em;resize:vertical;line-height:1.65;padding:16px}
 .dslyx-list{display:grid;grid-template-columns:minmax(0,36%) minmax(0,1fr);gap:14px 22px}
-.dslyx-list input{grid-column:1/-1;width:100%}
+.dslyx-list .dslyx-tools{grid-column:1/-1;margin:0;flex-wrap:nowrap}
+.dslyx-list input{flex:1}
+.dslyx-tools output{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:.9em}
+.dslyx-list li{list-style:none}
 .dslyx-list ul{margin:0;padding:0;list-style:none;max-height:20em;overflow:auto}
 .dslyx-list button{width:100%;color:inherit;font:inherit;cursor:pointer;padding:10px 12px;background:none;border:0;border-radius:6px;text-align:start;overflow-wrap:anywhere}
 .dslyx-list button:focus-visible{outline-offset:-2px}
 .dslyx-list button:hover{background:var(--wash)}
 .dslyx-list button[aria-pressed=true]{background:color-mix(in srgb,#8071ee 18%,transparent);font-weight:650}
-.dslyx-list article{border-inline-start:1px solid var(--line);padding:6px 0 6px 22px}
+.dslyx-list article{border-inline-start:1px solid var(--rule);padding:6px 0 6px 22px}
 .dslyx-list article h3{margin:0 0 8px;font-size:1.12em}
 .dslyx-list article p{margin:0;line-height:1.6}
 @container(max-width:440px){
 .dslyx-list{grid-template-columns:minmax(0,1fr)}
 .dslyx-list ul{max-height:9em}
-.dslyx-list article{border:none;border-top:1px solid var(--line);padding:14px 0}
-.dslyx-title select{width:100%}
+.dslyx-list article{border:none;border-top:1px solid var(--rule);padding:14px 0}
 }
-`;
+`);
 
 export function custom(ctx, React, id, Body, messages) {
   const { store, LanguagePicker, useLanguage } = language(ctx, React, id, messages);
@@ -66,28 +72,71 @@ export function listBody(React, rows) {
   function List({ store }) {
     const [choice, select] = React.useState(rows[0]);
     const [query, search] = React.useState("");
-    const filtered = rows.filter((row) => row.title.toLowerCase().includes(query.trim().toLowerCase()));
+    const items = React.useRef(null);
+    const term = query.trim().toLowerCase();
+    const filtered = React.useMemo(
+      () => (term ? rows.filter((row) => row.title.toLowerCase().includes(term)) : rows),
+      [term],
+    );
     const selected = filtered.includes(choice) ? choice : filtered[0];
+    const index = filtered.indexOf(selected);
+    function navigate(event) {
+      if (
+        event.nativeEvent.isComposing ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        !filtered.length
+      )
+        return;
+      const search = event.target.type === "search";
+      const key = event.key;
+      if (search && !["ArrowDown", "ArrowUp"].includes(key)) return;
+      if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(key)) return;
+      event.preventDefault();
+      const next =
+        key === "Home"
+          ? 0
+          : key === "End"
+            ? filtered.length - 1
+            : search
+              ? key === "ArrowDown"
+                ? 0
+                : filtered.length - 1
+              : (index + (key === "ArrowDown" ? 1 : -1) + filtered.length) % filtered.length;
+      select(filtered[next]);
+      items.current.children[next].querySelector("button").focus();
+    }
     return h(
       "div",
-      { className: "dslyx-list" },
-      h("input", {
-        type: "search",
-        placeholder: store.t("common.search"),
-        "aria-label": store.t("common.search"),
-        value: query,
-        onChange: (e) => search(e.target.value),
-      }),
+      { className: "dslyx-list", onKeyDown: navigate },
+      h(
+        "div",
+        { className: "dslyx-tools" },
+        h("input", {
+          type: "search",
+          placeholder: store.t("common.search"),
+          "aria-label": store.t("common.search"),
+          value: query,
+          onChange: (e) => search(e.target.value),
+        }),
+        h("output", { "aria-label": store.t("common.search") }, index + 1 + " / " + filtered.length),
+      ),
       h(
         "ul",
-        null,
+        { ref: items },
         filtered.map((row) =>
           h(
             "li",
             { key: row.id },
             h(
               "button",
-              { type: "button", "aria-pressed": selected?.id === row.id, onClick: () => select(row) },
+              {
+                type: "button",
+                "aria-pressed": selected?.id === row.id,
+                tabIndex: selected === row ? 0 : -1,
+                onClick: () => select(row),
+              },
               row.title,
             ),
           ),

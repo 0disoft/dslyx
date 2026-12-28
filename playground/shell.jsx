@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { languages } from "../src/messages.mjs";
 import { parseState, encode, examples, scenarios } from "./state.mjs";
@@ -52,6 +52,10 @@ function App() {
   const canvas = useRef(null),
     frame = useRef(null);
   const id = encode(s);
+  const bookmarks = useMemo(
+    () => saved.map((item) => ({ item, v: parseState(item, !!CUSTOM) })),
+    [saved],
+  );
   const reset = () => restart((n) => n + 1);
   const update = (changes) => set((old) => ({ ...old, ...changes }));
   const sync = () => frame.current?.contentWindow.postMessage({ type: "dslyx-preview", state: s }, "*");
@@ -91,7 +95,7 @@ function App() {
     try {
       localStorage.setItem(key, JSON.stringify(items));
       save(items);
-      tell("목록을 업데이트했어요");
+      tell(items.length > saved.length ? "현재 설정을 저장했어요" : "저장한 설정을 삭제했어요");
     } catch {
       tell("브라우저 저장소를 사용할 수 없어요");
     }
@@ -101,7 +105,7 @@ function App() {
     <div className="layout">
       <header>
         <div className="brand">
-          <svg viewBox="0 0 32 32">
+          <svg aria-hidden="true" viewBox="0 0 32 32">
             <path
               fill="currentColor"
               stroke="none"
@@ -167,11 +171,12 @@ function App() {
             <Icon id="save" />
             {saved.includes(id) ? "저장됨" : "현재 설정 저장"}
           </button>
-          {saved.map((item) => {
-            const v = parseState(item, !!CUSTOM);
+          {bookmarks.map(({ item, v }, i) => {
             return (
               <div className="saved" key={item}>
                 <button
+                  id={"saved-" + i}
+                  aria-current={item === id ? "true" : undefined}
                   onClick={() => {
                     set(v);
                     reset();
@@ -181,11 +186,13 @@ function App() {
                     {presets[v.example]} · {scenarios[v.scenario]}
                   </strong>
                   <small>
-                    {v.locale} / {v.width}px / {v.theme}
+                    {languages.find((l) => l.id === v.locale)?.label} · {v.width}px ·{" "}
+                    {v.theme === "dark" ? "다크" : "라이트"}
                   </small>
                 </button>
                 <button
                   aria-label="삭제"
+                  aria-describedby={"saved-" + i}
                   title={presets[v.example] + " · " + scenarios[v.scenario] + " 설정 삭제"}
                   onClick={() => persist(saved.filter((x) => x !== item))}
                 >
@@ -196,71 +203,68 @@ function App() {
           })}
         </section>
       </aside>
-      <main>
-        <nav aria-label="화면 조건">
-          <label>
-            <span>언어</span>
-            <select
-              aria-label="언어"
-              value={s.locale}
-              onChange={(e) => update({ locale: e.target.value })}
-            >
-              {languages.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.label}
+      <nav aria-label="화면 조건">
+        <label>
+          <span>언어</span>
+          <select
+            aria-label="언어"
+            value={s.locale}
+            onChange={(e) => update({ locale: e.target.value })}
+          >
+            {languages.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          <span>너비</span>
+          <select aria-label="너비" value={s.width} onChange={(e) => update({ width: +e.target.value })}>
+            {[...new Set([320, 360, 480, 640, 760, 960, 1200, s.width])]
+              .sort((a, b) => a - b)
+              .map((n) => (
+                <option value={n} key={n}>
+                  {n} px
                 </option>
               ))}
-            </select>
-          </label>
-          <label>
-            <span>너비</span>
-            <select
-              aria-label="너비"
-              value={s.width}
-              onChange={(e) => update({ width: +e.target.value })}
+          </select>
+        </label>
+        <input
+          type="range"
+          min="320"
+          max="1200"
+          step="1"
+          aria-label="패널 너비"
+          aria-valuetext={s.width + " px"}
+          value={s.width}
+          onChange={(e) => update({ width: +e.target.value })}
+        />
+        <div className="theme" role="group" aria-label="테마">
+          {["light", "dark"].map((t, i) => (
+            <button
+              key={t}
+              title={i ? "다크 테마" : "라이트 테마"}
+              aria-label={i ? "다크 테마" : "라이트 테마"}
+              aria-pressed={s.theme === t}
+              onClick={() => update({ theme: t })}
             >
-              {[...new Set([320, 360, 480, 640, 760, 960, 1200, s.width])]
-                .sort((a, b) => a - b)
-                .map((n) => (
-                  <option value={n} key={n}>
-                    {n} px
-                  </option>
-                ))}
-            </select>
-          </label>
-          <input
-            type="range"
-            min="320"
-            max="1200"
-            step="1"
-            aria-label="패널 너비"
-            value={s.width}
-            onChange={(e) => update({ width: +e.target.value })}
-          />
-          <div className="theme" role="group" aria-label="테마">
-            {["light", "dark"].map((t, i) => (
-              <button
-                key={t}
-                title={i ? "다크 테마" : "라이트 테마"}
-                aria-label={i ? "다크 테마" : "라이트 테마"}
-                aria-pressed={s.theme === t}
-                onClick={() => update({ theme: t })}
-              >
-                <Icon id={i ? "moon" : "sun"} />
-              </button>
-            ))}
-          </div>
-          <button className="restart" onClick={reset}>
-            <Icon id="reset" />
-            재실행
-          </button>
-        </nav>
+              <Icon id={i ? "moon" : "sun"} />
+            </button>
+          ))}
+        </div>
+        <button className="restart" onClick={reset}>
+          <Icon id="reset" />
+          재실행
+        </button>
+      </nav>
+      <main>
         <div ref={canvas} className="canvas" data-theme={s.theme}>
           {issue && <pre role="alert">{issue}</pre>}
           <div className="measure" style={{ width: actual }}>
             <span />
             <strong>{actual} px</strong>
-            {actual < s.width && <small>화면에 맞춤</small>}
+            {actual < s.width && <small>요청 {s.width} px · 화면에 맞춤</small>}
             <span />
           </div>
           {s.example !== "custom" && prompts[s.scenario] && (
