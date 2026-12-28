@@ -1,6 +1,8 @@
-# 20단계 · dslyx 0.1.0-rc.4 공개 판단과 복구
+# 20단계 · dslyx 0.1.0-rc.5 공개 판단과 복구
 
 **비공개 후보로 유지한다.** 12~19단계의 생성 형식과 명령 변경을 [11단계 RC3](release-rc3.ko.md)와 구분한다. 버전 1.0 또는 공개 배포 승인을 의미하지 않는다. [변경 기록](../CHANGELOG.md)과 [이용 조건](../NOTICE.md)을 함께 확인한다.
+
+[RC5 검수 대조표](review.ko.md)에서 조건부 표시와 화면 검사, 동시 저장 수정 범위를 확인할 수 있다. RC4의 검사 기록은 해당 아카이브에만 적용한다.
 
 ## 후보 범위
 
@@ -26,7 +28,7 @@ npm ci --ignore-scripts
 npm run typecheck
 npm test
 npm run freeze
-export DSLYX_CANDIDATE="$PWD/artifacts/release/0.1.0-rc.4/$(git rev-parse --short=12 HEAD)/candidate"
+export DSLYX_CANDIDATE="$PWD/artifacts/release/0.1.0-rc.5/$(git rev-parse --short=12 HEAD)/candidate"
 npm run test:package
 export DSLYX_PREVIOUS=/path/to/stage11/dslyx-0.1.0-rc.3.tgz
 npm run test:package -- /path/to/alpha/dsh /path/to/rc/dsh

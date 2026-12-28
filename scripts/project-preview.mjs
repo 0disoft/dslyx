@@ -110,6 +110,28 @@ export async function projectPreview(root) {
       await button("Use inherited value · Extra").waitFor();
       assert.equal(await field("Extra").inputValue(), "retry");
     }
+    await click("정상");
+    const conditional = changed
+      .replace('id: "advanced",', 'id: "advanced", when: "enabled",')
+      .replace('id: "mode",', 'id: "mode", when: "enabled",');
+    writeFileSync(definition, conditional);
+    const toggle = frame.getByRole("checkbox", { name: "Enabled" });
+    await frame.getByRole("tab").first().waitFor({ state: "detached" });
+    await toggle.waitFor();
+    assert.equal(await field("Mode").count(), 0);
+    await toggle.check();
+    await field("Mode").waitFor();
+    await tab("Advanced");
+    await field("Extra").fill("held");
+    await tab("General");
+    await toggle.uncheck();
+    assert.equal(await frame.getByRole("tab").count(), 0);
+    assert.equal(await field("Extra").count(), 0);
+    await toggle.check();
+    await tab("Advanced");
+    assert.equal(await field("Extra").inputValue(), "held");
+    writeFileSync(definition, changed);
+    await frame.getByRole("tab", { name: "General", selected: true }).waitFor();
     await click("읽기 전용");
     await tab("Advanced");
     assert.ok(await field("Extra").isDisabled());

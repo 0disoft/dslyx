@@ -121,6 +121,12 @@ async function mock(root) {
       await tab.locator(".saved").nth(1).waitFor();
       assert.equal(await tab.locator(".saved").count(), 2);
     }
+    for (const tab of [page, other]) {
+      const keys = await tab.evaluate(() =>
+        Object.keys(localStorage).filter((key) => key.startsWith("dslyx.playground.v2:")),
+      );
+      assert.equal(keys.length, 2);
+    }
     await other.reload();
     await other.locator(".saved").filter({ hasText: "Peak Guard" }).waitFor();
     await other
@@ -208,6 +214,16 @@ async function mock(root) {
     assert.ok(labels.every((label) => label !== "none" && label.length > 2));
     await click("삭제");
     await page.locator(".saved").waitFor({ state: "detached" });
+    assert.equal(await page.locator(".saved").count(), 0);
+    await page.evaluate(() =>
+      localStorage.setItem("dslyx.playground.v1:example.jsx", JSON.stringify([location.hash.slice(1)])),
+    );
+    await page.reload();
+    await selected.filter({ hasText: "Deutsch · 360px · 다크" }).waitFor();
+    await click("삭제");
+    await page.locator(".saved").waitFor({ state: "detached" });
+    await page.reload();
+    await visible("Tarifvergleich");
     assert.equal(await page.locator(".saved").count(), 0);
     await page.getByLabel("언어").selectOption("ko");
     await click("example.jsx");

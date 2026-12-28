@@ -51,6 +51,15 @@ try {
   assert.equal(example.cases.length, 3);
   assert.equal(example.failed, 0);
   console.log("Installed package: 3 representative cases passed");
+  const definition = join(dir, "dslyx/definition.mjs");
+  const source = readFileSync(definition, "utf8");
+  const fixed = source.replace("items: [", `items: [
+      { id: "fixed", label: "settings.mode", type: "select", default: "auto",
+        options: [{value:"auto", label:"common.auto"}] },`);
+  assert.notEqual(source, fixed);
+  writeFileSync(definition, fixed);
+  assert.equal(visual(0, "--case", "en-760-light-conflict").failed, 0);
+  writeFileSync(definition, source);
   if (process.argv.includes("--full")) {
     const all = visual(0, "--full");
     assert.equal(all.cases.length, 120);

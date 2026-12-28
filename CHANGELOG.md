@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0-rc.5 · Private candidate
+
+- Apply category and field visibility conditions to the current toggle draft in generated settings. Invalid toggle references now stop the build. Review vendor updates before applying them to an existing project.
+- Keep independently saved Playground scenarios in separate browser storage entries. Older saved scenarios remain available and can be removed.
+- Skip fixed controls during visual edit checks, including selects with only one option. A screen with no editable control still fails the check.
+
 ## 0.1.0-rc.4 · Private candidate
 
 - Generate a shared settings definition for toggle, number, select and text fields. Derive editor types and translation keys directly from that definition.

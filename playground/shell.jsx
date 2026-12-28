@@ -30,10 +30,30 @@ const prompts = {
 };
 const read = () => parseState(location.hash, Boolean(CUSTOM));
 const key = "dslyx.playground.v1:" + CUSTOM;
-function readSaved() {
-  const data = JSON.parse(localStorage.getItem(key));
+const prefix = "dslyx.playground.v2:" + JSON.stringify(CUSTOM) + ":";
+function legacyItems() {
+  let data;
+  try {
+    data = JSON.parse(localStorage.getItem(key));
+  } catch (error) {
+    if (error instanceof SyntaxError) return [];
+    throw error;
+  }
   if (!Array.isArray(data)) return [];
   return data.filter((x) => typeof x === "string").map((x) => encode(parseState(x, Boolean(CUSTOM))));
+}
+function readSaved() {
+  const items = new Map(legacyItems().map((item, i) => [item, -i]));
+  for (let i = 0; i < localStorage.length; i++) {
+    const name = localStorage.key(i);
+    if (!name?.startsWith(prefix)) continue;
+    const item = name.slice(prefix.length);
+    if (encode(parseState(item, Boolean(CUSTOM))) !== item) continue;
+    const stamp = localStorage.getItem(name);
+    if (stamp === "deleted") items.delete(item);
+    else if (Number(stamp) > 0) items.set(item, Number(stamp));
+  }
+  return [...items.keys()].sort((a, b) => items.get(b) - items.get(a) || a.localeCompare(b));
 }
 function load() {
   try {
@@ -76,7 +96,7 @@ function App() {
       reset();
     };
     const syncSaved = (event) => {
-      if (event.key === key || event.key === null) save(load());
+      if (event.key === null || event.key === key || event.key.startsWith(prefix)) save(load());
     };
     window.addEventListener("storage", syncSaved);
     save(load());
@@ -98,18 +118,15 @@ function App() {
       return () => clearTimeout(timer);
     }
   }, [notice]);
-  async function persist(item, remove = false) {
-    function commit() {
-      // Apply only this action to the latest list, including writes from other tabs.
-      const items = readSaved().filter((x) => x !== item);
-      if (!remove) items.unshift(item);
-      localStorage.setItem(key, JSON.stringify(items));
-      save(items);
-      tell(remove ? "저장한 설정을 삭제했어요" : "현재 설정을 저장했어요");
-    }
+  function persist(item, remove = false) {
     try {
-      if (navigator.locks) await navigator.locks.request(key, commit);
-      else commit();
+      // Different tabs can see stale copies of the same localStorage array.
+      const name = prefix + item;
+      if (!remove) localStorage.setItem(name, String(Date.now()));
+      else if (legacyItems().includes(item)) localStorage.setItem(name, "deleted");
+      else localStorage.removeItem(name);
+      save(readSaved());
+      tell(remove ? "저장한 설정을 삭제했어요" : "현재 설정을 저장했어요");
     } catch {
       tell("브라우저 저장소를 사용할 수 없어요");
     }

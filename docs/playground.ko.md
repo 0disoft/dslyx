@@ -112,3 +112,7 @@ RC2에서는 감시 중인 파일이나 디렉터리가 바뀌어도 번들 내�
 - [Storybook Viewport](https://storybook.js.org/docs/essentials/viewport)와 [Backgrounds](https://storybook.js.org/docs/essentials/backgrounds)의 미리보기 조작 방식을 참고해 화면 조건과 재실행을 한곳에 배치했다.
 - [Linear 디자인 팀의 UI 개편 기록](https://linear.app/now/how-we-redesigned-the-linear-ui)을 참고해 탐색 영역과 본문의 위계를 분리했다.
 - [Richard Rutter의 표 타이포그래피 사례](https://alistapart.com/article/web-typography-tables/)를 참고해 시각 열의 숫자 폭과 정렬을 통일했다.
+
+## 여러 탭에서 재현 조건 저장
+
+같은 브라우저 프로필과 주소(포트 포함)에서 같은 예제를 열면 저장 목록을 공유한다. RC5부터 조건마다 별도 항목을 사용해 두 탭에서 동시에 저장한 서로 다른 조건을 모두 유지한다. 이전 목록도 읽고 삭제할 수 있다. 삭제한 이전 항목에는 다시 나타나지 않도록 삭제 표시가 남는다. 브라우저 사이트 데이터를 지우면 목록도 사라진다. 이 목록에 입력 중인 설정값은 저장하지 않는다.

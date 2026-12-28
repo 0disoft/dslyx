@@ -135,3 +135,11 @@ test("host-only keys stay outside the panel and an optional renderer can reuse F
   assert.match(html, /메모/);
   assert.doesNotMatch(html, /host-only|internal/);
 });
+
+test("shared visibility conditions refer to declared toggles", () => {
+  const field = { id: "note", label: "Note", type: "text", default: "" };
+  for (const when of ["unknown", "note"]) {
+    assert.throws(() => createConfig(z, group({ ...field, when })), /toggle ID for note.when/);
+    assert.throws(() => createConfig(z, [{ ...group(field)[0], when }]), /toggle ID for page.when/);
+  }
+});

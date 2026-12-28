@@ -165,7 +165,13 @@ export function list(ctx, React, id, rows) {
 
 export function validateCategories(categories) {
   definePages([{ id: "settings", label: "Settings", categories }]);
-  defineFields(categories.flatMap((category) => category.items));
+  const fields = defineFields(categories.flatMap((category) => category.items));
+  for (const category of categories) {
+    for (const entry of [category, ...category.items]) {
+      if (entry.when && fields.get(entry.when)?.type !== "toggle")
+        throw Error("Expected a toggle ID for " + entry.id + ".when: " + entry.when);
+    }
+  }
   return categories;
 }
 
@@ -176,15 +182,20 @@ export function persistent(ctx, React, id, categories, messages, render) {
     fields: categories.flatMap((category) => category.items),
   });
   ctx.effect(() => () => editor.dispose());
-  const { Field, Review } = createFormUI(React);
+  const { Field, Review, useEditor } = createFormUI(React);
+  const controls = {
+    renderItem: ({ item, controlId }) =>
+      render?.({ item, editor, store, controlId, Field }) ??
+      React.createElement(Field, { editor, store, id: item.id, controlId }),
+    actions: ({ locate }) => React.createElement(Review, { editor, store, locate }),
+  };
+  function useConditionalOptions() {
+    return { ...controls, flags: useEditor(editor).values };
+  }
+  const conditional = categories.some((c) => c.when || c.items.some((item) => item.when));
   createSettingsUI(React).registerPages(ctx, {
     pages: [{ id, label: id, categories }],
     store,
-    options: () => ({
-      renderItem: ({ item, controlId }) =>
-        render?.({ item, editor, store, controlId, Field }) ??
-        React.createElement(Field, { editor, store, id: item.id, controlId }),
-      actions: ({ locate }) => React.createElement(Review, { editor, store, locate }),
-    }),
+    options: conditional ? useConditionalOptions : () => controls,
   });
 }

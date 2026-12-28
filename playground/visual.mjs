@@ -89,7 +89,18 @@ async function exercise(page, state) {
     for (let i = 0; i < Math.max(1, count); i++) {
       const issue = await scan();
       if (issue) return issue;
-      if (!target && (await controls.count())) target = { index: i };
+      if (!target) {
+        const position = await controls.evaluateAll((nodes) =>
+          nodes.findIndex((el) => {
+            if (el.readOnly) return false;
+            if (el.type === "select-one")
+              return [...el.options].some((opt) => !opt.disabled && opt.value !== el.value);
+            if (el.type === "number") return !el.min || !el.max || +el.min < +el.max;
+            return el.type === "checkbox" || (el.type === "text" && el.maxLength !== 0);
+          }),
+        );
+        if (position >= 0) target = { index: i, position };
+      }
       if (count > 1) {
         selector = `.dslyx-tabs button:nth-child(${((i + 1) % count) + 1})`;
         if (i === 0) await tabs.first().focus();
@@ -105,7 +116,7 @@ async function exercise(page, state) {
     if (!target) return fail("no-editable-field", ".dslyx-field");
     if (target.index !== active) await tabs.nth(target.index).click();
     stage = "edit";
-    const control = controls.first();
+    const control = controls.nth(target.position);
     selector = await control.evaluate((el) => "#" + CSS.escape(el.id));
     await control.focus();
     if (!(await control.evaluate((el) => el === document.activeElement && el.tabIndex >= 0)))
