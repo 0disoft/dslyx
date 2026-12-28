@@ -46,30 +46,45 @@ export function createLanguageUI(React) {
 }
 
 const styles = `
-.dslyx-page {box-sizing:border-box;max-width:100%;color:inherit; font:inherit; padding:clamp(12px,3%,28px); overflow-wrap:anywhere; min-width:0}
-.dslyx-page :is(button,input,select) {font:inherit;color:inherit;max-width:100%;box-sizing:border-box}
-.dslyx-page :is(select,input[role=combobox],input[type=number],input[type=text]) {border:1px solid color-mix(in srgb,currentColor 25%,transparent);border-radius:6px;padding:6px 9px;background:transparent}
-.dslyx-page :is(button,select,[role=option]) {cursor:pointer}
-.dslyx-page :focus-visible {outline:2px solid currentColor;outline-offset:2px}
-.dslyx-head,.dslyx-tabs,.dslyx-actions,.dslyx-row {display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px}
-.dslyx-head h2 {font-size:1.25em;margin:0;flex:1 1 auto}
-.dslyx-head small,.dslyx-row small {font-size:0.875rem;opacity:.78;font-weight:400}
-.dslyx-tabs {margin-top:14px;border-bottom:1px solid color-mix(in srgb,currentColor 18%,transparent)}
-.dslyx-tabs button {background:transparent;border:0;border-bottom:2px solid transparent;padding:8px 0}
-.dslyx-tabs button[aria-selected=true] {font-weight:600;border-color:currentColor}
-.dslyx-page input[role=combobox] {margin:16px 0 6px;width:100%}
-.dslyx-page [role=listbox] {max-height:12em;overflow:auto}
-.dslyx-page [role=option] {padding:7px 10px}
-.dslyx-page [role=option]:is(:hover,[aria-selected=true]) {background:color-mix(in srgb,currentColor 12%,transparent)}
-.dslyx-row {padding:14px 0;border-bottom:1px solid color-mix(in srgb,currentColor 14%,transparent);scroll-margin:12px}
-.dslyx-row>div:first-child {flex:1 1 12em;min-width:0}
-.dslyx-row small {display:block;margin-top:4px}
-.dslyx-actions {margin-top:18px;justify-content:flex-end}
-.dslyx-field {display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;max-width:100%;min-width:0}
-.dslyx-field [role=alert] {flex-basis:100%;text-align:end}
-.dslyx-field button,.dslyx-actions>button {border:0;border-radius:7px;padding:7px 14px;background:color-mix(in srgb,currentColor 9%,transparent)}
-.dslyx-field button:hover,.dslyx-actions>button:hover {background:color-mix(in srgb,currentColor 15%,transparent)}
-.dslyx-row input[type=checkbox] {width:18px;height:18px;cursor:pointer}
+.dslyx-page{--rule:color-mix(in srgb,currentColor 14%,transparent);--wash:color-mix(in srgb,currentColor 7%,transparent);box-sizing:border-box;max-width:100%;color:inherit;font:inherit;padding:clamp(12px,3%,28px);overflow-wrap:anywhere;min-width:0;line-height:1.5;container-type:inline-size}
+.dslyx-page :is(button,input,select){font:inherit;color:inherit;max-width:100%;min-width:0;box-sizing:border-box}
+.dslyx-page :is(select,input[role=combobox],input[type=number],input[type=text]){border:0;border-radius:6px;padding:7px 10px;background:var(--wash);min-height:36px}
+.dslyx-page :is(button,select,[role=option]){cursor:pointer}
+.dslyx-page button{border:0;border-radius:6px;padding:7px 14px;background:var(--wash);font-weight:550}
+.dslyx-page button:disabled{cursor:default;opacity:.55}
+.dslyx-page :is(button:not(:disabled),select):hover{background:var(--rule)}
+.dslyx-page :focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.dslyx-head,.dslyx-tabs,.dslyx-page .dslyx-actions,.dslyx-row{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px}
+.dslyx-head h2{font-size:1.32em;letter-spacing:-.025em;margin:0;flex:1 1 auto}
+.dslyx-head small,.dslyx-row small{font-size:.88em;opacity:.8;font-weight:400}
+.dslyx-tabs{margin-top:16px;gap:4px 22px;border-bottom:1px solid var(--rule)}
+.dslyx-tabs button{background:transparent;border-radius:0;padding:8px 0 10px;opacity:.78}
+.dslyx-tabs button[aria-selected=true]{font-weight:650;box-shadow:inset 0 -2px currentColor;opacity:1}
+.dslyx-page input[role=combobox]{margin:16px 0 6px;width:100%;padding:9px 12px}
+.dslyx-page [role=listbox]{max-height:14em;overflow:auto}
+.dslyx-page [role=option]{padding:8px 12px;border-radius:5px}
+.dslyx-page [role=option]:is(:hover,[aria-selected=true]){background:var(--rule)}
+.dslyx-row{padding:16px 0;border-bottom:1px solid var(--rule);scroll-margin:12px}
+.dslyx-row>div:first-child{flex:1 1 11em;min-width:0}
+.dslyx-row label{font-weight:550}
+.dslyx-row small{display:block;margin-top:3px}
+.dslyx-page .dslyx-actions{margin-top:16px;justify-content:flex-end;gap:8px}
+.dslyx-page .dslyx-actions>button:last-child:not(:only-child){background:#5243ce;color:white}
+.dslyx-page .dslyx-actions>button:last-child:not(:only-child):hover:not(:disabled){background:#4332b9}
+.dslyx-page .dslyx-change>button{background:none;text-decoration:underline;text-underline-offset:3px;padding:0}
+.dslyx-page .dslyx-change>:first-child{margin-right:8px}
+.dslyx-field{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;max-width:100%;min-width:0}
+.dslyx-field button{padding:6px 9px;font-size:.88em;background:none}
+.dslyx-field [role=alert]{flex-basis:100%;text-align:end}
+.dslyx-page .dslyx-issue,.dslyx-page [role=alert]{display:block;color:light-dark(#ad361c,#ffb297);font-weight:550;margin-block:4px}
+.dslyx-row input[type=checkbox]{width:19px;height:19px;cursor:pointer;accent-color:#5c51d8}
+.dslyx-row input[type=number]{width:8em;font-variant-numeric:tabular-nums}
+@container (max-width:410px){
+ .dslyx-field:not(:has(input[type=checkbox])){width:100%;justify-content:flex-start}
+ .dslyx-field [role=alert]{text-align:start}
+ .dslyx-head select{width:100%}
+ .dslyx-page .dslyx-change>:first-child{display:block;margin:0}
+}
 `;
 
 export function createSettingsUI(React) {

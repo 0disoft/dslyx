@@ -17,6 +17,8 @@ npm run dev
 
 Peak Guard 형태의 12행 요금표 또는 Breeder 형태의 상태 요약을 선택한다. 예제의 제공자, 시각, 요금 배수, 검증 수치는 모두 고정된 예시다. 실제 과금이나 모델 평가에 사용할 수 없다.
 
+넓은 화면에서는 왼쪽에서 예제와 시나리오를 선택하고 미리보기 위에서 언어, 너비와 테마를 조절한다. 좁은 화면에서는 예제와 시나리오가 위로 이동하고 저장한 설정은 미리보기 아래에 표시된다. 요금표는 좁은 폭에서도 다음 전환과 오늘 피크를 구분하며 두 피크 구간을 시각으로 함께 표시한다. 오류나 충돌 시 변경 전후 값과 복구 동작이 함께 나타난다.
+
 패널은 320~1200px 범위에서 조절할 수 있다. 사용 가능한 영역이 더 좁으면 실제 표시 폭을 상단에 표시한다. 화면 언어는 10종이며 테마는 밝게 또는 어둡게 설정한다. 일부 오류 문구는 영어로 대체된다. 개발 도구 UI는 한국어다.
 
 |시나리오|확인할 동작|
@@ -75,3 +77,9 @@ export default function Preview({ locale, scenario, editor, state, store }) {
 Chrome 159에서 모의 페이지의 외부 요청은 0건이었다. 0.4.0-alpha.1과 0.4.0-rc.1의 설정 창에서 요금표의 48개 셀 내용이 모의 화면과 일치했다. 저장 후 스위치가 꺼진 상태와 Breeder 상태 요약도 두 버전에서 확인했다. 실제 제품의 저장 API 연동을 다시 검증한 결과는 아니다.
 
 RC2에서는 감시 중인 파일이나 디렉터리가 바뀌어도 번들 내용이 같으면 현재 초안을 유지한다. 문법 오류를 고쳐 원래 결과로 돌아온 경우 오류 안내만 사라진다. 실제 번들 변경과 명시적 재실행은 기존처럼 페이지를 다시 초기화한다.
+
+## 화면 구성 참고 자료
+
+- [Storybook Viewport](https://storybook.js.org/docs/essentials/viewport)와 [Backgrounds](https://storybook.js.org/docs/essentials/backgrounds)의 미리보기 조작 방식을 참고해 화면 조건과 재실행을 한곳에 배치했다.
+- [Linear 디자인 팀의 UI 개편 기록](https://linear.app/now/how-we-redesigned-the-linear-ui)을 참고해 탐색 영역과 본문의 위계를 분리했다.
+- [Richard Rutter의 표 타이포그래피 사례](https://alistapart.com/article/web-typography-tables/)를 참고해 시각 열의 숫자 폭과 정렬을 통일했다.

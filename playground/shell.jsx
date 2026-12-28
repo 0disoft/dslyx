@@ -7,12 +7,6 @@ import "./shell.css";
 const icons = {
   peak: "M2 12h5l3-9 4 18 3-9h5",
   breeder: "M12 21V10M12 16Q3 16 3 7Q12 7 12 16M12 12Q12 3 21 3Q21 12 12 12",
-  normal: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 12l3 3 5-6",
-  empty: "M3 13l4-9h10l4 9v6H3zM3 13h5l2 3h4l2-3h5",
-  slow: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2",
-  error: "M12 3L2 20h20zM12 9v4m0 3v.2",
-  readonly: "M6 10h12v10H6zM8 10V7a4 4 0 0 1 8 0v3",
-  conflict: "M5 4v16M2 7l3-3 3 3m11 13V4m-3 13 3 3 3-3M9 12h6",
   reset: "M4 5v6h6M4 11a8 8 0 1 1 2 7",
   link: "M10 14l4-4M8 11l-2 2a4 4 0 1 0 6 6l2-2M16 13l2-2a4 4 0 1 0-6-6l-2 2",
   sun: "M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5",
@@ -43,7 +37,9 @@ function load() {
       return data
         .filter((x) => typeof x === "string")
         .map((x) => encode(parseState(x, Boolean(CUSTOM))));
-  } catch {}
+  } catch {
+    // A blocked store should leave the rest of the preview usable.
+  }
   return [];
 }
 function App() {
@@ -114,11 +110,18 @@ function App() {
           </svg>
           dslyx
         </div>
-        <span className="slash">/</span>
+
         <b>Playground</b>
+      </header>
+      <div className="session">
+        <div className="current">
+          <strong>{presets[s.example]}</strong>
+          <span>/</span>
+          {scenarios[s.scenario]}
+        </div>
         <span className="tag">
           <i />
-          로컬 모의 환경
+          로컬 모의 환경 · 외부 연결 차단
         </span>
         <button
           className="copy"
@@ -134,10 +137,10 @@ function App() {
           <Icon id="link" />
           링크 복사
         </button>
-      </header>
-      <aside>
+      </div>
+      <aside aria-label="미리보기 설정">
         {Object.entries({ example: presets, scenario: scenarios }).map(([field, choices]) => (
-          <section key={field}>
+          <section key={field} className={field}>
             <h2>{field === "example" ? "미리보기" : "시나리오"}</h2>
             {Object.entries(choices).map(([value, label]) => (
               <button
@@ -148,15 +151,19 @@ function App() {
                   reset();
                 }}
               >
-                <Icon id={value} />
+                {field === "example" && <Icon id={value} />}
                 {label}
               </button>
             ))}
           </section>
         ))}
         <section className="bookmarks">
-          <h2>저장한 설정</h2>
-          <button disabled={saved.includes(id)} onClick={() => persist([id, ...saved])}>
+          <h2>저장한 설정 {saved.length > 0 && <small>{saved.length}</small>}</h2>
+          <button
+            className="bookmark"
+            disabled={saved.includes(id)}
+            onClick={() => persist([id, ...saved])}
+          >
             <Icon id="save" />
             {saved.includes(id) ? "저장됨" : "현재 설정 저장"}
           </button>
@@ -177,7 +184,11 @@ function App() {
                     {v.locale} / {v.width}px / {v.theme}
                   </small>
                 </button>
-                <button aria-label="삭제" onClick={() => persist(saved.filter((x) => x !== item))}>
+                <button
+                  aria-label="삭제"
+                  title={presets[v.example] + " · " + scenarios[v.scenario] + " 설정 삭제"}
+                  onClick={() => persist(saved.filter((x) => x !== item))}
+                >
                   <Icon id="remove" />
                 </button>
               </div>
@@ -186,9 +197,9 @@ function App() {
         </section>
       </aside>
       <main>
-        <nav>
+        <nav aria-label="화면 조건">
           <label>
-            언어
+            <span>언어</span>
             <select
               aria-label="언어"
               value={s.locale}
@@ -202,7 +213,7 @@ function App() {
             </select>
           </label>
           <label>
-            너비
+            <span>너비</span>
             <select
               aria-label="너비"
               value={s.width}
@@ -226,10 +237,11 @@ function App() {
             value={s.width}
             onChange={(e) => update({ width: +e.target.value })}
           />
-          <div className="theme">
+          <div className="theme" role="group" aria-label="테마">
             {["light", "dark"].map((t, i) => (
               <button
                 key={t}
+                title={i ? "다크 테마" : "라이트 테마"}
                 aria-label={i ? "다크 테마" : "라이트 테마"}
                 aria-pressed={s.theme === t}
                 onClick={() => update({ theme: t })}
@@ -243,15 +255,16 @@ function App() {
             재실행
           </button>
         </nav>
-        <div ref={canvas} className="canvas">
+        <div ref={canvas} className="canvas" data-theme={s.theme}>
           {issue && <pre role="alert">{issue}</pre>}
           <div className="measure" style={{ width: actual }}>
             <span />
-            {actual} px{actual < s.width ? " · 화면에 맞춤" : ""}
+            <strong>{actual} px</strong>
+            {actual < s.width && <small>화면에 맞춤</small>}
             <span />
           </div>
           {s.example !== "custom" && prompts[s.scenario] && (
-            <div className="tip" style={{ width: actual }}>
+            <div className="tip" role="note" style={{ width: actual }}>
               {prompts[s.scenario]}
             </div>
           )}
@@ -265,16 +278,6 @@ function App() {
             src="/preview"
           />
         </div>
-        <footer>
-          <span>
-            <i />
-            모의 데이터
-          </span>
-          <span>
-            {presets[s.example]} / {scenarios[s.scenario]}
-          </span>
-          <span>외부 연결 차단</span>
-        </footer>
       </main>
       {notice && <div role="status">{notice}</div>}
     </div>

@@ -318,15 +318,11 @@ export function createSample(React) {
                 h(
                   "tbody",
                   null,
-                  rates.map(([name, icon, start, end, mult], i) =>
+                  rates.map(([name, , start, end, mult]) =>
                     h(
                       "tr",
                       { key: name },
-                      h(
-                        "td",
-                        null,
-                        h("div", { className: "provider" }, h("b", { "aria-hidden": true }, icon), name),
-                      ),
+                      h("td", null, h("div", { className: "provider" }, name)),
                       h(
                         "td",
                         null,
@@ -336,13 +332,13 @@ export function createSample(React) {
                           words[mult > 1 ? 7 : 6] + " · " + mult + "×",
                         ),
                       ),
-                      h("td", null, time(mult > 1 ? end : start)),
+                      h("td", { "data-label": words[3] }, time(mult > 1 ? end : start)),
                       h(
                         "td",
-                        null,
+                        { "data-label": words[4] },
                         h(
                           "div",
-                          { className: "timeline" },
+                          { className: "timeline", "aria-hidden": true },
                           h("i", {
                             style: {
                               left: (start / 24) * 100 + "%",
@@ -351,7 +347,12 @@ export function createSample(React) {
                           }),
                           h("i", { style: { left: ((start + 6) / 24) * 100 + "%", width: "12.5%" } }),
                         ),
-                        time(start) + "–" + time(end),
+                        h(
+                          "div",
+                          { className: "intervals" },
+                          h("span", null, time(start) + "–" + time(end)),
+                          h("span", null, time(start + 6) + "–" + time(start + 9)),
+                        ),
                       ),
                     ),
                   ),

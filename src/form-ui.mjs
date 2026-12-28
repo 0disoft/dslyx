@@ -136,17 +136,20 @@ export function createFormUI(React) {
           const jump = (state.errors[id] || (!conflict && failure?.id === id)) && locate?.(id);
           return h(
             "div",
-            { key: id, style: { marginBlock: "6px" } },
+            { key: id, className: "dslyx-change", style: { marginBlock: "6px" } },
             jump
               ? h("button", { type: "button", onClick: jump }, label(id))
               : h("strong", null, label(id)),
-            " · ",
+            " ",
             h("span", { style: { opacity: 0.75 } }, display(id, before)),
             " → ",
             display(id, after),
             inherit ? " (" + message(store, "inherit") + ")" : null,
-            state.errors[id] ? " · " + message(store, state.errors[id]) : null,
-            !conflict && failure?.id === id ? " · " + message(store, failure.code) : null,
+            state.errors[id] &&
+              h("span", { className: "dslyx-issue" }, message(store, state.errors[id])),
+            !conflict &&
+              failure?.id === id &&
+              h("span", { className: "dslyx-issue" }, message(store, failure.code)),
           );
         }),
       ),

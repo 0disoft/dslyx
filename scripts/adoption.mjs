@@ -70,8 +70,8 @@ function wiring(kind, after) {
  ${kind === "list" ? "const Body=listBody(React,rows);" : ""}
  function Panel(){
    const {locale}=useLanguage(store);
-   return h("section",{lang:locale,style:{padding:16,overflowWrap:"anywhere"}},
-      h("h2",null,id),h(LanguagePicker,{store}),h(Body,{store}));
+   return h("section",{lang:locale,className:"dslyx-starter"}, h("style",null,starterStyles),
+      h("div",{className:"dslyx-title"},h("h2",null,id),h(LanguagePicker,{store})),h(Body,{store}));
  }
  registerSurfaces(ctx,{id,settings:Panel});`;
   return `import {createI18n} from ${source("i18n")};
@@ -79,7 +79,8 @@ function wiring(kind, after) {
    kind === "settings"
      ? `import {createSettingsUI} from ${source("react")};`
      : `import {createLanguageUI} from ${source("react")};
- import {registerSurfaces} from ${source("host")};`
+ import {registerSurfaces} from ${source("host")};
+ import {starterStyles} from ${source("starter")};`
  }
  ${kind === "list" ? `import {listBody} from ${source("starter")};` : ""}
  export function mount(ctx,React,id){

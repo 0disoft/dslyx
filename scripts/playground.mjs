@@ -14,12 +14,10 @@ async function sample(scope) {
   const result = await scope.locator("tbody td").allTextContents();
   console.log(
     "Table layout",
-    await scope
-      .locator(".rates")
-      .evaluate((node) => ({
-        width: node.clientWidth,
-        row: getComputedStyle(node.querySelector("tbody tr")).display,
-      })),
+    await scope.locator(".rates").evaluate((node) => ({
+      width: node.clientWidth,
+      row: getComputedStyle(node.querySelector("tbody tr")).display,
+    })),
   );
   const toggle = scope.getByRole("switch", { name: "호출 보호" });
   await toggle.click();
@@ -104,6 +102,23 @@ async function mock(root) {
       await page.getByLabel("언어").selectOption(id);
       await preview.locator(".sample[lang=" + id + "]").waitFor();
     }
+    await page.getByLabel("언어").selectOption("ko");
+    // Reopen a saved scenario from the compact layout, including the width
+    // and theme. A narrow table still needs both labels and both time spans.
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.locator(".saved button").first().click();
+    await visible("Tarifvergleich");
+    assert.equal(page.url(), link);
+    assert.ok(await page.getByRole("slider", { name: "패널 너비" }).isVisible());
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert.equal(await preview.locator(".intervals span").count(), 24);
+    const labels = await preview
+      .locator("tbody tr:first-child [data-label]")
+      .evaluateAll((cells) => cells.map((cell) => getComputedStyle(cell, "::before").content));
+    assert.equal(labels.length, 2);
+    assert.ok(labels.every((label) => label !== "none" && label.length > 2));
+    await click("삭제");
+    assert.equal(await page.locator(".saved").count(), 0);
     await page.getByLabel("언어").selectOption("ko");
     await click("example.jsx");
     await visible("Test 1 ko");
