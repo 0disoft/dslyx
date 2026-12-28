@@ -19,7 +19,8 @@ const copy = {
 function message(store, code) {
   const key = "form." + code;
   const result = store.t(key);
-  return result !== key ? result : (copy[code] ?? code);
+  if (result !== key) return result;
+  return Object.hasOwn(copy, code) ? copy[code] : code;
 }
 
 export function createFormUI(React) {
