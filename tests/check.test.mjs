@@ -271,3 +271,40 @@ test("an empty JSON UI locale participates alongside code registrations", (t) =>
     assert.deepEqual(check(dir).diagnostics, []);
   }
 });
+
+test("catch and switch bindings do not hide outer translation keys", (t) => {
+  const root = project(t, {
+    "page.js": `locale.register("view", { en: { ok: "OK" } });
+      const key = "missing";
+      try {} catch (key) { t(key); }
+      switch (mode) { case 1: const key = "ok"; t(key); }
+      t(key);`,
+  });
+  const result = cli(root, "--json");
+  assert.equal(result.status, 1);
+  assert.deepEqual(
+    JSON.parse(result.stdout).diagnostics.map((d) => [d.line, d.code, d.key]),
+    [
+      [3, "dynamic-key", "key"],
+      [5, "missing-key", "missing"],
+    ],
+  );
+});
+
+test("nested var shadows a translation constant only inside its function", (t) => {
+  const root = project(t, {
+    "page.js": `locale.register("view", { en: { ok: "OK" } });
+      const key = "ok";
+      function render() {
+        if (enabled) { var key = choose(); }
+        t(key);
+      }
+      t(key);`,
+  });
+  const result = check(root);
+  assert.equal(result.calls, 2);
+  assert.deepEqual(
+    result.diagnostics.map((d) => [d.line, d.code]),
+    [[5, "dynamic-key"]],
+  );
+});

@@ -98,16 +98,30 @@ export function extract(root) {
     walk(source, (node) => {
       if (ts.isParameter(node)) declare(node.parent, node.name);
       if (!ts.isVariableDeclaration(node)) return;
+      if (ts.isCatchClause(node.parent)) {
+        declare(node.parent, node.name);
+        return;
+      }
+      const lexical = node.parent.flags & ts.NodeFlags.BlockScoped;
       /** @type {ts.Node} */
       let scope = node.parent;
-      while (
-        !ts.isSourceFile(scope) &&
-        !ts.isBlock(scope) &&
-        !ts.isForOfStatement(scope) &&
-        !ts.isForStatement(scope) &&
-        !ts.isForInStatement(scope)
-      )
+      while (!ts.isSourceFile(scope) && !ts.isModuleBlock(scope)) {
+        // var shadows outer constants throughout the function or static block.
+        if (
+          ts.isBlock(scope) &&
+          (lexical || ts.isFunctionLike(scope.parent) || ts.isClassStaticBlockDeclaration(scope.parent))
+        )
+          break;
+        if (
+          lexical &&
+          (ts.isCaseBlock(scope) ||
+            ts.isForOfStatement(scope) ||
+            ts.isForStatement(scope) ||
+            ts.isForInStatement(scope))
+        )
+          break;
         scope = scope.parent;
+      }
       declare(scope, node.name, node.parent.flags & ts.NodeFlags.Const ? node.initializer : undefined);
     });
     function resolve(node) {
