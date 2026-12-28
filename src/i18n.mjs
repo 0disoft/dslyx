@@ -11,12 +11,21 @@ function acquire(host, language) {
   let entry = find();
   if (!entry) {
     const remove = host.addLanguage({ ...language, fallback: "en" });
-    entry = find();
-    if (!entry) {
-      remove();
-      throw Error("Registration did not expose " + language.id);
+    try {
+      entry = find();
+      if (!entry) throw Error("Registration did not expose " + language.id);
+      leases.set(entry, { count: 0, remove });
+    } catch (error) {
+      // The caller cannot release this registration until acquire returns.
+      try {
+        remove();
+      } catch (rollback) {
+        throw new AggregateError([error, rollback], "Language registration rollback failed", {
+          cause: error,
+        });
+      }
+      throw error;
     }
-    leases.set(entry, { count: 0, remove });
   }
   const lease = leases.get(entry);
   if (!lease) return; // The host or a third party owns this definition.

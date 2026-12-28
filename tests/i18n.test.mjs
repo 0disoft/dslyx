@@ -260,3 +260,38 @@ test("failed language setup preserves its cause and attempts every rollback", ()
   );
   assert.deepEqual(host.getLocale(), before);
 });
+
+test("a failed post-registration lookup releases both current and earlier languages", () => {
+  for (const failRemoval of [false, true]) {
+    const host = catalog();
+    const before = host.getLocale();
+    const read = host.getLocale;
+    const add = host.addLanguage;
+    const lookup = new Error("catalog unavailable");
+    const rollback = new Error("release failed");
+    let unavailable = false;
+    host.getLocale = () => {
+      if (unavailable) throw lookup;
+      return read();
+    };
+    host.addLanguage = (item) => {
+      const remove = add(item);
+      if (item.id !== "hi") return remove;
+      unavailable = true;
+      return () => {
+        remove();
+        if (failRemoval) throw rollback;
+      };
+    };
+    assert.throws(
+      () => createI18n({ pluginId: "lookup", host, registerLanguages: true }),
+      (error) => {
+        if (!failRemoval) return error === lookup;
+        assert.equal(error.cause, lookup);
+        assert.deepEqual(error.errors, [lookup, rollback]);
+        return true;
+      },
+    );
+    assert.deepEqual(read(), before);
+  }
+});
