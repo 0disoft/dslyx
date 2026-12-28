@@ -1,0 +1,112 @@
+import { basename, dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+const template = (name) => readFileSync(join(root, "templates", name + ".mjs"), "utf8");
+const json = (value) => JSON.stringify(value, null, 2) + "\n";
+const layouts = ["settings", "list", "custom"];
+const stat = (file) => lstatSync(file, { throwIfNoEntry: false });
+
+function project(name, feature) {
+  if (!/^dsh-[a-z0-9][a-z0-9-]*$/.test(name) || name.length > 100)
+    throw Error("Use a directory named dsh-<lowercase-name>.");
+  return {
+    "package.json": json({
+      name,
+      version: "0.1.0",
+      private: true,
+      type: "module",
+      exports: { ".": "./index.js", "./client": "./lib/client.js", "./package.json": "./package.json" },
+      dsh: {
+        manifestVersion: 1,
+        bundle: { patch: "./cordis.patch.yml" },
+        client: { platform: "web", inject: ["@deepseek-ai/dsh-client-ui-settings"] },
+      },
+      scripts: { build: "node build.mjs" },
+      devDependencies: { esbuild: "0.25.12" },
+    }),
+    "cordis.patch.yml": "- insert:\n    - id: " + name + "\n      name: " + name + "\n",
+    "index.js": 'export const name = "' + name + '";\nexport function apply() {}\n',
+    "client.mjs": template("client").replace("FEATURE", feature).replace("PACKAGE_NAME", name),
+    "build.mjs": template("build"),
+    ".gitignore": "node_modules/\nlib/\n",
+  };
+}
+
+async function featureFiles(feature) {
+  if (feature === "check") return { "dslyx.json": json({ locales: ["en", "zh"] }) };
+  const { build } = await import("esbuild");
+  const result = await build({
+    absWorkingDir: root,
+    stdin: { contents: "export { " + feature + ' } from "./src/starter.mjs";', resolveDir: root },
+    bundle: true,
+    format: "esm",
+    write: false,
+    minify: true,
+  });
+  const files = { ["dslyx/vendor/" + feature + ".mjs"]: result.outputFiles[0].text };
+  if (feature === "language") {
+    files["dslyx/vendor/language.d.mts"] =
+      `export function language(ctx: unknown, React: unknown, id: string, messages?: Record<string, Record<string, string>>): {
+  store: { t(key: string): string; setLanguage(locale: string): void };
+  LanguagePicker: (props: { store: unknown; label?: string }) => import("react").ReactElement;
+  useLanguage(store: unknown): { preference: string; locale: string; source: string };
+};
+`;
+    return files;
+  }
+  files["dslyx/" + feature + ".mjs"] = template(feature);
+  files["dslyx/" + feature + ".d.mts"] =
+    "export function mount(ctx: unknown, React: unknown, id: string): void;\n";
+  return files;
+}
+
+// Never follow links below the project boundary, including dangling links.
+function classify(dir, file, content) {
+  let path = dir;
+  for (const part of file.split("/").slice(0, -1)) {
+    path = join(path, part);
+    const meta = stat(path);
+    if (meta && !meta.isDirectory()) throw Error("Unsafe directory: " + path);
+  }
+  const target = join(dir, file);
+  const meta = stat(target);
+  if (!meta) return "create";
+  if (meta.isFile() && readFileSync(target, "utf8") === content) return "unchanged";
+  return "conflict";
+}
+
+export async function scaffold(command, directory, feature, write = false) {
+  if (!["create", "add"].includes(command)) throw Error("Unknown scaffold command");
+  const fresh = command === "create";
+  if (!(fresh ? layouts : [...layouts, "language", "check"]).includes(feature))
+    throw Error("Invalid feature: " + feature);
+  const dir = resolve(directory);
+  const existing = stat(dir);
+  if (existing && !existing.isDirectory()) throw Error("Expected a project directory");
+  if (!fresh && !stat(join(dir, "package.json"))?.isFile()) throw Error("Missing project package.json");
+  const files = { ...(fresh ? project(basename(dir), feature) : {}), ...(await featureFiles(feature)) };
+  const changes = Object.entries(files).map(([file, content]) => ({
+    file,
+    status: classify(dir, file, content),
+  }));
+  if (fresh && existing && readdirSync(dir).length && changes.some((c) => c.status === "create"))
+    throw Error("Use an empty directory for create or use add for existing projects.");
+  const blocked = changes.some((c) => c.status === "conflict");
+  if (write && !blocked) {
+    for (const { file, status } of changes) {
+      if (status !== "create") continue;
+      const path = join(dir, file);
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, files[file], { flag: "wx" });
+    }
+  }
+  return {
+    dir,
+    feature,
+    changes,
+    blocked,
+    written: write && !blocked ? changes.filter((c) => c.status === "create").length : 0,
+  };
+}

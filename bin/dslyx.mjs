@@ -1,12 +1,46 @@
 #!/usr/bin/env node
+import { parseArgs } from "node:util";
 import { resolve } from "node:path";
 
 const args = process.argv.slice(2);
 const json = args.includes("--json");
-const usage = "Usage: dslyx check [directory] [--json] | dslyx dev [entry.jsx] [--port 5173]";
+const usage =
+  "Usage: dslyx check [directory] [--json] | dslyx dev [entry.jsx] [--port 5173]\n" +
+  "  dslyx create dsh-name --template settings|list|custom [--dry-run] [--json]\n" +
+  "  dslyx add [directory] --feature check|language|settings|list|custom [--write] [--json]";
 try {
   if (args.includes("--help") || args.includes("-h")) console.log(usage);
-  else if (args[0] === "dev") {
+  else if (["create", "add"].includes(args[0])) {
+    const fresh = args[0] === "create";
+    const option = fresh ? "template" : "feature";
+    const { values, positionals } = parseArgs({
+      args: args.slice(1),
+      allowPositionals: true,
+      options: {
+        [option]: { type: "string", multiple: true },
+        [fresh ? "dry-run" : "write"]: { type: "boolean" },
+        json: { type: "boolean" },
+      },
+    });
+    if (positionals.length > 1 || (fresh && !positionals[0]) || values[option]?.length !== 1)
+      throw Error(usage);
+    const { scaffold } = await import("../src/scaffold.mjs");
+    const write = fresh ? !values["dry-run"] : Boolean(values.write);
+    const result = await scaffold(args[0], positionals[0] ?? ".", values[option][0], write);
+    if (json) console.log(JSON.stringify(result, null, 2));
+    else {
+      console.log(result.dir);
+      for (const { file, status } of result.changes) console.log(status, file);
+      console.log(
+        result.blocked
+          ? "Conflict. No files written."
+          : write
+            ? result.written + " files written."
+            : "Preview only. No files written.",
+      );
+    }
+    if (result.blocked) process.exitCode = 1;
+  } else if (args[0] === "dev") {
     const options = {};
     for (let i = 1; i < args.length; i++) {
       if (args[i] === "--port" && /^\d+$/.test(args[i + 1])) options.port = Number(args[++i]);

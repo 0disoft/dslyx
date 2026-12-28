@@ -1,0 +1,95 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
+import { generate } from "./control.mjs";
+import { runWeb } from "./host.mjs";
+
+const root = mkdtempSync(join(homedir(), ".dslyx-starters-"));
+function cli(...args) {
+  return JSON.parse(execFileSync(process.execPath, [resolve("bin/dslyx.mjs"), ...args, "--json"]));
+}
+try {
+  const dirs = [];
+  for (const layout of ["settings", "list", "custom"]) {
+    const cwd = join(root, "dsh-" + layout);
+    const args = ["create", cwd, "--template", layout];
+    assert.ok(cli(...args).written);
+    execFileSync("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund"], { cwd });
+    execFileSync("npm", ["run", "build"], { cwd });
+    assert.equal(cli(...args).written, 0);
+    dirs.push(cwd);
+  }
+  const { cwd, run } = generate(root);
+  const args = ["add", cwd, "--feature", "settings"];
+  assert.equal(cli(...args).written, 0);
+  assert.equal(cli(...args, "--write").written, 3);
+  assert.equal(cli(...args, "--write").written, 0);
+  const entry = join(cwd, "src/client/index.tsx");
+  const source = readFileSync(entry, "utf8");
+  const start = "export function apply(ctx: any): void {";
+  assert.ok(source.includes(start));
+  writeFileSync(
+    entry,
+    'import * as React from "react";\nimport { mount } from "../../dslyx/settings.mjs";\n' +
+      source.replace(start, start + "\n  mount(ctx, React, NAME);"),
+  );
+  const pkg = join(cwd, "package.json");
+  const meta = JSON.parse(readFileSync(pkg));
+  meta.dsh.client.inject = ["@deepseek-ai/dsh-client-ui-settings"];
+  writeFileSync(pkg, JSON.stringify(meta, null, 2));
+  const test = join(cwd, "tests/client.test.ts");
+  writeFileSync(
+    test,
+    readFileSync(test, "utf8")
+      .replace(
+        "locale: {",
+        `locale: {
+      getLocale() {
+        return { active: "en" };
+      },
+      subscribe() {
+        return () => {};
+      },`,
+      )
+      .replace(
+        'expect(ctx.slots).toContain("main");',
+        'expect(ctx.slots).toContain("main");\n    expect(ctx.slots).toContain("settings.section");',
+      ),
+  );
+  run("npm", ["run", "verify"]);
+  dirs.push(cwd);
+  console.log("Three standalone builds and create-dsh-kit verify passed");
+  for (const [index, path] of process.argv.slice(2).entries()) {
+    console.log(
+      await runWeb(resolve(path), join(root, "host-" + index), {
+        prepare: () => dirs,
+        async run({ page, button, names }) {
+          await button("Account menu").click();
+          await page.getByRole("menuitem", { name: /^Settings/ }).click();
+          const dialog = page.getByRole("dialog", { name: "Settings" });
+          for (const name of names) {
+            await dialog.getByText(name, { exact: true }).first().click();
+            await dialog.getByRole("heading", { name, exact: true }).waitFor();
+            if (name === "dsh-list") {
+              await button("Sample B").click();
+              await dialog.getByText("Synthetic request · 404", { exact: true }).waitFor();
+            } else if (name === "dsh-custom") {
+              await dialog.getByLabel("Draft").fill("Example");
+            } else {
+              await dialog.getByRole("checkbox", { name: "Enabled" }).check();
+              await dialog.getByRole("tab", { name: "Advanced" }).click();
+              await dialog.getByLabel("Limit").fill("8");
+              await dialog.getByLabel("Language", { exact: true }).selectOption("ko");
+              await dialog.getByRole("tab", { name: "고급" }).waitFor();
+            }
+          }
+          return { names };
+        },
+      }),
+    );
+  }
+} finally {
+  rmSync(root, { recursive: true, force: true });
+}

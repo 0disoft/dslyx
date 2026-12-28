@@ -2,7 +2,34 @@
 
 A toolkit in development for multilingual settings pages in DeepSeek Harness plugins.
 
-Stage 8 adds browser regression checks and a GitHub Actions workflow for the Playground. The checker and client modules are available from this checkout. No npm release has been published.
+Stage 9 adds standalone starters and incremental adoption for existing plugins. The checker and client modules are available from this checkout. No npm release has been published.
+
+## Start a plugin
+
+Run these commands from the checkout with Node 26. Choose `settings` for categories and search, `list` for selectable rows and details, or `custom` for a component with its own layout.
+
+```sh
+npm ci --ignore-scripts
+node bin/dslyx.mjs create ../dsh-demo --template settings
+cd ../dsh-demo
+npm install --ignore-scripts
+npm run build
+```
+
+The starter includes a local browser runtime and uses the shell's React. Its example fields are temporary. Connect your own storage before using them for real preferences.
+
+## Adopt one feature
+
+From the dslyx checkout, preview the file plan before writing it.
+
+```sh
+node bin/dslyx.mjs add ../dsh-existing --feature settings
+node bin/dslyx.mjs add ../dsh-existing --feature settings --write
+```
+
+Choose `check`, `language`, `settings`, `list` or `custom`. Conflicts block all planned writes. Existing client code and package metadata stay untouched. For a panel, import `mount` from the generated module and call `mount(ctx, React, NAME)` inside the client’s `apply`. Supply the slots and locale services and include the settings UI plugin in the client manifest.
+
+[Integration steps and measurements](docs/starters.ko.md) · [Executable create-dsh-kit example](scripts/starters.mjs)
 
 ## Preview a settings panel
 
