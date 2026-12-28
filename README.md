@@ -2,7 +2,21 @@
 
 A toolkit in development for multilingual settings pages in DeepSeek Harness plugins.
 
-Stage 1 provides comparison fixtures and a browser compatibility test. No CLI or runtime has been published.
+Stage 2 adds a read-only translation checker to the Stage 1 fixtures. The CLI is available from this checkout. No npm release has been published.
+
+## Check a plugin
+
+Run from the dslyx checkout with Node 26.
+
+```sh
+npm ci --ignore-scripts
+npm run check -- /path/to/plugin
+node bin/dslyx.mjs check /path/to/plugin --json
+```
+
+The package binary is named `dslyx`. The target defaults to the current directory. The checker parses source and JSON without executing the plugin. Exit codes are 0 for no confirmed errors (warnings possible), 1 for translation errors and 2 for invalid input or execution failure. Use the direct Node command for clean JSON in CI.
+
+[Checker inputs, configuration, limitations and evidence (Korean)](docs/check.ko.md)
 
 ## Reproduce the baseline
 
@@ -19,6 +33,6 @@ npm run baseline -- "$hosts/alpha/node_modules/.bin/dsh" "$hosts/rc/node_modules
 
 You can also pass an existing CLI path such as `"$(command -v dsh)"`. Use only trusted executables. The runner creates temporary profiles under a fresh home directory, starts loopback web servers, opens headless Chrome and removes the profiles on completion. The two CLI installations remain available for subsequent runs.
 
-The negative control is expected to pass the upstream verification command. A future dslyx checker should reject it. The manual JavaScript fixture holds settings in memory. The host-only fixture records its lifecycle in the scratch directory.
+The negative control is expected to pass the upstream verification command. The checker rejects it in the generated-project integration test. The manual JavaScript fixture holds settings in memory. The host-only fixture records its lifecycle in the scratch directory.
 
 [Stage 1 results](docs/baseline.ko.md) · [Roadmap](docs/roadmap.ko.md)

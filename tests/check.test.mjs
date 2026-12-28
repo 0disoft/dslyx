@@ -1,0 +1,218 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { missingTitle } from "../scripts/control.mjs";
+import { check } from "../src/check.mjs";
+
+function project(t, files = {}) {
+  const root = mkdtempSync(join(tmpdir(), "dslyx-check-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  for (const [name, value] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, name)), { recursive: true });
+    writeFileSync(join(root, name), typeof value === "string" ? value : JSON.stringify(value));
+  }
+  return root;
+}
+function cli(root, ...flags) {
+  return spawnSync(process.execPath, [resolve("bin/dslyx.mjs"), "check", root, ...flags], {
+    encoding: "utf8",
+  });
+}
+function snapshot(dir) {
+  return readdirSync(dir, { withFileTypes: true, recursive: true }).map((entry) => {
+    const path = join(entry.parentPath, entry.name);
+    return [path, entry.isFile() && readFileSync(path)];
+  });
+}
+
+test("0.1.4 generated controls are checked at the TSX call without writing the project", (t) => {
+  const root = project(t);
+  execFileSync(
+    process.execPath,
+    [resolve("node_modules/create-dsh-kit/index.mjs"), "dsh-fixture", "--author", "dslyx", "--yes"],
+    { cwd: root },
+  );
+  const dir = join(root, "dsh-fixture");
+  const normal = snapshot(dir);
+  const success = cli(dir, "--json");
+  assert.equal(success.status, 0, success.stdout);
+  assert.deepEqual(JSON.parse(success.stdout), {
+    errors: 0,
+    warnings: 0,
+    calls: 3,
+    allowed: 0,
+    diagnostics: [],
+  });
+  assert.deepEqual(snapshot(dir), normal);
+  const path = join(dir, "src/client/index.tsx");
+  const source = missingTitle(readFileSync(path, "utf8"));
+  writeFileSync(path, source);
+  const negative = snapshot(dir);
+  const result = cli(dir, "--json");
+  assert.equal(result.status, 1);
+  const { diagnostics } = JSON.parse(result.stdout);
+  assert.deepEqual(
+    diagnostics.map((d) => d.locale),
+    ["en", "zh"],
+  );
+  for (const d of diagnostics) {
+    assert.equal(d.file, "src/client/index.tsx");
+    assert.equal(d.code, "missing-key");
+    assert.equal(d.key, "missing.title");
+    assert.ok(
+      source
+        .split("\n")
+        [d.line - 1].slice(d.column - 1)
+        .startsWith('t("missing.title")'),
+    );
+    assert.match(d.fix, /missing.title/);
+  }
+  const text = cli(dir);
+  assert.equal(text.status, 1);
+  assert.ok(text.stdout.includes("src/client/index.tsx:" + diagnostics[0].line));
+  assert.match(text.stdout, /missing.title/);
+  assert.deepEqual(snapshot(dir), negative);
+});
+
+test("nested and flat dictionaries, literal aliases and both register overloads", (t) => {
+  const dir = project(t, {
+    "src/page.ts": `
+      const key = 'menu.title' as const;
+      const en = { menu: { title: "Hi {name}" } };
+      ctx.locale!.register("view", { en });
+      ctx.locale.register("view", "ko", { "menu.title": "안녕 {name}" });
+      const tr = ctx.locale.bind("view");
+      tr(key, { name: "test" }); ctx.locale.bind("view")("menu.title", {name});
+      // t("ignored")
+    `,
+    "client.js": 't("menu.title").replace("{name}", "Ada")',
+    "dist/output.js": 't("unrelated")',
+    "node_modules/plugin/index.js": 't("unrelated")',
+  });
+  const result = check(dir);
+  assert.equal(result.calls, 3);
+  assert.deepEqual(result.diagnostics, []);
+});
+
+test("metadata cannot satisfy a UI call, and UI cannot supply missing metadata", (t) => {
+  const dir = project(t, {
+    "locale/en.json": { meta: { title: "X", description: "Desc" }, ui: { menu: { title: "Open" } } },
+    "locale/ko.json": { meta: { title: "제목" }, ui: { "menu.title": "열기" } },
+    "index.js": 't("meta.title"); t("menu.title")',
+  });
+  const { diagnostics } = check(dir);
+  assert.deepEqual(diagnostics.map((d) => [d.key, d.locale]).sort(), [
+    ["meta.description", "ko"],
+    ["meta.title", "en"],
+    ["meta.title", "ko"],
+  ]);
+});
+
+test("fallback is explicit, transitive and cannot hide missing or empty keys", (t) => {
+  const dir = project(t, {
+    "a.ts": 'locale.register("demo", { en: { a: "A" }, ko: {} }); t("a")',
+  });
+  assert.equal(check(dir).errors, 1);
+  writeFileSync(join(dir, "dslyx.json"), '{"fallback":{"ko":"ja","ja":"en"}}');
+  assert.deepEqual(check(dir).diagnostics, []);
+  writeFileSync(join(dir, "b.js"), 't("unknown")');
+  assert.equal(check(dir).errors, 3);
+  writeFileSync(join(dir, "b.js"), 'locale.register("demo","ko",{a:" "})');
+  assert.equal(check(dir).errors, 1);
+});
+
+test("placeholder names, literal argument objects and dynamic arguments", (t) => {
+  const dir = project(t, {
+    "a.js": `locale.register("x",{en:{hi:"{name} {n}"},ko:{hi:"{n} {who}"}});
+      t("hi",{name}); t("hi", values);
+      t("hi").replace("{name}", name).replaceAll("{n}", n);`,
+  });
+  assert.deepEqual(
+    check(dir).diagnostics.map((d) => d.code),
+    ["placeholder-mismatch", "missing-argument", "unverified-arguments"],
+  );
+});
+
+test("dynamic calls stay unverified unless explicitly allowed and parameter shadows const", (t) => {
+  const dir = project(t, {
+    "a.js": `const key="known"; locale.register("x",{en:{known:"Ok"}});
+      t(key); t(model.key); function render(key) { t(key); }`,
+    "dslyx.json": { allowDynamic: ["model.key"] },
+  });
+  const result = check(dir);
+  assert.equal(result.errors, 0);
+  assert.equal(result.allowed, 1);
+  assert.deepEqual(
+    result.diagnostics.map((d) => [d.code, d.key]),
+    [["dynamic-key", "key"]],
+  );
+});
+
+test("a spread or unresolved import does not prove a key is missing", (t) => {
+  const dir = project(t, {
+    "a.ts": 'import { base } from "./data"; locale.register("a",{en:{...base}}); t("key")',
+  });
+  const result = check(dir);
+  assert.equal(result.errors, 0);
+  assert.equal(result.warnings, 2);
+});
+
+test("a matching key in another namespace cannot mask a missing translation", (t) => {
+  const dir = project(t, {
+    "a.js": `locale.register("x",{en:{hello:"X"}}); locale.register("y",{en:{}});
+      locale.bind("y")("hello"); t("hello");`,
+  });
+  assert.deepEqual(
+    check(dir)
+      .diagnostics.map((d) => d.code)
+      .sort(),
+    ["ambiguous-namespace", "missing-key"],
+  );
+});
+
+test("invalid fallback, syntax and JSON fail closed without executing code", (t) => {
+  const dir = project(t, { "dslyx.json": { fallback: { en: "ko", ko: "en" } } });
+  const result = cli(dir, "--json");
+  assert.equal(result.status, 2);
+  assert.match(JSON.parse(result.stdout).error, /cycle/);
+  assert.throws(() => check(project(t, { "locale/en.json": "{" })), /en.json/);
+  assert.throws(() => check(project(t, { "bad.ts": "const =" })), /bad.ts/);
+  assert.equal(check(project(t, { "a.js": 'throw Error("must not execute")' })).warnings, 1);
+});
+
+test("plain JSON dictionaries need no meta block and configured languages are checked", (t) => {
+  const dir = project(t, {
+    "locale/en.json": { menu: { title: "Hello" } },
+    "dslyx.json": { locales: ["en", "ko"] },
+    "page.jsx": 'const page = <p>{t("menu.title")}</p>',
+  });
+  const result = check(dir);
+  assert.deepEqual(
+    result.diagnostics.map((d) => [d.locale, d.key]),
+    [["ko", "menu.title"]],
+  );
+});
+
+test("metadata-only files do not turn unresolved registrations into missing UI keys", (t) => {
+  const dir = project(t, {
+    "locale/en.json": { meta: { title: "X", description: "Desc" } },
+    "page.ts": 'import {dict} from "./dict"; ctx.locale!.register("x", dict); t("title")',
+  });
+  assert.equal(check(dir).errors, 0);
+  assert.ok(check(dir).warnings > 0);
+});
+
+test("empty metadata requires both fields, and duplicate flattened keys are reported", (t) => {
+  const root = project(t, {
+    "locale/en.json": { meta: {}, ui: { a: { b: "B" }, "a.b": "duplicate" } },
+  });
+  assert.deepEqual(
+    check(root)
+      .diagnostics.map((d) => d.key)
+      .sort(),
+    ["a.b", "meta.description", "meta.title"],
+  );
+});
