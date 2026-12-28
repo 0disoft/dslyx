@@ -1,0 +1,25 @@
+# dslyx API · 0.1.0-rc.1
+
+ES modules, Node 26 for the CLI. Browser modules use the React instance supplied by the DSH shell. The Playground installs a separate React runtime for local use.
+
+## Commands
+
+|Command|Behavior|
+|---|---|
+|`dslyx create dsh-name --template settings`|Create a private plugin with two fields backed by the host Config form. Use `list` or `custom` for temporary UI examples. Pass `--dry-run` to preview.|
+|`dslyx add [dir] --feature language`|Plan one feature. Choose check, language, settings, list or custom. Pass `--write` to create missing files. A different file blocks all planned writes. No existing entry points are edited.|
+|`dslyx check [dir] --json`|Read source and locale files without executing the plugin. Inspect errors, warnings, calls, allowed and diagnostics. Dynamic calls may require runtime verification.|
+|`dslyx dev [entry.jsx] --port 5173`|Start the loopback Playground. Supply a trusted default React export to replace the sample. Stop with Ctrl+C.|
+
+The first three commands accept `--json`. Exit 0 means success with possible warnings, 1 indicates a conflict or a confirmed check error, and 2 indicates invalid input or an execution error.
+
+## Browser modules
+
+- `dslyx/i18n` exports `languages`, `common` and `createI18n({ pluginId, host, messages })`. Use a stable ID, the locale service and dictionaries keyed by language. Call `t(id, params)`, `setLanguage(id)` or `setLanguage("auto")`. Read `getSnapshot()` and unsubscribe with the function returned by `subscribe(listener)`. Use `ctx.effect(() => store.dispose)` to release the store.
+- `dslyx/pages` exports `definePages(pages)`, `visibleCategories(page, flags)`, `searchItems(categories, query, translate)` and `moveIndex(key, index, count)`. Invalid IDs or duplicate item IDs on one page throw. Each page has an ID, label and categories with their own IDs, labels and items.
+- `dslyx/react` provides three factories taking React. `createLanguageUI` returns LanguagePicker and useLanguage. `createSettingsUI` returns SettingsPage and registerPages. `createFormUI` returns Field, Review and useEditor. Pass the same store to controls and their containing page.
+- `dslyx/settings` exports `createEditor({ form, fields, mode })`. Use `ctx.configForms.get(entryId)` with staged or immediate mode. Call `set(id, value)`, `unset(id)` to inherit, `await save()` to obtain a boolean, or `discard()`. Review a conflicting revision before calling `rebase(reviewedRevision)`. Observe via getSnapshot and subscribe. Dispose on teardown. For other storage use `callbackForm(initial, write)` with a ready snapshot and an atomic `write(ops, revision)` returning `{ ok, snapshot }`.
+- `dslyx/host` exports `registerSurfaces(ctx, { id, label, settings, sidebar, composer })` and `listen(ctx, target, type, callback)`. Supply at least one surface. The context owns cleanup.
+- `dslyx/tsdown` exports `clientDeps` for browser builds. Merge the bundle rules into the client config while retaining the DSH loader wrapper.
+
+See the [generated settings adapter](../templates/persistent.mjs), [host schema](../templates/config.mjs) and [integration guide](integration.ko.md).

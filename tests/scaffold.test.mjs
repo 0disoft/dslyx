@@ -89,3 +89,28 @@ test("language-only integration follows the host and releases its subscription",
   dispose();
   assert.equal(released, true);
 });
+
+test("only a new settings project owns the host schema and configForms injection", async (t) => {
+  const base = repo(t);
+  for (const layout of ["settings", "list", "custom"]) {
+    const dir = join(base, "dsh-" + layout);
+    await scaffold("create", dir, layout, true);
+    const read = (file) => readFileSync(join(dir, file), "utf8");
+    const ownsSchema = layout === "settings";
+    assert.equal(read("client.mjs").includes('"configForms"'), ownsSchema);
+    assert.equal(read("index.js").includes("export const Config"), ownsSchema);
+    assert.equal(
+      Boolean(JSON.parse(read("package.json")).dependencies?.["@deepseek-ai/schemastery"]),
+      ownsSchema,
+    );
+    assert.equal(cli("check", dir).warnings, 0);
+    writeFileSync(join(dir, "locale/ko.json"), '{"meta":{"title":"테스트"}}');
+    assert.throws(
+      () => cli("check", dir),
+      (error) => error.status === 1,
+    );
+  }
+  await scaffold("add", base, "settings", true);
+  assert.ok(!existsSync(join(base, "index.js")));
+  assert.ok(!readFileSync(join(base, "dslyx/settings.mjs"), "utf8").includes("persistent"));
+});

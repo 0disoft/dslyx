@@ -17,7 +17,7 @@ async function until(read, label) {
 }
 
 export async function runWeb(cli, dir, scenario) {
-  mkdirSync(dir);
+  if (!scenario.resume) mkdirSync(dir);
   const trace = join(dir, "trace");
   const env = {
     PATH: process.env.PATH,
@@ -27,7 +27,7 @@ export async function runWeb(cli, dir, scenario) {
     LANG: "en_US.UTF-8",
   };
   const opts = { cwd: dir, env };
-  execFileSync(cli, ["web", "--dump-config"], { ...opts, stdio: "ignore" });
+  if (!scenario.resume) execFileSync(cli, ["web", "--dump-config"], { ...opts, stdio: "ignore" });
   const profile = join(env.DSH_HOME, "profiles/web");
   const file = join(profile, "package.json");
   const manifest = JSON.parse(readFileSync(file));
@@ -77,7 +77,7 @@ export async function runWeb(cli, dir, scenario) {
     page.on("pageerror", (e) => errors.push(e.message.slice(0, 180)));
     await page.goto(url, { waitUntil: "domcontentloaded" });
     const button = (name) => page.getByRole("button", { name, exact: true });
-    await button("Continue").click();
+    if (!scenario.resume) await button("Continue").click();
     await page.getByText("Get started", { exact: true }).waitFor();
     await page.keyboard.press("Escape");
     const result = await scenario.run({ page, button, profile, names, trace, errors });

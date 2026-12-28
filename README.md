@@ -2,7 +2,25 @@
 
 A toolkit in development for multilingual settings pages in DeepSeek Harness plugins.
 
-Stage 9 adds standalone starters and incremental adoption for existing plugins. The checker and client modules are available from this checkout. No npm release has been published.
+Version 0.1.0-rc.1 is a private Linux-tested candidate. Windows and macOS checks are pending. No npm release has been published.
+
+[API reference](docs/api.md) · [Agent examples](docs/agent-examples.md) · [Support matrix and recovery guide](docs/release.ko.md) · [License review](NOTICE.md)
+
+## Try the local archive
+
+In an empty project with the trusted archive and Node 26, run the following commands.
+
+```sh
+npm init -y
+npm install --save-dev --ignore-scripts ./dslyx-0.1.0-rc.1.tgz
+npm exec --offline -- dslyx create dsh-demo --template settings
+npm exec --offline -- dslyx check dsh-demo
+cd dsh-demo
+npm install --ignore-scripts
+npm run build
+```
+
+To produce the tested archive from a checkout, install dependencies and run `npm run test:package`. Pass trusted DSH CLI paths after `--` to include host persistence and removal. Find the archive and integrity record under `artifacts/release/`.
 
 ## Start a plugin
 
@@ -16,7 +34,7 @@ npm install --ignore-scripts
 npm run build
 ```
 
-The starter includes a local browser runtime and uses the shell's React. Its example fields are temporary. Connect your own storage before using them for real preferences.
+The starter includes a local browser runtime and uses the shell's React. New settings projects use the DSH Config form for enabled and limit. Keep index.js and dslyx/settings.mjs in sync. The list and custom examples use temporary state.
 
 ## Adopt one feature
 

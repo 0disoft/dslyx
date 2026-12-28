@@ -1,0 +1,153 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
+import {
+  mkdirSync,
+  copyFileSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+  rmSync,
+  unlinkSync,
+} from "node:fs";
+import { join, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { createInterface } from "node:readline";
+import { runWeb } from "./host.mjs";
+
+const root = mkdtempSync(join(tmpdir(), "dslyx package "));
+const node = (cwd, ...args) =>
+  execFileSync(process.execPath, args, { cwd, encoding: "utf8", timeout: 180000 });
+const npm = (cwd, ...args) =>
+  node(cwd, process.env.npm_execpath, ...args, "--ignore-scripts", "--no-audit", "--no-fund");
+const cli = join(root, "node_modules/dslyx/bin/dslyx.mjs");
+const plugin = join(root, "dsh-persistence");
+const name = "dsh-persistence";
+async function preview() {
+  const child = spawn(process.execPath, [cli, "dev", "--port", "0"], {
+    cwd: root,
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  const exited = once(child, "exit");
+  try {
+    const lines = createInterface({ input: child.stdout });
+    const [line] = await Promise.race([
+      once(lines, "line", { signal: AbortSignal.timeout(15000) }),
+      exited.then(() => {
+        throw Error("Playground exited");
+      }),
+    ]);
+    const url = line.match(/http:\/\/127\.0\.0\.1:\d+\//)[0];
+    for (const file of ["shell.js", "preview.js"]) {
+      const response = await fetch(url + file);
+      assert.equal(response.status, 200);
+      assert.ok((await response.text()).length > 10000);
+    }
+  } finally {
+    child.kill();
+    await exited;
+  }
+}
+
+async function lifecycle(host, dir) {
+  for (const phase of ["save", "restart", "remove"]) {
+    console.log(host, phase);
+    await runWeb(host, dir, {
+      resume: phase !== "save",
+      prepare: () => (phase === "save" ? [plugin] : []),
+      async run({ page, button }) {
+        await button("Account menu").click();
+        await page.getByRole("menuitem", { name: /^Settings/ }).click();
+        const dialog = page.getByRole("dialog", { name: "Settings" });
+        const entry = dialog.getByText(name, { exact: true });
+        await dialog.waitFor();
+        if (phase === "remove") {
+          assert.equal(await entry.count(), 0);
+          return;
+        }
+        await entry.first().click();
+        const panel = dialog.locator(".dslyx-page");
+        await panel.getByRole("tab", { name: "Advanced" }).click();
+        const limit = panel.getByLabel("Limit", { exact: true });
+        await panel.locator('input[type="number"]:enabled').waitFor();
+        if (phase === "save") {
+          assert.equal(await limit.inputValue(), "10");
+          await limit.fill("42");
+          await button("Apply").click();
+          await button("Use inherited value · Limit").waitFor();
+          await button("Apply").waitFor({ state: "detached" });
+        } else assert.equal(await limit.inputValue(), "42");
+      },
+    });
+    if (phase === "restart") {
+      const profile = join(dir, "dsh/profiles/web");
+      const file = join(profile, "package.json");
+      const pkg = JSON.parse(readFileSync(file));
+      delete pkg.dependencies[name];
+      pkg.dsh.profile.bundles = pkg.dsh.profile.bundles.filter((id) => id !== name);
+      writeFileSync(file, JSON.stringify(pkg));
+      unlinkSync(join(profile, "node_modules", name));
+    }
+  }
+}
+try {
+  const output = JSON.parse(npm(process.cwd(), "pack", "--pack-destination", root, "--json"));
+  const pack = output.dslyx ?? output[0];
+  assert.ok(!pack.files.some((f) => /^(tests|fixtures|scripts|artifacts|node_modules)\//.test(f.path)));
+  console.log(pack.filename, pack.size, "bytes");
+  writeFileSync(join(root, "package.json"), '{"private":true}');
+  npm(root, "install", join(root, pack.filename));
+  const bin = join(root, "node_modules/.bin/dslyx" + (process.platform === "win32" ? ".cmd" : ""));
+  assert.ok(existsSync(bin));
+  assert.match(
+    node(root, process.env.npm_execpath, "exec", "--offline", "--", "dslyx", "--help"),
+    /dslyx create/,
+  );
+  node(
+    root,
+    "--input-type=module",
+    "-e",
+    'for(const key of ["react","host","settings","i18n","pages","tsdown"])await import("dslyx/"+key)',
+  );
+  await preview();
+  for (const layout of ["settings", "custom", "list"]) {
+    const dir = layout === "settings" ? plugin : join(root, "dsh-" + layout);
+    node(root, cli, "create", dir, "--template", layout);
+    const plan = JSON.parse(node(root, cli, "add", dir, "--feature", "language", "--json"));
+    assert.equal(plan.written, 0);
+    assert.ok(!plan.blocked);
+    const result = JSON.parse(node(root, cli, "check", dir, "--json"));
+    assert.equal(result.errors + result.warnings, 0);
+    npm(dir, "install");
+    npm(dir, "run", "build");
+    assert.ok(readFileSync(join(dir, "lib/client.js"), "utf8").includes("__ModuleLoader__"));
+  }
+  console.log("Installed package, exports, preview, checker and 3 builds passed");
+  for (const [i, path] of process.argv.slice(2).entries())
+    await lifecycle(resolve(path), join(root, "host" + i));
+  npm(root, "uninstall", "dslyx");
+  assert.ok(!existsSync(cli) && !existsSync(bin));
+  console.log("CLI removed");
+  const target = resolve("artifacts/release");
+  mkdirSync(target, { recursive: true });
+  copyFileSync(join(root, pack.filename), join(target, pack.filename));
+  writeFileSync(
+    join(target, "receipt.json"),
+    JSON.stringify(
+      {
+        filename: pack.filename,
+        integrity: pack.integrity,
+        size: pack.size,
+        platform: process.platform,
+        arch: process.arch,
+        node: process.version,
+        hosts: process.argv.slice(2).length,
+      },
+      null,
+      2,
+    ) + "\n",
+  );
+} finally {
+  rmSync(root, { recursive: true, force: true, maxRetries: 5 });
+}

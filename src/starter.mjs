@@ -1,5 +1,6 @@
+import { createEditor } from "./settings.mjs";
 import { createI18n } from "./i18n.mjs";
-import { createLanguageUI, createSettingsUI } from "./react.mjs";
+import { createFormUI, createLanguageUI, createSettingsUI } from "./react.mjs";
 import { registerSurfaces } from "./host.mjs";
 
 export function language(ctx, React, id, messages = {}) {
@@ -79,4 +80,23 @@ export function listBody(React, rows) {
 
 export function list(ctx, React, id, rows) {
   custom(ctx, React, id, listBody(React, rows));
+}
+
+export function persistent(ctx, React, id, categories) {
+  const { store } = language(ctx, React, id);
+  const editor = createEditor({
+    form: ctx.configForms.get(id),
+    fields: categories.flatMap((category) => category.items),
+  });
+  ctx.effect(() => () => editor.dispose());
+  const { Field, Review } = createFormUI(React);
+  createSettingsUI(React).registerPages(ctx, {
+    pages: [{ id, label: id, categories }],
+    store,
+    options: () => ({
+      renderItem: ({ item, controlId }) =>
+        React.createElement(Field, { editor, store, id: item.id, controlId }),
+      actions: () => React.createElement(Review, { editor, store }),
+    }),
+  });
 }

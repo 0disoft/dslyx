@@ -11,7 +11,10 @@ const stat = (file) => lstatSync(file, { throwIfNoEntry: false });
 function project(name, feature) {
   if (!/^dsh-[a-z0-9][a-z0-9-]*$/.test(name) || name.length > 100)
     throw Error("Use a directory named dsh-<lowercase-name>.");
+  const persistent = feature === "settings";
   return {
+    "locale/en.json": json({ meta: { title: name, description: "Settings for " + name } }),
+    "locale/ko.json": json({ meta: { title: name, description: name + " 설정" } }),
     "package.json": json({
       name,
       version: "0.1.0",
@@ -24,22 +27,32 @@ function project(name, feature) {
         client: { platform: "web", inject: ["@deepseek-ai/dsh-client-ui-settings"] },
       },
       scripts: { build: "node build.mjs" },
+      dependencies: persistent ? { "@deepseek-ai/schemastery": "3.20.2-alpha.3" } : undefined,
       devDependencies: { esbuild: "0.25.12" },
     }),
     "cordis.patch.yml": "- insert:\n    - id: " + name + "\n      name: " + name + "\n",
-    "index.js": 'export const name = "' + name + '";\nexport function apply() {}\n',
-    "client.mjs": template("client").replace("FEATURE", feature).replace("PACKAGE_NAME", name),
+    "index.js": persistent
+      ? template("config").replace("PACKAGE_NAME", name)
+      : 'export const name = "' + name + '";\nexport function apply() {}\n',
+    "client.mjs": template("client")
+      .replace("FEATURE", feature)
+      .replace("PACKAGE_NAME", name)
+      .replace(
+        '["slots", "locale"]',
+        persistent ? '["slots", "locale", "configForms"]' : '["slots", "locale"]',
+      ),
     "build.mjs": template("build"),
     ".gitignore": "node_modules/\nlib/\n",
   };
 }
 
-async function featureFiles(feature) {
+async function featureFiles(feature, fresh) {
+  const entry = fresh && feature === "settings" ? "persistent" : feature;
   if (feature === "check") return { "dslyx.json": json({ locales: ["en", "zh"] }) };
   const { build } = await import("esbuild");
   const result = await build({
     absWorkingDir: root,
-    stdin: { contents: "export { " + feature + ' } from "./src/starter.mjs";', resolveDir: root },
+    stdin: { contents: "export { " + entry + ' } from "./src/starter.mjs";', resolveDir: root },
     bundle: true,
     format: "esm",
     write: false,
@@ -56,7 +69,7 @@ async function featureFiles(feature) {
 `;
     return files;
   }
-  files["dslyx/" + feature + ".mjs"] = template(feature);
+  files["dslyx/" + feature + ".mjs"] = template(entry);
   files["dslyx/" + feature + ".d.mts"] =
     "export function mount(ctx: unknown, React: unknown, id: string): void;\n";
   return files;
@@ -86,7 +99,10 @@ export async function scaffold(command, directory, feature, write = false) {
   const existing = stat(dir);
   if (existing && !existing.isDirectory()) throw Error("Expected a project directory");
   if (!fresh && !stat(join(dir, "package.json"))?.isFile()) throw Error("Missing project package.json");
-  const files = { ...(fresh ? project(basename(dir), feature) : {}), ...(await featureFiles(feature)) };
+  const files = {
+    ...(fresh ? project(basename(dir), feature) : {}),
+    ...(await featureFiles(feature, fresh)),
+  };
   const changes = Object.entries(files).map(([file, content]) => ({
     file,
     status: classify(dir, file, content),

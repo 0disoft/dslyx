@@ -14,17 +14,18 @@
     "test:playground": "node scripts/playground.mjs",
     "test:visual": "node scripts/visual/run.mjs",
     "test:starters": "node scripts/starters.mjs",
-    "bench:adoption": "node scripts/adoption.mjs"
+    "bench:adoption": "node scripts/adoption.mjs",
+    "test:package": "node scripts/package.mjs"
   },
   "devDependencies": {
     "create-dsh-kit": "0.1.4",
-    "playwright-core": "1.66.1",
-    "react": "19.2.3",
-    "react-dom": "19.2.3"
+    "playwright-core": "1.66.1"
   },
   "dependencies": {
     "esbuild": "0.25.12",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "react": "19.2.3",
+    "react-dom": "19.2.3"
   },
   "bin": {
     "dslyx": "bin/dslyx.mjs"
@@ -36,5 +37,23 @@
     "./settings": "./src/settings.mjs",
     "./host": "./src/host.mjs",
     "./tsdown": "./src/tsdown.mjs"
-  }
+  },
+  "version": "0.1.0-rc.1",
+  "license": "UNLICENSED",
+  "description": "Multilingual settings and project tooling for DeepSeek Harness web plugins",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/0disoft/dslyx.git"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "files": [
+    "bin",
+    "src",
+    "templates",
+    "playground",
+    "docs",
+    "NOTICE.md"
+  ]
 }

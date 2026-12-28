@@ -16,7 +16,7 @@ npm run build
 - [list](../templates/list.mjs)는 합성 데이터로 검색, 목록 선택과 상세 보기를 제공한다.
 - [custom](../templates/custom.mjs)은 언어 선택기를 유지하면서 본문을 직접 작성한다.
 
-호스트 진입점은 `index.js`, 클라이언트 소스는 `client.mjs`, 빌드 결과는 `lib/client.js`다. 호스트에서 React를 받아 사용한다. `dslyx/<유형>.mjs`에서 내용을 편집한다. `dslyx/vendor`에는 선택한 기능의 실행 코드를 포함하므로 dslyx 배포나 원본 저장소 경로에 의존하지 않는다. 각 기능을 따로 생성하면 일부 실행 코드가 중복될 수 있다. 언어 선택은 기존 언어 저장소를 사용한다. 예제 입력은 임시 상태이며 제품의 영속 저장은 [설정 편집기](settings.ko.md)를 연결해야 한다.
+호스트 진입점은 `index.js`, 클라이언트 소스는 `client.mjs`, 빌드 결과는 `lib/client.js`다. 호스트에서 React를 받아 사용한다. `dslyx/<유형>.mjs`에서 내용을 편집한다. `dslyx/vendor`에는 선택한 기능의 실행 코드를 포함하므로 dslyx 배포나 원본 저장소 경로에 의존하지 않는다. 각 기능을 따로 생성하면 일부 실행 코드가 중복될 수 있다. 언어 선택은 기존 언어 저장소를 사용한다. 10단계부터 신규 settings 프로젝트는 [호스트 저장 템플릿](../templates/persistent.mjs)을 사용한다. 기존 프로젝트에 추가한 예제의 영속 저장은 [설정 편집기](settings.ko.md)를 연결해야 한다.
 
 ## 기존 프로젝트
 
