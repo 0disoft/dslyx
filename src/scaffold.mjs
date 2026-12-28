@@ -1,3 +1,4 @@
+import { clientSource } from "../templates/client.mjs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -19,10 +20,9 @@ const json = (value) => JSON.stringify(value, null, 2) + "\n";
 const layouts = ["settings", "list", "custom"];
 const stat = (file) => lstatSync(file, { throwIfNoEntry: false });
 
-function project(name, feature) {
+function project(name, feature, persistent) {
   if (!/^dsh-[a-z0-9][a-z0-9-]*$/.test(name) || name.length > 100)
     throw Error("Use a directory named dsh-<lowercase-name>.");
-  const persistent = feature === "settings";
   return {
     "locale/en.json": json({ meta: { title: name, description: "Settings for " + name } }),
     "locale/ko.json": json({ meta: { title: name, description: name + " 설정" } }),
@@ -45,20 +45,14 @@ function project(name, feature) {
     "index.js": persistent
       ? template("config").replace("PACKAGE_NAME", name)
       : 'export const name = "' + name + '";\nexport function apply() {}\n',
-    "client.mjs": template("client")
-      .replace("FEATURE", feature)
-      .replace("PACKAGE_NAME", name)
-      .replace(
-        '["slots", "locale"]',
-        persistent ? '["slots", "locale", "configForms"]' : '["slots", "locale"]',
-      ),
+    "client.mjs": clientSource(name, feature, persistent),
     "build.mjs": (persistent ? 'import "./dslyx/settings.mjs";\n' : "") + template("build"),
     ".gitignore": "node_modules/\nlib/\n",
   };
 }
 
-async function featureFiles(feature, fresh) {
-  const entry = fresh && feature === "settings" ? "persistent" : feature;
+async function featureFiles(feature, persistent) {
+  const entry = persistent ? "persistent" : feature;
   if (feature === "check") return { "dslyx.json": json({ locales: ["en", "zh"] }) };
   const { build } = await import("esbuild");
   const result = await build({
@@ -66,7 +60,7 @@ async function featureFiles(feature, fresh) {
     stdin: {
       contents:
         "export { " +
-        (entry === "persistent" ? "persistent, validateCategories" : entry) +
+        (persistent ? "persistent, validateCategories" : entry) +
         ' } from "./src/starter.mjs";',
       resolveDir: root,
     },
@@ -121,9 +115,10 @@ export async function scaffold(command, directory, feature, write = false) {
   const existing = stat(dir);
   if (existing && !existing.isDirectory()) throw Error("Expected a project directory");
   if (!fresh && !stat(join(dir, "package.json"))?.isFile()) throw Error("Missing project package.json");
+  const persistent = fresh && feature === "settings";
   const files = {
-    ...(fresh ? project(basename(dir), feature) : {}),
-    ...(await featureFiles(feature, fresh)),
+    ...(fresh ? project(basename(dir), feature, persistent) : {}),
+    ...(await featureFiles(feature, persistent)),
   };
   const changes = Object.entries(files).map(([file, content]) => ({
     file,

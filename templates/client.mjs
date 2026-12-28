@@ -1,5 +1,8 @@
-import { mount } from "./dslyx/FEATURE.mjs";
-const name = "PACKAGE_NAME";
+export function clientSource(name, feature, persistent) {
+  const services = ["slots", "locale"];
+  if (persistent) services.push("configForms");
+  return `import { mount } from ${JSON.stringify("./dslyx/" + feature + ".mjs")};
+const name = ${JSON.stringify(name)};
 
 window.__ModuleLoader__.load({
   id: name,
@@ -7,10 +10,12 @@ window.__ModuleLoader__.load({
     const React = require("react");
     return {
       name,
-      inject: ["slots", "locale"],
+      inject: [${services.map((service) => JSON.stringify(service)).join(", ")}],
       apply(ctx) {
         mount(ctx, React, name);
       },
     };
   },
 });
+`;
+}
