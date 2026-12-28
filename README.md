@@ -52,6 +52,10 @@ Choose `check`, `language`, `settings`, `list` or `custom`. Conflicts block all 
 
 [Integration steps and measurements](docs/starters.ko.md) · [Executable create-dsh-kit example](scripts/starters.mjs) · [Natural Korean pilot](docs/pilot.ko.md)
 
+## Update generated files
+
+Preview with `node bin/dslyx.mjs update ../dsh-existing`. Add `--write` to replace verified vendor files and save a backup. Keep the feature records in `.dslyx/` with the project. User sources, edited vendor files and untracked legacy files are preserved. Use `update ../dsh-existing --restore BACKUP_ID` to review a restore before adding `--write`. See [ownership, recovery and manual comparison](docs/update.ko.md).
+
 ## Preview a settings panel
 
 ```sh

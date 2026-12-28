@@ -1,0 +1,65 @@
+# 15단계 · 생성 파일 업데이트와 복원
+
+실행 중인 dslyx의 생성 결과와 프로젝트 파일을 비교한다. 네트워크에서 새 버전을 찾거나 설치하지 않는다. 예전 CLI를 실행하면 예전 번들이 비교 대상이 될 수 있으므로 먼저 CLI 버전과 변경 목록을 확인한다.
+
+```sh
+node bin/dslyx.mjs update ../dsh-example
+node bin/dslyx.mjs update ../dsh-example --json
+node bin/dslyx.mjs update ../dsh-example --write
+```
+
+경로를 생략하면 현재 디렉터리를 사용한다. 기본 실행은 읽기 전용이다. 적용 직전에 파일을 다시 확인한다. 변경이 있으면 백업 ID를 출력한다. 같은 결과를 다시 적용하면 파일을 쓰거나 백업을 추가하지 않는다. 변경된 모듈을 사용하는 플러그인은 다시 빌드하고 [연결 상태](doctor.ko.md)를 확인한다.
+
+## 파일별 처리
+
+| 표시 | 처리 |
+|---|---|
+| update | 마지막 설치 해시와 일치하는 vendor 파일을 교체한다. |
+| record | 교체한 파일의 버전과 해시를 기능별 기록에 반영한다. |
+| unchanged | 대상과 동일해 쓰지 않는다. |
+| user | 사용자 소유다. 원본과 같아도 교체하지 않는다. |
+| modified | 관리 파일이 마지막 기록과 달라 보존한다. |
+| untracked | 생성 근거가 없어 비교만 한다. |
+| missing, unsafe | 삭제된 파일을 복구하거나 링크로 연결된 파일에 쓰지 않는다. 경로 중간의 링크는 오류로 중단한다. |
+
+새 `create`와 `add --write`는 `.dslyx/<기능>.json`에 생성 정보를 기록한다. 생성기의 `written`은 기존처럼 프로젝트 파일 수다. 기록 파일은 `changes`에 포함하고 `recordWritten`으로 구분한다. 이미 존재하던 파일은 같은 내용이어도 관리 대상으로 편입하지 않는다.
+
+- `generatedBy`는 최초 생성 CLI 버전이다. `persistent`는 신규 설정 프로젝트와 기존 프로젝트용 데모를 구분한다.
+- 파일별 `original`은 최초 생성 바이트의 SHA-256이다. `version`과 `sha256`은 마지막으로 설치한 버전과 해시다. 줄바꿈도 비교에 포함한다.
+- `dslyx/vendor/`의 생성 모듈과 그 안의 타입 선언만 관리한다. 진입점, 번역, 정의, 패키지 설정과 빌드 파일은 사용자 소유다. 업데이트 목록은 기능별 생성 결과를 기준으로 하며 초기 프로젝트 전체를 재생성하지 않는다.
+
+기능 기록은 프로젝트와 함께 버전 관리한다. 로컬 백업 폴더 `.dslyx/backups/`는 커밋과 패키지 배포에서 제외하는 편이 좋다. 기록은 로컬 변경을 구분하기 위한 자료이므로 출처를 신뢰할 수 없는 기록을 그대로 적용하지 않는다.
+
+## 복원
+
+`BACKUP_ID`를 적용 결과의 `backup` 값으로 바꾼다.
+
+```sh
+node bin/dslyx.mjs update ../dsh-example --restore BACKUP_ID
+node bin/dslyx.mjs update ../dsh-example --restore BACKUP_ID --write
+```
+
+백업에는 교체 전 파일과 기록 원본, 변경 전후 해시가 담긴 `plan.json`이 있다. 백업 ID와 계획의 해시, 각 원본의 해시를 검사한다. 적용 후 수정한 대상이 있으면 `conflict`로 복원 전체를 중단한다. 이미 복원된 파일은 건너뛴다. 실제 복원도 직전 상태를 새 백업에 남긴다.
+
+쓰기 예외가 발생하면 이번 실행에서 바꾼 파일을 역순으로 되돌린다. 도중에 다른 프로세스가 수정한 파일은 보존하고 복구가 끝나지 않은 경로를 보고한다. 강제 종료나 전원 차단에 대한 자동 복구는 지원하지 않는다. 종료 코드는 정상 0, 복원 충돌 1, 손상된 기록이나 실행 오류 2다. 일부 파일을 보존한 정상 실행도 0이므로 자동화에서는 개별 상태를 확인한다.
+
+## 기록 없는 프로젝트 비교
+
+`update --json`의 `current`와 `target`을 확인한다. 신규 설정형에서 유래한 프로젝트는 별도 빈 경로에 같은 유형을 생성해 비교한다.
+
+```sh
+scratch=$(mktemp -d)
+node bin/dslyx.mjs create "$scratch/dsh-reference" --template settings
+git diff --no-index -- ../dsh-example/dslyx "$scratch/dsh-reference/dslyx"
+```
+
+기존 프로젝트에 `add`로 붙였던 데모라면 다음과 같이 별도 비교본을 만든다.
+
+```sh
+scratch=$(mktemp -d)
+printf '{}\n' > "$scratch/package.json"
+node bin/dslyx.mjs add "$scratch" --feature settings --write
+git diff --no-index -- ../dsh-example/dslyx "$scratch/dslyx"
+```
+
+`git diff --no-index`는 차이가 있으면 종료 코드 1을 반환한다. 필요한 변경만 직접 병합한다. 비교본의 생성 기록을 원본에 복사하지 않는다.

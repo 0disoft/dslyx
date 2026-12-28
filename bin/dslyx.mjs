@@ -6,6 +6,7 @@ const args = process.argv.slice(2);
 const json = args.includes("--json");
 const usage =
   "Usage: dslyx check [directory] [--json] | dslyx dev [entry.jsx] [--port 5173]\n" +
+  "  dslyx update [directory] [--restore ID] [--write] [--json]\n" +
   "  dslyx doctor [directory] [--json]\n" +
   "  dslyx create dsh-name --template settings|list|custom [--dry-run] [--json]\n" +
   "  dslyx add [directory] --feature check|language|settings|list|custom [--write] [--json]";
@@ -36,7 +37,50 @@ try {
         result.blocked
           ? "Conflict. No files written."
           : write
-            ? result.written + " files written."
+            ? result.written +
+              " project files written." +
+              (result.recordWritten ? " Generation record saved." : "")
+            : "Preview only. No files written.",
+      );
+    }
+    if (result.blocked) process.exitCode = 1;
+  } else if (args[0] === "update") {
+    const { values, positionals } = parseArgs({
+      args: args.slice(1),
+      allowPositionals: true,
+      options: {
+        json: { type: "boolean" },
+        write: { type: "boolean" },
+        restore: { type: "string" },
+      },
+    });
+    if (positionals.length > 1 || values.restore === "") throw Error(usage);
+    const { update } = await import("../src/update.mjs");
+    const result = await update(positionals[0] ?? ".", values);
+    if (json) console.log(JSON.stringify(result, null, 2));
+    else {
+      console.log(result.dir, "dslyx", result.version);
+      for (const { file, status, current, target } of result.changes) {
+        console.log(status, file);
+        if (["untracked", "modified", "user"].includes(status) && current !== target)
+          console.log("  SHA-256", current, "→", target);
+      }
+      if (!result.changes.length || result.changes.some((c) => c.status === "untracked"))
+        console.log(
+          "No ownership record for some files. Generate a separate reference project and compare manually.",
+        );
+      if (result.backup)
+        console.log(
+          "Preview restore: dslyx update",
+          JSON.stringify(result.dir),
+          "--restore",
+          result.backup,
+        );
+      console.log(
+        result.blocked
+          ? "Restore conflict. No files written."
+          : values.write
+            ? result.written + " files written, including records."
             : "Preview only. No files written.",
       );
     }

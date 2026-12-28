@@ -1,0 +1,207 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import fs from "node:fs";
+import { join, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { syncBuiltinESMExports } from "node:module";
+import { spawnSync } from "node:child_process";
+import { scaffold } from "../src/scaffold.mjs";
+import { update } from "../src/update.mjs";
+import { digest, version } from "../src/ownership.mjs";
+
+const manifest = ".dslyx/settings.json";
+const vendor = "dslyx/vendor/settings.mjs";
+const schema = "dslyx/vendor/schema.mjs";
+const read = (dir, file) => fs.readFileSync(join(dir, file));
+const save = (dir, file, data) => fs.writeFileSync(join(dir, file), data);
+const record = (dir) => JSON.parse(read(dir, manifest).toString());
+function snapshot(dir) {
+  return fs
+    .readdirSync(dir, { recursive: true })
+    .sort()
+    .map((file) => [file, fs.statSync(join(dir, file)).isDirectory() ? null : read(dir, file)]);
+}
+function command(dir, options = [], code = 0, bin = "bin/dslyx.mjs") {
+  const result = spawnSync(process.execPath, [bin, "update", dir, ...options, "--json"], {
+    encoding: "utf8",
+  });
+  assert.equal(result.status, code, result.stdout + result.stderr);
+  return JSON.parse(result.stdout);
+}
+function root(t) {
+  const base = fs.mkdtempSync(join(tmpdir(), "dslyx update "));
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  return base;
+}
+async function earlier(t) {
+  const dir = join(root(t), "dsh-early");
+  await scaffold("create", dir, "settings", true);
+  const data = record(dir);
+  data.generatedBy = "0.1.0-rc.1";
+  for (const file of [vendor, schema]) {
+    const bytes = Buffer.concat([Buffer.from("// previous bundle\n"), read(dir, file)]);
+    save(dir, file, bytes);
+    data.files[file] = {
+      owner: "vendor",
+      original: digest(bytes),
+      sha256: digest(bytes),
+      version: data.generatedBy,
+    };
+  }
+  save(dir, manifest, JSON.stringify(data));
+  return dir;
+}
+
+test("a newer generator updates verified vendor files only and can undo the complete change", async (t) => {
+  const base = root(t);
+  const dir = join(base, "dsh-demo");
+  await scaffold("create", dir, "settings", true);
+  const original = record(dir);
+  assert.equal(original.generatedBy, version);
+  for (const [file, row] of Object.entries(original.files)) {
+    assert.equal(row.original, digest(read(dir, file)));
+    assert.equal(row.owner, file.startsWith("dslyx/vendor/") ? "vendor" : "user");
+  }
+  assert.equal(original.files["client.mjs"].owner, "user");
+  assert.equal(original.files["dslyx/definition.mjs"].owner, "user");
+  const edited = Buffer.from([0xef, 0xbb, 0xbf, 47, 47, 32, 13, 10, 255]);
+  save(dir, "dslyx/definition.mjs", edited);
+  // Build a second, independent CLI from a changed runtime, without editing the checkout.
+  const tool = join(base, "tool");
+  for (const folder of ["bin", "src", "templates"])
+    fs.cpSync(folder, join(tool, folder), { recursive: true });
+  fs.symlinkSync(resolve("node_modules"), join(tool, "node_modules"), "junction");
+  save(tool, "package.json", JSON.stringify({ version: "0.2.0-test.1", type: "module" }));
+  fs.appendFileSync(join(tool, "src/fields.mjs"), '\nconsole.info("next fixture");\n');
+  const run = (args = [], code = 0) => command(dir, args, code, join(tool, "bin/dslyx.mjs"));
+  const before = snapshot(dir);
+  const preview = run();
+  assert.deepEqual(
+    preview.changes.filter((c) => c.status === "update").map((c) => c.file),
+    [vendor, schema],
+  );
+  assert.deepEqual(snapshot(dir), before);
+  const applied = run(["--write"]);
+  assert.equal(applied.written, 3);
+  assert.equal(record(dir).files[vendor].version, "0.2.0-test.1");
+  assert.equal(record(dir).files[vendor].original, original.files[vendor].original);
+  assert.equal(record(dir).files[vendor].sha256, digest(read(dir, vendor)));
+  assert.deepEqual(read(dir, "dslyx/definition.mjs"), edited);
+  const after = snapshot(dir);
+  assert.equal(run(["--write"]).written, 0);
+  const restore = ["--restore", applied.backup];
+  assert.equal(run(restore).written, 0);
+  assert.deepEqual(snapshot(dir), after);
+  const changed = read(dir, schema);
+  save(dir, schema, "user changes");
+  const conflict = snapshot(dir);
+  assert.ok(run([...restore, "--write"], 1).blocked);
+  assert.deepEqual(snapshot(dir), conflict);
+  save(dir, schema, changed);
+  assert.equal(run([...restore, "--write"]).written, 3);
+  for (const [file, bytes] of before) if (bytes) assert.deepEqual(read(dir, file), bytes);
+  assert.equal(run([...restore, "--write"]).written, 0);
+});
+test("modified, missing and legacy files are never adopted or overwritten", async (t) => {
+  const dir = await earlier(t);
+  const custom = Buffer.from([0xff, 13, 10]);
+  save(dir, vendor, custom);
+  assert.equal(
+    (await update(dir, { write: true })).changes.find((c) => c.file === vendor).status,
+    "modified",
+  );
+  assert.deepEqual(read(dir, vendor), custom);
+  fs.rmSync(join(dir, schema));
+  assert.equal((await update(dir, { write: true })).written, 0);
+  assert.ok(!fs.existsSync(join(dir, schema)));
+  fs.rmSync(join(dir, manifest));
+  const before = snapshot(dir);
+  const plan = command(dir, ["--write"]);
+  const row = plan.changes.find((c) => c.file === vendor);
+  assert.equal(row.status, "untracked");
+  assert.notEqual(row.current, row.target);
+  assert.equal(plan.written, 0);
+  assert.deepEqual(snapshot(dir), before);
+});
+test("injected partial writes roll back multiple vendors, metadata and backup directories", async (t) => {
+  const dir = await earlier(t);
+  const before = snapshot(dir);
+  const original = fs.writeFileSync;
+  let count = 0;
+  const stub = t.mock.method(fs, "writeFileSync", (fd, data, opts) => {
+    if (typeof fd === "number" && ++count === 4) {
+      original(fd, data.slice(0, 7));
+      throw Error("disk full");
+    }
+    return original(fd, data, opts);
+  });
+  try {
+    syncBuiltinESMExports();
+    await assert.rejects(update(dir, { write: true }), /disk full/);
+  } finally {
+    stub.mock.restore();
+    syncBuiltinESMExports();
+  }
+  assert.deepEqual(snapshot(dir), before);
+  assert.equal((await update(dir, { write: true })).written, 3);
+  assert.equal((await update(dir, { write: true })).written, 0);
+});
+test("unsafe parents, edited records and corrupt backups cannot redirect writes", async (t) => {
+  const dir = await earlier(t);
+  const data = record(dir);
+  data.files["dslyx/definition.mjs"].owner = "vendor";
+  save(dir, manifest, JSON.stringify(data));
+  await assert.rejects(update(dir, { write: true }), /Invalid generation record/);
+  const clean = await earlier(t);
+  const { backup } = await update(clean, { write: true });
+  save(clean, ".dslyx/backups/" + backup + "/" + vendor, "corrupt");
+  const before = snapshot(clean);
+  await assert.rejects(update(clean, { write: true, restore: backup }), /Damaged backup/);
+  assert.deepEqual(snapshot(clean), before);
+  const outside = root(t);
+  fs.rmSync(join(clean, ".dslyx"), { recursive: true });
+  fs.symlinkSync(outside, join(clean, ".dslyx"), "junction");
+  await assert.rejects(update(clean, { write: true }), /Unsafe directory/);
+  assert.deepEqual(fs.readdirSync(outside), []);
+});
+
+test("an edit made between vendor replacements survives rollback", async (t) => {
+  const dir = await earlier(t);
+  const old = read(dir, vendor);
+  const meta = read(dir, manifest);
+  const original = fs.writeFileSync;
+  let count = 0;
+  const stub = t.mock.method(fs, "writeFileSync", (fd, data, opts) => {
+    const result = original(fd, data, opts);
+    if (typeof fd === "number" && ++count === 2) original(join(dir, schema), "concurrent edit");
+    return result;
+  });
+  try {
+    syncBuiltinESMExports();
+    await assert.rejects(update(dir, { write: true }), /File changed before update/);
+  } finally {
+    stub.mock.restore();
+    syncBuiltinESMExports();
+  }
+  assert.deepEqual(read(dir, vendor), old);
+  assert.deepEqual(read(dir, manifest), meta);
+  assert.equal(read(dir, schema).toString(), "concurrent edit");
+});
+
+test("add never claims previously existing files and add settings stays a demo", async (t) => {
+  const dir = root(t);
+  save(dir, "package.json", "{}");
+  await scaffold("add", dir, "settings", true);
+  assert.equal(record(dir).persistent, false);
+  fs.rmSync(join(dir, manifest));
+  const before = snapshot(dir);
+  assert.equal((await scaffold("add", dir, "settings", true)).written, 0);
+  assert.deepEqual(snapshot(dir), before);
+  fs.rmSync(join(dir, "dslyx/settings.d.mts"));
+  await scaffold("add", dir, "settings", true);
+  assert.deepEqual(Object.keys(record(dir).files), ["dslyx/settings.d.mts"]);
+  assert.equal(
+    (await update(dir, { write: true })).changes.find((c) => c.file === vendor).status,
+    "untracked",
+  );
+});

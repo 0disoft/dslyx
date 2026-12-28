@@ -1,7 +1,10 @@
+import { recordPath, record, digest } from "./ownership.mjs";
 import { clientSource } from "../templates/client.mjs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  linkSync,
+  renameSync,
   closeSync,
   fstatSync,
   openSync,
@@ -52,7 +55,7 @@ function project(name, feature, persistent) {
   };
 }
 
-async function featureFiles(feature, persistent) {
+export async function featureFiles(feature, persistent) {
   const entry = persistent ? "persistent" : feature;
   if (feature === "check") return { "dslyx.json": json({ locales: ["en", "zh"] }) };
   const { build } = await import("esbuild");
@@ -100,14 +103,18 @@ async function featureFiles(feature, persistent) {
 }
 
 // Never follow links below the project boundary, including dangling links.
-function classify(dir, file, content) {
+export function safePath(dir, file) {
   let path = dir;
   for (const part of file.split("/").slice(0, -1)) {
     path = join(path, part);
     const meta = stat(path);
     if (meta && !meta.isDirectory()) throw Error("Unsafe directory: " + path);
   }
-  const target = join(dir, file);
+  return join(dir, file);
+}
+
+function classify(dir, file, content) {
+  const target = safePath(dir, file);
   const meta = stat(target);
   if (!meta) return "create";
   if (meta.isFile() && readFileSync(target, "utf8") === content) return "unchanged";
@@ -139,31 +146,66 @@ export async function scaffold(command, directory, feature, write = false) {
   }));
   if (fresh && existing && readdirSync(dir).length && changes.some((c) => c.status === "create"))
     throw Error("Use an empty directory for create or use add for existing projects.");
-  const blocked = changes.some((c) => c.status === "conflict");
-  if (write && !blocked) writeChanges(dir, changes, files);
+  // An existing file without provenance must never become managed by re-running add.
+  const metadata = recordPath(feature);
+  const created = changes.filter((c) => c.status === "create");
+  const tracked =
+    created.length > 0 && (!stat(safePath(dir, metadata)) || created.length === changes.length);
+  const plan = [...changes];
+  if (tracked) {
+    files[metadata] = json(
+      record(feature, persistent, Object.fromEntries(created.map(({ file }) => [file, files[file]]))),
+    );
+    plan.push({ file: metadata, status: stat(safePath(dir, metadata)) ? "conflict" : "create" });
+  }
+  const blocked = plan.some((c) => c.status === "conflict");
+  if (write && !blocked) writeChanges(dir, plan, files);
   return {
     dir,
     feature,
-    changes,
+    changes: plan,
     blocked,
-    written: write && !blocked ? changes.filter((c) => c.status === "create").length : 0,
+    written: write && !blocked ? created.length : 0,
+    recordWritten: Boolean(write && !blocked && tracked),
   };
 }
 
-function writeChanges(dir, changes, files) {
+export function writeChanges(dir, changes, files) {
   const undo = [];
   function ensureDirectory(path) {
-    if (stat(path)) return;
+    const existing = stat(path);
+    if (existing) {
+      if (!existing.isDirectory()) throw Error("Unsafe directory: " + path);
+      return;
+    }
     if (dirname(path) !== path) ensureDirectory(dirname(path));
     mkdirSync(path);
     undo.push(() => rmdirSync(path));
   }
   try {
-    for (const { file, status } of changes) {
-      if (status !== "create") continue;
-      const path = join(dir, file);
+    for (const { file, status, backup, expected } of changes) {
+      if (status !== "create" && status !== "replace") continue;
+      const path = safePath(dir, file);
+      let mode;
+      if (status === "replace") {
+        const prior = safePath(dir, backup);
+        ensureDirectory(dirname(prior));
+        const current = stat(path);
+        if (!current?.isFile() || stat(prior) || digest(readFileSync(path)) !== expected)
+          throw Error("File changed before update: " + file);
+        mode = current.mode & 0o777;
+        renameSync(path, prior);
+        undo.push(() => {
+          safePath(dir, file);
+          if (stat(path)) throw Error("Preserved changed file: " + path + "; original: " + prior);
+          linkSync(prior, path);
+          unlinkSync(prior);
+        });
+        if (!stat(prior)?.isFile() || digest(readFileSync(prior)) !== expected)
+          throw Error("File changed during update: " + file);
+      }
       ensureDirectory(dirname(path));
-      const fd = openSync(path, "wx");
+      const fd = openSync(path, "wx", mode);
       try {
         writeFileSync(fd, files[file]);
       } finally {
@@ -171,6 +213,7 @@ function writeChanges(dir, changes, files) {
         try {
           const written = fstatSync(fd, { bigint: true });
           undo.push(() => {
+            safePath(dir, file);
             const current = lstatSync(path, { bigint: true, throwIfNoEntry: false });
             if (!current) return;
             if (

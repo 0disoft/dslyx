@@ -42,6 +42,10 @@ import { mount } from "../../dslyx/settings.mjs";
 
 기존 `apply(ctx)` 안에서 `mount(ctx, React, NAME);`을 한 번 호출한다. 기존 사이드바와 메인 등록, `slots`와 `locale` 주입을 유지한다. `package.json`의 `dsh.client.inject` 배열에 `@deepseek-ai/dsh-client-ui-settings`를 추가한다. 기존 테스트의 모의 locale에 `getLocale`과 `subscribe`를 구현하고 `settings.section` 등록을 확인한다. [실행 예제](../scripts/starters.mjs)는 임시 프로젝트에서만 이 수정을 수행한다.
 
+## 생성 이후
+
+기능별 생성 기록은 `.dslyx/`에 남긴다. [업데이트와 복원](update.ko.md) 절차에서 관리 파일 변경과 백업 방법을 확인한다. 아래의 과거 비교 수치는 생성 기록을 도입하기 전 결과다.
+
 ## 검증과 비교
 
 ```sh
