@@ -30,17 +30,18 @@ const prompts = {
 };
 const read = () => parseState(location.hash, Boolean(CUSTOM));
 const key = "dslyx.playground.v1:" + CUSTOM;
+function readSaved() {
+  const data = JSON.parse(localStorage.getItem(key));
+  if (!Array.isArray(data)) return [];
+  return data.filter((x) => typeof x === "string").map((x) => encode(parseState(x, Boolean(CUSTOM))));
+}
 function load() {
   try {
-    const data = JSON.parse(localStorage.getItem(key));
-    if (Array.isArray(data))
-      return data
-        .filter((x) => typeof x === "string")
-        .map((x) => encode(parseState(x, Boolean(CUSTOM))));
+    return readSaved();
   } catch {
     // A blocked store should leave the rest of the preview usable.
+    return [];
   }
-  return [];
 }
 function App() {
   const [s, set] = useState(read),
@@ -74,10 +75,16 @@ function App() {
       set(read());
       reset();
     };
+    const syncSaved = (event) => {
+      if (event.key === key || event.key === null) save(load());
+    };
+    window.addEventListener("storage", syncSaved);
+    save(load());
     window.addEventListener("hashchange", hash);
     return () => {
       events.close();
       ro.disconnect();
+      window.removeEventListener("storage", syncSaved);
       window.removeEventListener("hashchange", hash);
     };
   }, []);
@@ -91,11 +98,18 @@ function App() {
       return () => clearTimeout(timer);
     }
   }, [notice]);
-  function persist(items) {
-    try {
+  async function persist(item, remove = false) {
+    function commit() {
+      // Apply only this action to the latest list, including writes from other tabs.
+      const items = readSaved().filter((x) => x !== item);
+      if (!remove) items.unshift(item);
       localStorage.setItem(key, JSON.stringify(items));
       save(items);
-      tell(items.length > saved.length ? "현재 설정을 저장했어요" : "저장한 설정을 삭제했어요");
+      tell(remove ? "저장한 설정을 삭제했어요" : "현재 설정을 저장했어요");
+    }
+    try {
+      if (navigator.locks) await navigator.locks.request(key, commit);
+      else commit();
     } catch {
       tell("브라우저 저장소를 사용할 수 없어요");
     }
@@ -163,11 +177,7 @@ function App() {
         ))}
         <section className="bookmarks">
           <h2>저장한 설정 {saved.length > 0 && <small>{saved.length}</small>}</h2>
-          <button
-            className="bookmark"
-            disabled={saved.includes(id)}
-            onClick={() => persist([id, ...saved])}
-          >
+          <button className="bookmark" disabled={saved.includes(id)} onClick={() => persist(id)}>
             <Icon id="save" />
             {saved.includes(id) ? "저장됨" : "현재 설정 저장"}
           </button>
@@ -194,7 +204,7 @@ function App() {
                   aria-label="삭제"
                   aria-describedby={"saved-" + i}
                   title={presets[v.example] + " · " + scenarios[v.scenario] + " 설정 삭제"}
-                  onClick={() => persist(saved.filter((x) => x !== item))}
+                  onClick={() => persist(item, true)}
                 >
                   <Icon id="remove" />
                 </button>

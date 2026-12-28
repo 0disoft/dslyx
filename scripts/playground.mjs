@@ -35,12 +35,13 @@ async function mock(root) {
   let browser;
   try {
     browser = await chromium.launch({ channel: "chrome" });
-    const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
+    const context = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+    const page = await context.newPage();
     page.setDefaultTimeout(6000);
     const external = [],
       errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.route("**/*", (route) => {
+    await context.route("**/*", (route) => {
       if (route.request().url().startsWith(server.url)) return route.continue();
       external.push(new URL(route.request().url()).origin);
       return route.abort();
@@ -80,7 +81,25 @@ async function mock(root) {
         .first()
         .evaluate((el) => el.clientWidth > 100),
     );
-    await click("현재 설정 저장");
+    const other = await context.newPage();
+    other.setDefaultTimeout(6000);
+    other.on("pageerror", (e) => errors.push(e.message));
+    await other.goto(server.url + "#example=breeder");
+    await other.locator(".bookmark").waitFor();
+    await Promise.all([click("현재 설정 저장"), other.locator(".bookmark").click()]);
+    for (const tab of [page, other]) {
+      await tab.locator(".saved").nth(1).waitFor();
+      assert.equal(await tab.locator(".saved").count(), 2);
+    }
+    await other.reload();
+    await other.locator(".saved").filter({ hasText: "Peak Guard" }).waitFor();
+    await other
+      .locator(".saved")
+      .filter({ hasText: "Breeder" })
+      .getByRole("button", { name: "삭제" })
+      .click();
+    await page.locator(".saved").filter({ hasText: "Breeder" }).waitFor({ state: "detached" });
+    await other.close();
     const selected = page.locator(".saved button[aria-current=true]");
     await selected.filter({ hasText: "Deutsch · 360px · 다크" }).waitFor();
     const link = page.url();
@@ -141,6 +160,7 @@ async function mock(root) {
     assert.equal(labels.length, 2);
     assert.ok(labels.every((label) => label !== "none" && label.length > 2));
     await click("삭제");
+    await page.locator(".saved").waitFor({ state: "detached" });
     assert.equal(await page.locator(".saved").count(), 0);
     await page.getByLabel("언어").selectOption("ko");
     await click("example.jsx");
