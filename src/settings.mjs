@@ -109,7 +109,24 @@ export function createEditor({ form, fields, mode = "staged" }) {
     publish();
   }
   const unsubscribe = form.subscribe(refresh);
-  refresh();
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    listeners.clear();
+    unsubscribe();
+  }
+  try {
+    refresh();
+  } catch (error) {
+    try {
+      dispose();
+    } catch (rollback) {
+      throw new AggregateError([error, rollback], "Editor subscription rollback failed", {
+        cause: error,
+      });
+    }
+    throw error;
+  }
 
   function edit(id, op) {
     const field = schema.get(id);
@@ -212,11 +229,6 @@ export function createEditor({ form, fields, mode = "staged" }) {
       publish();
       return true;
     },
-    dispose() {
-      if (disposed) return;
-      disposed = true;
-      unsubscribe();
-      listeners.clear();
-    },
+    dispose,
   };
 }

@@ -312,3 +312,38 @@ test("reverting an unsent field during another write preserves inheritance", asy
     editor.dispose();
   }
 });
+
+test("failed initial refresh releases the form subscription and disables late callbacks", () => {
+  for (const failRelease of [false, true]) {
+    const lookup = new Error("snapshot unavailable");
+    const release = new Error("unsubscribe failed");
+    let reads = 0;
+    let releases = 0;
+    let notify;
+    const form = {
+      getSnapshot() {
+        if (++reads === 2) throw lookup;
+        return snapshot();
+      },
+      subscribe(listener) {
+        notify = listener;
+        return () => {
+          releases++;
+          if (failRelease) throw release;
+        };
+      },
+    };
+    assert.throws(
+      () => createEditor({ form, fields }),
+      (error) => {
+        if (!failRelease) return error === lookup;
+        assert.equal(error.cause, lookup);
+        assert.deepEqual(error.errors, [lookup, release]);
+        return true;
+      },
+    );
+    assert.equal(releases, 1);
+    notify();
+    assert.equal(reads, 2);
+  }
+});
