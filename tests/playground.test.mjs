@@ -109,3 +109,16 @@ test("the common time scale covers both peak windows of every provider", async (
     assert.equal(next, mult > 1 ? end : start);
   }
 });
+
+test("all Playground locales supply the same panel labels and use known message keys", async () => {
+  const { sampleCopy } = await import("../playground/sample-copy.mjs");
+  const { languages } = await import("../src/messages.mjs");
+  const { messages: defaults, ...labels } = sampleCopy.en;
+  for (const { id } of languages) {
+    const { messages = {}, ...localized } = sampleCopy[id];
+    assert.deepEqual(Object.keys(localized).sort(), Object.keys(labels).sort(), id);
+    for (const key of Object.keys(messages)) assert.ok(Object.hasOwn(defaults, key), id + ":" + key);
+    for (const text of [...Object.values(localized), ...Object.values(messages)])
+      assert.ok(typeof text === "string" && text.trim(), id);
+  }
+});

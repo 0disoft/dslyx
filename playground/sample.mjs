@@ -2,181 +2,8 @@ import { createPeak, rates } from "./peak.mjs";
 import { createI18n } from "../src/i18n.mjs";
 import { callbackForm, createEditor } from "../src/settings.mjs";
 import { createFormUI } from "../src/form-ui.mjs";
+import { sampleCopy } from "./sample-copy.mjs";
 
-const copy = {
-  ko: [
-    "요금 비교",
-    "공급자",
-    "현재 요금",
-    "다음 전환",
-    "오늘 피크",
-    "호출 보호",
-    "일반",
-    "피크",
-    "등록된 항목이 없습니다.",
-    "자동 지침",
-    "적용 현황",
-    "검증 완료",
-    "선택한 모델",
-    "현재 지침",
-    "저장 오류 · 다시 시도하세요.",
-    "다른 설정이 저장됐습니다. 변경 내용을 확인하세요.",
-    "초안 유지",
-    "적용 중…",
-    "읽기 전용",
-    "저장됨",
-  ],
-  en: [
-    "Rate comparison",
-    "Provider",
-    "Current rate",
-    "Next change",
-    "Peak hours",
-    "Usage protection",
-    "Standard",
-    "Peak",
-    "No entries.",
-    "Automatic guidance",
-    "Status",
-    "Verified",
-    "Selected model",
-    "Current instruction",
-    "Save failed. Try again.",
-    "Settings changed. Review the draft.",
-    "Keep draft",
-    "Saving…",
-    "Read only",
-    "Saved",
-  ],
-  zh: [
-    "费率比较",
-    "供应商",
-    "当前费率",
-    "下次切换",
-    "今日高峰",
-    "调用保护",
-    "普通",
-    "高峰",
-    "暂无数据",
-    "自动指令",
-    "应用状态",
-    "已验证",
-    "所选模型",
-    "当前指令",
-  ],
-  ja: [
-    "料金比較",
-    "プロバイダー",
-    "現在の料金",
-    "次の切り替え",
-    "ピーク時間",
-    "呼び出し保護",
-    "通常",
-    "ピーク",
-    "データなし",
-    "自動指示",
-    "適用状況",
-    "検証済み",
-    "選択モデル",
-    "現在の指示",
-  ],
-  es: [
-    "Comparar tarifas",
-    "Proveedor",
-    "Tarifa actual",
-    "Próximo cambio",
-    "Horas punta",
-    "Protección de uso",
-    "Normal",
-    "Punta",
-    "Sin datos",
-    "Instrucciones automáticas",
-    "Estado",
-    "Verificado",
-    "Modelo seleccionado",
-    "Instrucción actual",
-  ],
-  fr: [
-    "Comparatif des tarifs",
-    "Fournisseur",
-    "Tarif actuel",
-    "Prochaine transition",
-    "Heures pleines",
-    "Protection des appels",
-    "Normal",
-    "Pointe",
-    "Aucune donnée",
-    "Consignes automatiques",
-    "État",
-    "Vérifié",
-    "Modèle choisi",
-    "Consigne actuelle",
-  ],
-  de: [
-    "Tarifvergleich",
-    "Anbieter",
-    "Aktueller Tarif",
-    "Nächster Wechsel",
-    "Spitzenzeiten",
-    "Anrufschutz",
-    "Standard",
-    "Spitze",
-    "Keine Einträge",
-    "Automatische Anweisungen",
-    "Status",
-    "Geprüft",
-    "Ausgewähltes Modell",
-    "Aktuelle Anweisung",
-  ],
-  ru: [
-    "Сравнение тарифов",
-    "Поставщик",
-    "Текущий тариф",
-    "Смена тарифа",
-    "Часы пик",
-    "Защита вызовов",
-    "Обычный",
-    "Пик",
-    "Нет данных",
-    "Автоинструкции",
-    "Состояние",
-    "Проверено",
-    "Модель",
-    "Инструкция",
-  ],
-  pt: [
-    "Comparar tarifas",
-    "Provedor",
-    "Tarifa atual",
-    "Próxima mudança",
-    "Horário de pico",
-    "Proteção de uso",
-    "Normal",
-    "Pico",
-    "Sem dados",
-    "Instruções automáticas",
-    "Estado",
-    "Verificado",
-    "Modelo",
-    "Instrução atual",
-  ],
-  hi: [
-    "दर तुलना",
-    "प्रदाता",
-    "वर्तमान दर",
-    "अगला बदलाव",
-    "व्यस्त समय",
-    "कॉल सुरक्षा",
-    "सामान्य",
-    "व्यस्त",
-    "कोई डेटा नहीं",
-    "स्वचालित निर्देश",
-    "स्थिति",
-    "सत्यापित",
-    "चयनित मॉडल",
-    "वर्तमान निर्देश",
-  ],
-};
 export function makeModel(scenario) {
   const initial = {
     status: "ready",
@@ -202,20 +29,8 @@ export function makeModel(scenario) {
 export function createSample(React) {
   const h = React.createElement;
   const Peak = createPeak(React);
-  function Breeder({ words, locale }) {
+  function Breeder({ words }) {
     const text = React.useRef(null);
-    const select = {
-      ko: "원문 선택",
-      en: "Select text",
-      ja: "本文を選択",
-      zh: "选择文本",
-      es: "Seleccionar texto",
-      fr: "Sélectionner le texte",
-      de: "Text markieren",
-      hi: "टेक्स्ट चुनें",
-      pt: "Selecionar texto",
-      ru: "Выделить текст",
-    };
     return h(
       "dl",
       { className: "breeder" },
@@ -225,14 +40,14 @@ export function createSample(React) {
         h(
           "dt",
           null,
-          h("span", null, words[13]),
+          h("span", null, words.instruction),
           h(
             "button",
             {
               type: "button",
               onClick: () => text.current.ownerDocument.getSelection()?.selectAllChildren(text.current),
             },
-            select[locale] ?? select.en,
+            words.selectText,
           ),
         ),
         h(
@@ -241,19 +56,19 @@ export function createSample(React) {
           "Preserve existing behavior. Keep the change small and verify it.",
         ),
       ),
-      h("div", null, h("dt", null, words[12]), h("dd", null, "deepseek-v4.1-flash · demo")),
+      h("div", null, h("dt", null, words.model), h("dd", null, "deepseek-v4.1-flash · demo")),
       h(
         "div",
         null,
-        h("dt", null, words[11]),
-        h("dd", null, h("progress", { value: 4, max: 5, "aria-label": words[11] }), "4 / 5"),
+        h("dt", null, words.verified),
+        h("dd", null, h("progress", { value: 4, max: 5, "aria-label": words.verified }), "4 / 5"),
       ),
     );
   }
   const { Review, useEditor } = createFormUI(React);
   return function Sample({ example, locale, theme, scenario, source, Custom }) {
     const peak = example === "peak";
-    const words = copy[locale] ?? copy.en;
+    const words = sampleCopy[locale] ?? sampleCopy.en;
     const editor = React.useMemo(() => makeModel(scenario), [scenario, example]);
     React.useEffect(() => () => editor.dispose(), [editor]);
     const state = useEditor(editor);
@@ -270,18 +85,11 @@ export function createSample(React) {
     }, [editing]);
     const store = React.useMemo(() => {
       const messages = {};
-      for (const [id, w] of Object.entries(copy)) {
-        messages[id] = Object.fromEntries(
-          [
-            "feature",
-            "form.failed",
-            "form.conflict",
-            "form.rebase",
-            "form.pending",
-            "form.readonly",
-            "common.saved",
-          ].map((k, i) => [k, w[i ? 13 + i : peak ? 5 : 9]]),
-        );
+      for (const [id, labels] of Object.entries(sampleCopy)) {
+        messages[id] = {
+          ...labels.messages,
+          feature: peak ? labels.protection : labels.guidance,
+        };
       }
       const result = createI18n({ pluginId: "preview", storage: null, messages });
       result.setLanguage(locale);
@@ -328,14 +136,14 @@ export function createSample(React) {
       h(
         "div",
         { className: "subhead" },
-        h("h2", null, peak ? words[0] : words[10]),
+        h("h2", null, peak ? words.comparison : words.status),
         h("small", null, peak ? (empty ? 0 : rates.length) : "v3.43.0"),
       ),
       empty
-        ? h("p", { className: "empty" }, words[8])
+        ? h("p", { className: "empty" }, words.empty)
         : peak
-          ? h(Peak, { words, locale, key: scenario })
-          : h(Breeder, { words, locale }),
+          ? h(Peak, { words, key: scenario })
+          : h(Breeder, { words }),
     );
   };
 }

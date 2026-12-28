@@ -35,22 +35,10 @@ export function nextBoundary(rate, time) {
   }
   return hour(rate.periods[0][0]) + " (+1)";
 }
-const current = {
-  ko: "현재로",
-  en: "Now",
-  zh: "现在",
-  ja: "現在",
-  es: "Ahora",
-  fr: "Maintenant",
-  de: "Jetzt",
-  ru: "Сейчас",
-  pt: "Agora",
-  hi: "अभी",
-};
 
 export function createPeak(React) {
   const h = React.createElement;
-  return function Peak({ words: w, locale }) {
+  return function Peak({ words }) {
     const [time, change] = React.useState(now);
     const [index, select] = React.useState(2);
     const selected = rates[index];
@@ -73,8 +61,12 @@ export function createPeak(React) {
         "div",
         { className: "rate-summary" },
         h("strong", null, clock(time)),
-        h("span", null, w[7] + " " + count + " · " + w[6] + " " + (rates.length - count)),
-        h("button", { type: "button", onClick: () => change(now) }, current[locale] ?? current.en),
+        h(
+          "span",
+          null,
+          words.peak + " " + count + " · " + words.standard + " " + (rates.length - count),
+        ),
+        h("button", { type: "button", onClick: () => change(now) }, words.now),
       ),
       h(
         "div",
@@ -84,29 +76,37 @@ export function createPeak(React) {
           "span",
           null,
           time === now
-            ? w[2] + " " + selected.mult + "×"
-            : clock(time) + " · " + w[busy(selected) ? 7 : 6],
+            ? words.currentRate + " " + selected.mult + "×"
+            : clock(time) + " · " + (busy(selected) ? words.peak : words.standard),
         ),
-        h("span", null, w[3] + " " + nextBoundary(selected, time) + " → " + w[busy(selected) ? 6 : 7]),
-        h("span", null, w[4] + " " + periods(selected).join(" · ")),
+        h(
+          "span",
+          null,
+          words.nextChange +
+            " " +
+            nextBoundary(selected, time) +
+            " → " +
+            (busy(selected) ? words.standard : words.peak),
+        ),
+        h("span", null, words.peakHours + " " + periods(selected).join(" · ")),
       ),
       h(
         "table",
-        { "aria-label": w[0] },
+        { "aria-label": words.comparison },
         h(
           "thead",
           null,
           h(
             "tr",
             null,
-            h("th", { scope: "col" }, w[1]),
+            h("th", { scope: "col" }, words.provider),
             h(
               "th",
               { scope: "col" },
               h(
                 "div",
                 { className: "scale" },
-                h("span", null, w[4]),
+                h("span", null, words.peakHours),
                 h(
                   "div",
                   { "aria-hidden": true },
@@ -118,14 +118,14 @@ export function createPeak(React) {
                   max: 1435,
                   step: 5,
                   value: time,
-                  "aria-label": w[4],
+                  "aria-label": words.peakHours,
                   "aria-valuetext": clock(time),
                   onChange: (e) => change(+e.target.value),
                 }),
               ),
             ),
-            h("th", { scope: "col" }, time === now ? w[2] : clock(time)),
-            h("th", { scope: "col" }, w[3]),
+            h("th", { scope: "col" }, time === now ? words.currentRate : clock(time)),
+            h("th", { scope: "col" }, words.nextChange),
           ),
         ),
         h(
@@ -152,7 +152,7 @@ export function createPeak(React) {
                   {
                     className: "timeline",
                     type: "button",
-                    "aria-label": r.name + " · " + w[4] + " " + periods(r).join(", "),
+                    "aria-label": r.name + " · " + words.peakHours + " " + periods(r).join(", "),
                     onPointerDown: (e) => {
                       e.currentTarget.setPointerCapture(e.pointerId);
                       select(i);
@@ -178,15 +178,18 @@ export function createPeak(React) {
               ),
               h(
                 "td",
-                { "data-label": time === now ? w[2] : clock(time), className: busy(r) ? "high" : "low" },
-                time === now ? r.mult + "×" : w[busy(r) ? 7 : 6],
+                {
+                  "data-label": time === now ? words.currentRate : clock(time),
+                  className: busy(r) ? "high" : "low",
+                },
+                time === now ? r.mult + "×" : busy(r) ? words.peak : words.standard,
               ),
-              h("td", { "data-label": w[3] }, nextBoundary(r, time)),
+              h("td", { "data-label": words.nextChange }, nextBoundary(r, time)),
             ),
           ),
         ),
       ),
-      h("small", { className: "rate-note" }, w[2] + " — " + clock(now) + " UTC+9"),
+      h("small", { className: "rate-note" }, words.currentRate + " — " + clock(now) + " UTC+9"),
     );
   };
 }
