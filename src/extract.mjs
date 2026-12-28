@@ -56,7 +56,7 @@ function localeMethod(node, method) {
   return (ts.isIdentifier(owner) ? owner.text : owner.name?.text) === "locale";
 }
 
-export function extract(root) {
+export function extract(root, observe = undefined) {
   const records = [],
     calls = [],
     unknown = [];
@@ -213,6 +213,14 @@ export function extract(root) {
       continue;
     }
     walk(source, (node) => {
+      if (
+        observe &&
+        file === "dslyx/definition.mjs" &&
+        ts.isPropertyAssignment(node) &&
+        ["label", "description"].includes(nameOf(node.name)) &&
+        literal(node.initializer) !== undefined
+      )
+        observe({ ...location(node.initializer), key: literal(node.initializer) }, null);
       if (!ts.isCallExpression(node)) return;
       const [first, second, third] = node.arguments;
       const callee = node.expression;
@@ -230,6 +238,7 @@ export function extract(root) {
         !first ||
         !(
           bound ||
+          (observe && ts.isPropertyAccessExpression(callee) && callee.getText() === "store.t") ||
           (ts.isIdentifier(fn) && fn.text === "t") ||
           (ts.isIdentifier(callee) && callee.text === "t")
         )
@@ -261,6 +270,7 @@ export function extract(root) {
         expression: first.getText(),
         args,
       });
+      observe?.(calls.at(-1), node);
     });
   }
   return { records, calls, unknown };

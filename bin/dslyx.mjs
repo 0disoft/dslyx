@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 const args = process.argv.slice(2);
 const json = args.includes("--json");
 const usage =
-  "Usage: dslyx check [directory] [--json] | dslyx dev [entry.jsx|settings-directory] [--port 5173]\n" +
+  "Usage: dslyx check [directory] [--json] [--playground [--locale en]] | dslyx dev [entry.jsx|project-directory] [--port 5173]\n" +
   "  dslyx update [directory] [--restore ID] [--write] [--json]\n" +
   "  dslyx doctor [directory] [--json]\n" +
   "  dslyx create dsh-name --template settings|list|custom [--dry-run] [--json]\n" +
@@ -135,9 +135,45 @@ try {
     for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => server.close());
   } else {
     const { check } = await import("../src/check.mjs");
-    const [command, dir = ".", ...rest] = args.filter((arg) => arg !== "--json");
-    if (command !== "check" || rest.length || dir.startsWith("-")) throw Error(usage);
-    const result = check(resolve(dir));
+    const { values, positionals } = parseArgs({
+      args: args.slice(1),
+      allowPositionals: true,
+      options: {
+        json: { type: "boolean" },
+        playground: { type: "boolean" },
+        locale: { type: "string" },
+      },
+    });
+    if (
+      args[0] !== "check" ||
+      positionals.length > 1 ||
+      (values.locale !== undefined && !values.playground)
+    )
+      throw Error(usage);
+    const root = resolve(positionals[0] ?? ".");
+    const result = check(root);
+    if (values.playground) {
+      const { report } = await import("../playground/report.mjs");
+      const playground = await report(root, result.diagnostics, values.locale);
+      // A dynamic expression may contain literals that are not translation keys.
+      for (const d of result.diagnostics)
+        if (d.code === "dynamic-key") {
+          d.key = null;
+          d.fix = "Review the observed call site or exercise the unverified path.";
+        }
+      Object.assign(result, { playground });
+      if (!json) {
+        console.log(playground.screen, playground.hash);
+        for (const row of playground.lookups)
+          console.log(
+            `${row.file}:${row.line}:${row.column}`,
+            row.status,
+            row.key ?? "[dynamic]",
+            row.fallback ?? "",
+            row.element ?? "",
+          );
+      }
+    }
     if (json) console.log(JSON.stringify(result, null, 2));
     else {
       for (const d of result.diagnostics) {

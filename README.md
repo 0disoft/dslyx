@@ -202,7 +202,9 @@ npm run check -- /path/to/plugin
 node bin/dslyx.mjs check /path/to/plugin --json
 ```
 
-The package binary is named `dslyx`. The target defaults to the current directory. The checker parses source and JSON without executing the plugin. Exit codes are 0 for no confirmed errors (warnings possible), 1 for translation errors and 2 for invalid input or execution failure. Use the direct Node command for clean JSON in CI.
+The package binary is named `dslyx`. The target defaults to the current directory. By default, the checker parses source and JSON without executing the plugin. Exit codes are 0 for no confirmed errors (warnings possible), 1 for translation errors and 2 for invalid input or execution failure. Use the direct Node command for clean JSON in CI.
+
+For trusted projects, `dslyx check ../dsh-demo --playground --locale en --json` also runs the initial settings or dsh-kit main screen in a temporary Playground. Install Chrome and playwright-core alongside the CLI for this option. Inspect `playground.lookups` for missing translations, fallbacks, dynamic calls and unverified paths. The exit status still reflects the static check. Append `playground.hash` to the URL printed by `dslyx dev ../dsh-demo` to replay the display conditions.
 
 [Checker inputs, configuration, limitations and evidence (Korean)](docs/check.ko.md)
 

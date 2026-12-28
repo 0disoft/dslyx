@@ -1,5 +1,7 @@
 import React from "react";
-import { categories } from "project-definition";
+import { common } from "../src/messages.mjs";
+import { languageOf, track } from "./lookups.mjs";
+import { categories, messages } from "project-definition";
 import { mount } from "project-settings";
 import { scenarioForm } from "./sample.mjs";
 
@@ -32,7 +34,19 @@ function connect(locale, scenario) {
       register(slot, view) {
         if (slot.name === "settings.section") {
           if (Panel) throw Error("Expected one settings section");
-          Panel = view;
+          Panel = DSLYX_TRACE
+            ? function TracedPage() {
+                const element = view();
+                const store = element.props.store;
+                // Custom renderers close over this same sandbox store.
+                store.t = track(
+                  store.t,
+                  (key) => languageOf(key, store.getSnapshot().locale, messages, common),
+                  true,
+                );
+                return element;
+              }
+            : view;
         }
       },
     },

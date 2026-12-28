@@ -55,3 +55,33 @@ create-dsh-kit 0.1.4의 임시 생성물에서 1단계 실험을 반복했다. �
 ### RC2 입력 구분
 
 정적 별칭 `const translate = t`의 호출도 검사한다. 메타데이터만 있는 파일은 UI 사전의 존재를 입증하지 않는다. UI 사전이 확인되지 않으면 미확인 경고를 남기고, 명시적으로 비어 있는 UI 사전에서 키가 빠지면 오류를 낸다. 파싱 실패 시 소스 파일과 행·열을, 잘못된 설정 JSON에는 dslyx.json 파일명을 표시한다.
+
+## 18단계 · 실제 조회와 정적 진단 대조
+
+기본 검사는 대상 코드를 실행하지 않는다. 신뢰하는 프로젝트에만 `--playground`를 붙인다. 이 옵션은 임시 루프백 서버와 Chrome을 열고 격리된 프레임에서 프로젝트의 클라이언트 코드를 실행한다. 저장소의 개발 의존성에는 playwright-core가 포함된다. 설치된 CLI를 사용한다면 dslyx와 같은 프로젝트에 playwright-core를 설치하고 로컬 Chrome을 준비한다. 기본 검사에는 둘 다 필요 없다.
+
+```sh
+node bin/dslyx.mjs check ../dsh-fixture --playground --locale en --json
+node bin/dslyx.mjs dev ../dsh-fixture
+```
+
+두 번째 명령이 표시한 주소 뒤에 첫 결과의 `playground.hash`를 붙이면 같은 초기 조건으로 열린다. 기본 언어는 en이고 `--locale ko` 등 Playground의 10개 언어를 선택할 수 있다. 화면 종류는 `screen`, 언어·너비·테마·시나리오는 `state`에 기록한다.
+
+| lookups[].status | 의미 |
+|---|---|
+| missing | 실행한 조회에서 번역을 구하지 못했거나 문구가 비었다. |
+| fallback | 선택한 언어에 없어 영어를 사용했다. fallback에 대체 언어가 들어간다. |
+| dynamic | 실행 중에 정해진 키가 선택한 언어에서 해결됐다. 동적 호출의 누락과 대체는 해당 상태와 dynamic 플래그를 함께 본다. |
+| translated | 정적 키를 선택한 언어에서 찾았다. |
+| unverified | 이번 실행에서 해당 위치의 호출을 확인하지 못했다. 번역 성공으로 계산하지 않는다. |
+
+각 행은 파일과 1부터 시작하는 행·열로 구분한다. `diagnostics`에는 같은 위치에서 현재 언어에 해당하는 정적 진단 코드가 들어간다. 같은 키를 두 곳에서 호출해도 실행 여부는 따로 판단한다. 조회가 곧 화면 노출을 뜻하지는 않는다. JSX 기본 요소의 직접 자식으로 호출했고 해당 요소가 표시된 경우에만 `element`를 제공한다. `showsKey`는 요소의 텍스트가 정적 키와 같은지 나타낸다. 확인할 수 없으면 null 또는 미제공이다.
+
+- create-dsh-kit의 `src/client/index.tsx`에서는 main 슬롯과 등록한 사전을 사용한다. 사이드바와 클릭 후 경로는 자동으로 실행하지 않는다.
+- settings 프로젝트는 `settings.section`의 실제 렌더러를 사용한다. `dslyx/definition.mjs`의 고유한 라벨·설명 키는 선언 위치로 연결한다. 중복 선언은 조회 위치를 단정하지 않는다. 직접 호출한 `store.t(...)`도 검사한다.
+- 초기 렌더링만 관찰한다. 모의 언어 선택은 현재 언어와 영어 순서다. 정적 검사의 dslyx.json 대체 규칙이나 실제 DSH 서비스와 결과가 다를 수 있다.
+- 실행 중 인자, 번역 결과 문자열, 사용자 입력과 DOM 본문은 보고서에 담지 않는다. 동적 키는 정적 사전에서 확인한 이름만 표시한다. 나머지는 null이다. 확장 출력의 dynamic-key 경고에서도 원래 표현식을 가린다.
+
+`check --json`은 기존 출력 그대로다. 확장 검사에서도 errors, warnings와 종료 코드 0·1은 정적 검사 기준을 유지한다. 실행 중에만 발견한 누락은 `playground.lookups`에서 확인한다. 브라우저 실행 실패 등 검사 자체의 오류는 2다.
+
+[검증 스크립트](../scripts/lookups.mjs)를 `npm run test:lookups`로 실행한다. create-dsh-kit 0.1.4의 제목만 missing.title로 바꾸면 en에서 src/client/index.tsx 25행 48열의 missing-key가 main 화면의 h1과 연결되고 showsKey가 true다. 같은 조건에서 panel.title로 복원하면 누락이 사라진다.

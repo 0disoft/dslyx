@@ -279,10 +279,16 @@ function App() {
           </div>
           {DSLYX_PROJECT && s.example === "custom" && (
             <div className="tip" role="note" style={{ width: actual }}>
-              신뢰하는 프로젝트 코드만 실행하세요. 설정은 메모리에만 저장됩니다. 실제 DSH
-              등록·권한·저장소는 별도로 확인하세요.
-              {s.scenario === "empty" && " 저장된 사용자 값이 없어 기본값을 표시합니다."}
-              {prompts[s.scenario] && " " + prompts[s.scenario].replace("스위치를", "값을")}
+              {DSLYX_KIT ? (
+                "신뢰하는 dsh-kit 코드만 실행하세요. 메인 화면과 등록 사전만 모의 실행합니다."
+              ) : (
+                <>
+                  신뢰하는 프로젝트 코드만 실행하세요. 설정은 메모리에만 저장됩니다. 실제 DSH
+                  등록·권한·저장소는 별도로 확인하세요.
+                  {s.scenario === "empty" && " 저장된 사용자 값이 없어 기본값을 표시합니다."}
+                  {prompts[s.scenario] && " " + prompts[s.scenario].replace("스위치를", "값을")}
+                </>
+              )}
             </div>
           )}
           {s.example !== "custom" && prompts[s.scenario] && (

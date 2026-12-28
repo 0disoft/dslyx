@@ -12,21 +12,26 @@ function html(name) {
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>dslyx Playground</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/${name}.css"></head><body style="margin:0"><div id="app"></div><script src="/${name}.js"></script></body></html>`;
 }
 
-export async function serve({ entry = undefined, port = 5173 } = {}) {
+export async function serve({ entry = undefined, port = 5173, trace = undefined } = {}) {
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw Error("Invalid --port");
   const project = entry && statSync(resolve(entry)).isDirectory() ? resolve(entry) : null;
+  const kit =
+    project &&
+    !statSync(resolve(project, "dslyx/definition.mjs"), { throwIfNoEntry: false }) &&
+    statSync(resolve(project, "src/client/index.tsx"), { throwIfNoEntry: false })?.isFile();
   let name = "";
   if (project) {
     const meta = JSON.parse(readFileSync(resolve(project, "package.json"), "utf8"));
     if (
       typeof meta.name !== "string" ||
       !meta.name ||
-      !["settings.mjs", "definition.mjs"].every((file) =>
-        statSync(resolve(project, "dslyx", file), { throwIfNoEntry: false })?.isFile(),
-      )
+      (!kit &&
+        !["settings.mjs", "definition.mjs"].every((file) =>
+          statSync(resolve(project, "dslyx", file), { throwIfNoEntry: false })?.isFile(),
+        ))
     )
       throw Error(
-        "Expected a settings project with a package name, dslyx/definition.mjs and dslyx/settings.mjs.",
+        "Expected a named project with dslyx/definition.mjs and dslyx/settings.mjs or a dsh-kit src/client/index.tsx entry.",
       );
     name = meta.name;
   }
@@ -46,6 +51,8 @@ export async function serve({ entry = undefined, port = 5173 } = {}) {
     define: {
       "process.env.NODE_ENV": '"production"',
       CUSTOM: JSON.stringify(name || (entry ? basename(entry) : "")),
+      DSLYX_TRACE: JSON.stringify(trace?.config ?? null),
+      DSLYX_KIT: JSON.stringify(Boolean(kit)),
       DSLYX_PROJECT: JSON.stringify(Boolean(project)),
     },
     alias: {
@@ -57,15 +64,21 @@ export async function serve({ entry = undefined, port = 5173 } = {}) {
       ),
       react: dirname(require.resolve("react/package.json")),
       "react-dom": dirname(require.resolve("react-dom/package.json")),
-      ...(project
+      ...(kit
         ? {
-            "local-example": resolve(here, "project.jsx"),
-            "project-settings": resolve(project, "dslyx/settings.mjs"),
-            "project-definition": resolve(project, "dslyx/definition.mjs"),
+            "local-example": resolve(here, "kit.jsx"),
+            "kit-client": resolve(project, "src/client/index.tsx"),
           }
-        : { "local-example": entry ? resolve(entry) : resolve(here, "empty.mjs") }),
+        : project
+          ? {
+              "local-example": resolve(here, "project.jsx"),
+              "project-settings": resolve(project, "dslyx/settings.mjs"),
+              "project-definition": resolve(project, "dslyx/definition.mjs"),
+            }
+          : { "local-example": entry ? resolve(entry) : resolve(here, "empty.mjs") }),
     },
     plugins: [
+      ...(trace ? [trace.plugin] : []),
       {
         name: "preview",
         setup(builder) {
@@ -176,7 +189,7 @@ export async function serve({ entry = undefined, port = 5173 } = {}) {
     await build.watch();
     server.listen(port, "127.0.0.1");
     await once(server, "listening");
-    return { url: "http://" + address() + "/", close };
+    return { url: "http://" + address() + "/", close, screen: kit ? "main" : "settings.section" };
   } catch (error) {
     await close();
     throw error;

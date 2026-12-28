@@ -18,7 +18,8 @@
     "test:package": "node scripts/package.mjs",
     "typecheck": "tsc -p tsconfig.json && tsc --strict --noEmit --module NodeNext --target ES2023 tests/consumer.mts",
     "test:pilot": "node scripts/pilot/run.mjs",
-    "test:doctor": "node scripts/doctor.mjs"
+    "test:doctor": "node scripts/doctor.mjs",
+    "test:lookups": "node scripts/lookups.mjs"
   },
   "devDependencies": {
     "@deepseek-ai/schemastery": "3.20.2-alpha.3",
