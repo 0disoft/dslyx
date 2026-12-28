@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -337,5 +339,26 @@ test("non-file config entries are rejected before reading", (t) => {
     const root = project(t);
     mkdirSync(join(root, name));
     assert.throws(() => check(root), /Expected a regular file/);
+  }
+});
+
+test("a stale regular-file listing cannot authorize reading a link", (t) => {
+  const outside = project(t, { "sample.js": "t('external')" });
+  const root = project(t, { "sample.js": "t('local')" });
+  const listing = readdirSync(root, { withFileTypes: true });
+  const file = join(root, "sample.js");
+  rmSync(file);
+  if (process.platform === "win32") symlinkSync(outside, file, "junction");
+  else symlinkSync(join(outside, "sample.js"), file);
+
+  // A link already present at enumeration is skipped normally.
+  assert.equal(check(root).calls, 0);
+  const stub = t.mock.method(fs, "readdirSync", () => listing);
+  try {
+    syncBuiltinESMExports();
+    assert.throws(() => check(root), /File changed during check: sample\.js/);
+  } finally {
+    stub.mock.restore();
+    syncBuiltinESMExports();
   }
 });

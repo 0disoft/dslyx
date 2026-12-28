@@ -1,5 +1,6 @@
 import ts from "typescript";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
+import { readOptionalFile } from "./check-file.mjs";
 import { join } from "node:path";
 
 const skip = new Set(["node_modules", "dist", "lib", "build", "coverage", "test", "tests", "vendor"]);
@@ -60,7 +61,10 @@ export function extract(root) {
     calls = [],
     unknown = [];
   for (const file of files(root)) {
-    const text = readFileSync(join(root, file), "utf8").replace(/^\uFEFF/, "");
+    // A regular entry disappearing or becoming a link invalidates this scan.
+    const content = readOptionalFile(join(root, file));
+    if (content === undefined) throw Error("File changed during check: " + file);
+    const text = content.replace(/^\uFEFF/, "");
     const json = file.endsWith(".json");
     if (json) {
       try {

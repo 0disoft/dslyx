@@ -1,4 +1,4 @@
-import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync } from "node:fs";
+import { readOptionalFile } from "./check-file.mjs";
 import { join } from "node:path";
 import { definePages } from "./pages.mjs";
 import { extract } from "./extract.mjs";
@@ -6,22 +6,6 @@ import { extract } from "./extract.mjs";
 const variables = (message) =>
   [...new Set(Array.from(message.matchAll(/\{(\w+)\}/g), (m) => m[1]))].sort();
 const list = (value) => Array.isArray(value) && value.every((s) => typeof s === "string" && s.length);
-
-function readOptionalFile(file) {
-  const entry = lstatSync(file, { bigint: true, throwIfNoEntry: false });
-  if (!entry || entry.isSymbolicLink()) return undefined;
-  if (!entry.isFile()) throw Error("Expected a regular file: " + file);
-  const flags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
-  const fd = openSync(file, flags);
-  try {
-    const opened = fstatSync(fd, { bigint: true });
-    if (!opened.isFile() || opened.dev !== entry.dev || opened.ino !== entry.ino)
-      throw Error("File changed during check: " + file);
-    return readFileSync(fd, "utf8");
-  } finally {
-    closeSync(fd);
-  }
-}
 
 function config(root) {
   const text = readOptionalFile(join(root, "dslyx.json"));
