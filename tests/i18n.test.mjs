@@ -217,3 +217,46 @@ test("the automatic picker shows where its language came from", async () => {
     store.dispose();
   }
 });
+
+test("unsubscribe failure does not strand language registrations or repeat cleanup", () => {
+  const host = catalog();
+  const before = host.getLocale();
+  const failure = new Error("unsubscribe failed");
+  let attempts = 0;
+  host.subscribe = () => () => {
+    attempts++;
+    throw failure;
+  };
+  const store = createI18n({ pluginId: "cleanup", host, registerLanguages: true });
+  assert.throws(() => store.dispose(), (e) => e === failure);
+  assert.deepEqual(host.getLocale(), before);
+  store.dispose();
+  assert.equal(attempts, 1);
+});
+
+test("failed language setup preserves its cause and attempts every rollback", () => {
+  const host = catalog();
+  const before = host.getLocale();
+  const setup = new Error("subscription failed");
+  const cleanup = new Error("release failed");
+  const add = host.addLanguage;
+  host.subscribe = () => {
+    throw setup;
+  };
+  host.addLanguage = (item) => {
+    const remove = add(item);
+    return () => {
+      remove();
+      if (item.id === "hi") throw cleanup;
+    };
+  };
+  assert.throws(
+    () => createI18n({ pluginId: "rollback", host, registerLanguages: true }),
+    (error) => {
+      assert.equal(error.cause, setup);
+      assert.deepEqual(error.errors, [setup, cleanup]);
+      return true;
+    },
+  );
+  assert.deepEqual(host.getLocale(), before);
+});

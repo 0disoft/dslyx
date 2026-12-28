@@ -96,11 +96,24 @@ export function createI18n({
     snapshot = Object.freeze(next);
     for (const notify of listeners) notify();
   }
-  function dispose() {
-    if (disposed) return;
+  function cleanup() {
+    const errors = [];
+    if (disposed) return errors;
     disposed = true;
     listeners.clear();
-    for (const release of releases.reverse()) release();
+    for (const release of releases.splice(0).reverse()) {
+      try {
+        release();
+      } catch (error) {
+        errors.push(error);
+      }
+    }
+    return errors;
+  }
+  function dispose() {
+    const errors = cleanup();
+    if (errors.length === 1) throw errors[0];
+    if (errors.length) throw new AggregateError(errors, "Language store cleanup failed");
   }
   try {
     if (registerLanguages) {
@@ -114,7 +127,11 @@ export function createI18n({
     snapshot = Object.freeze(resolve());
     if (host) releases.push(host.subscribe(update));
   } catch (error) {
-    dispose();
+    const errors = cleanup();
+    if (errors.length)
+      throw new AggregateError([error, ...errors], "Language store setup and cleanup failed", {
+        cause: error,
+      });
     throw error;
   }
   function setLanguage(value) {
