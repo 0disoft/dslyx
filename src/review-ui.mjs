@@ -1,4 +1,13 @@
 const copy = {
+  restore: ["Restore", "복원"],
+  lastSave: [
+    "Last save · review before applying",
+    "마지막 저장 · 복원할 내용을 확인한 뒤 적용하세요",
+  ],
+  changed: [
+    "Changed again. Review current settings.",
+    "다시 변경됐습니다. 최신 설정을 검토하세요.",
+  ],
   independent: ["Merge candidate", "병합 후보"],
   field: ["Both edited", "양쪽 수정"],
   inheritance: ["Inheritance changed", "상속 변경"],

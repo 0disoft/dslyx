@@ -140,7 +140,7 @@ function planRows(index, original, view, local, add) {
   };
 }
 
-export function planReview(form, view, changes, origins, uncertain) {
+export function planReview(form, view, changes, origins, uncertain, restoreId = undefined) {
   const items = [],
     layouts = new Map(),
     fields = new Map();
@@ -173,6 +173,31 @@ export function planReview(form, view, changes, origins, uncertain) {
     const { id, after } = change;
     const index = form.rows?.layout(id);
     if (!index) continue;
+    if (id === restoreId) {
+      // An order inverse is valid only against the exact saved order.
+      const compatible =
+        change.initial === view.value[id] &&
+        change.overridden === owns(view, id) &&
+        (!change.inherit || origins.get(id).base[id] === view.base[id]);
+      const item = add(
+        id,
+        undefined,
+        "order",
+        layer(change.initial, change.overridden),
+        layer(after, !change.inherit),
+        layer(view.value[id], owns(view, id)),
+        !compatible,
+        compatible,
+      );
+      layouts.set(id, {
+        live: new Set(index.sequence),
+        additions: new Map(),
+        apply(keep, next) {
+          if (!keep(item)) next.delete(id);
+        },
+      });
+      continue;
+    }
     layouts.set(id, planRows(index, origins.get(id), view, JSON.parse(after), add));
   }
   for (const { id, initial, overridden, after, before, inherit, target } of changes) {

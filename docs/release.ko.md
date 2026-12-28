@@ -1,10 +1,12 @@
-# dslyx 1.2.0 공개 판단과 복구
+# dslyx 1.3.0 공개 판단과 복구
+
+[1.3 마지막 저장에서 한 항목 복원](restore.ko.md)
 
 [1.2 항목별 충돌 검토와 복구](conflicts.ko.md)
 
 [1.1 반복 설정과 기존 프로젝트 호환성](rows.ko.md)
 
-**비공개 검증 후보.** [1.0 변경과 복구](migration-1.ko.md) · [변경 기록](../CHANGELOG.md) · [이용 조건](../NOTICE.md). RC5 이전 수치와 [기존 대조표](review.ko.md)는 당시 버전의 기록이다. 아래 도입 실험과 npm 조회도 당시 측정값이다. 현재 결과는 1.2 아카이브별 영수증에서 확인한다.
+**비공개 검증 후보.** [1.0 변경과 복구](migration-1.ko.md) · [변경 기록](../CHANGELOG.md) · [이용 조건](../NOTICE.md). RC5 이전 수치와 [기존 대조표](review.ko.md)는 당시 버전의 기록이다. 아래 도입 실험과 npm 조회도 당시 측정값이다. 현재 결과는 1.3 아카이브별 영수증에서 확인한다.
 
 ## 후보 범위
 
@@ -30,7 +32,7 @@ npm ci --ignore-scripts
 npm run typecheck
 npm test
 npm run freeze
-export DSLYX_CANDIDATE="$PWD/artifacts/release/1.2.0/$(git rev-parse --short=12 HEAD)/candidate"
+export DSLYX_CANDIDATE="$PWD/artifacts/release/1.3.0/$(git rev-parse --short=12 HEAD)/candidate"
 npm run test:package
 export DSLYX_PREVIOUS=/path/to/stage11/dslyx-0.1.0-rc.3.tgz
 npm run test:package -- /path/to/alpha/dsh /path/to/rc/dsh

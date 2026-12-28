@@ -138,11 +138,13 @@ export async function projectPreview(root) {
     await click("정상");
     const group = {
       id: "weights",
+      restorable: true,
       label: "Weights",
       repeat: { rows: "byId", order: "rowOrder" },
       items: [
         {
           id: "weight",
+          restorable: true,
           label: "Weight",
           binding: { key: "weight", path: ["amount"] },
           type: "number",
@@ -179,6 +181,24 @@ export async function projectPreview(root) {
     await search.fill(firstLabel);
     await search.press("Enter");
     assert.ok(await cells.nth(1).evaluate((el) => el === document.activeElement));
+    await cells.nth(1).fill("42");
+    await button("Apply").click();
+    await button("Apply").waitFor({ state: "detached" });
+    await cells.nth(1).fill("51");
+    await frame
+      .getByRole("button", { name: /^Move up/ })
+      .nth(1)
+      .click();
+    await button("Apply").click();
+    await button("Restore · Weights").waitFor();
+    await button("Restore · " + firstLabel).click();
+    assert.equal(await cells.first().inputValue(), "42");
+    assert.equal(await cells.first().getAttribute("id"), firstId);
+    await button("Cancel").click();
+    await button("Restore · Weights").click();
+    assert.equal(await cells.nth(1).inputValue(), "51");
+    await button("Apply").click();
+    await button("Apply").waitFor({ state: "detached" });
     await cells.nth(1).fill("42");
     await button("Apply").click();
     await button("Apply").waitFor({ state: "detached" });

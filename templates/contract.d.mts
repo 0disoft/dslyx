@@ -13,13 +13,13 @@ export type MessageKey =
 type Option = { value: string; label: MessageKey };
 type Ref = { key: string; row?: string };
 type Named = { id: string; label: MessageKey; description?: MessageKey; when?: Ref };
-type Item = Named & { binding: Ref & { path: readonly [string, ...string[]] } } & (
+type Item = Named & { restorable?: boolean; secret?: boolean; masked?: boolean; binding: Ref & { path: readonly [string, ...string[]] } } & (
     | { type: "toggle"; default: boolean }
     | { type: "number"; default: number; min?: number; max?: number; integer?: boolean }
     | { type: "text"; default: string; maxLength?: number; required?: boolean }
     | { type: "select"; default: string; options: readonly [Option, ...Option[]] }
   );
-export type Category = Named & { repeat?: { rows: string; order: string }; items: readonly Item[] };
+export type Category = Named & { restorable?: boolean; repeat?: { rows: string; order: string }; items: readonly Item[] };
 
 type Group = Extract<(typeof categories)[number], { repeat: unknown }>;
 type DynamicId = Group["items"][number]["id"];

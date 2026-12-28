@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0 · Private evaluation
+
+- Stage an inverse for one confirmed field or order change from the last save. Preserve inheritance and reject stale restores.
+- Enable restore per field or repeat group. Session records expire on disposal. See [setup and rollback](docs/restore.ko.md).
+
 ## 1.2.0 · Private evaluation
 
 - Compare original, draft and latest settings. Require fresh choices for competing edits, inheritance changes, removals and ordering. Confirm the draft before saving.

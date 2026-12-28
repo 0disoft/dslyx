@@ -1,3 +1,4 @@
+import { lastSave } from "./restore.mjs";
 import { planReview } from "./conflicts.mjs";
 import { cellId } from "./rows.mjs";
 import { defineFields, validate } from "./fields.mjs";
@@ -67,6 +68,8 @@ function makeEditor(form, fields, mode) {
   }
   if (!["staged", "immediate"].includes(mode)) throw TypeError("Unknown save mode");
   const schema = form.byId ?? defineFields(fields);
+  const history = addressed ? lastSave(schema) : undefined;
+  let restoring;
   const listeners = new Set();
   const draft = new Map();
   let view = form.getSnapshot();
@@ -104,9 +107,15 @@ function makeEditor(form, fields, mode) {
     const conflict =
       draft.size > 0 && ready(view) && (uncertain || revision !== view.revision) && !pending;
     const writable = ready(view) && view.writable === true;
+    if (restoring && draft.get(restoring.path[0]) !== restoring) restoring = undefined;
     reviewPlan =
-      addressed && conflict ? planReview(form, view, changes, origins, uncertain) : undefined;
+      addressed && conflict
+        ? planReview(form, view, changes, origins, uncertain, restoring?.path[0])
+        : undefined;
+
+    const restores = history && ready(view) && !pending ? history.check(view) : [];
     snapshot = {
+      ...(history ? { restores } : {}),
       ...(reviewPlan ? { review: reviewPlan.items } : {}),
       mode,
       uncertain,
@@ -140,6 +149,9 @@ function makeEditor(form, fields, mode) {
   function dispose() {
     if (disposed) return;
     disposed = true;
+    history?.clear();
+    restoring = undefined;
+    if (history) snapshot = { ...snapshot, restores: [] };
     listeners.clear();
     unsubscribe();
   }
@@ -208,7 +220,7 @@ function makeEditor(form, fields, mode) {
     }
     failure = undefined;
     publish();
-    if (mode === "immediate" && snapshot.canSave) return save();
+    if (mode === "immediate" && !restoring && snapshot.canSave) return save();
   }
 
   function save() {
@@ -240,6 +252,7 @@ function makeEditor(form, fields, mode) {
               : (!addressed || Object.hasOwn(view.user, id)) && Object.is(view.value[id], op.value),
           );
         if (accepted) {
+          history?.record(sent, original, view);
           // Keep edits made after dispatch, even when they restored the old value.
           for (const [id, op] of sent) if (draft.get(id) === op) draft.delete(id);
           // The returned snapshot can include other writers' changes. A queued
@@ -254,11 +267,13 @@ function makeEditor(form, fields, mode) {
           revision = draft.size ? (changedElsewhere ? fence : view.revision) : undefined;
         } else {
           uncertain = addressed && ok !== "refused";
+          if (uncertain) history?.clear();
           failure = { id: onlyField, code: uncertain ? "unknown" : "refused" };
         }
       } catch (error) {
         if (disposed) return result(false);
         uncertain = addressed;
+        history?.clear();
         try {
           refresh();
         } catch (readError) {
@@ -274,7 +289,7 @@ function makeEditor(form, fields, mode) {
         pending = undefined;
         if (!disposed) publish();
       }
-      if (accepted && mode === "immediate" && snapshot.canSave) return save();
+      if (accepted && mode === "immediate" && !restoring && snapshot.canSave) return save();
       return result(accepted, uncertain);
     });
     publish();
@@ -321,6 +336,31 @@ function makeEditor(form, fields, mode) {
       return edit(id, { op: "unset", path: [id] });
     },
     save,
+    stageRestore(review, id) {
+      if (
+        !history ||
+        disposed ||
+        pending ||
+        draft.size ||
+        review !== snapshot ||
+        !snapshot.writable
+      )
+        return false;
+      const current = form.getSnapshot();
+      if (!ready(current) || !current.writable || current.revision !== view.revision) {
+        refresh();
+        return false;
+      }
+      const op = history.inverse(current, id);
+      if (!op) return false;
+      revision = current.revision;
+      failure = undefined;
+      restoring = op;
+      capture(id);
+      draft.set(id, op);
+      publish();
+      return true;
+    },
     discard() {
       if (pending || disposed) return;
       draft.clear();

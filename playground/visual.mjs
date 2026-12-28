@@ -121,16 +121,19 @@ async function exercise(page, state) {
     await control.focus();
     if (!(await control.evaluate((el) => el === document.activeElement && el.tabIndex >= 0)))
       return fail("focus");
+    const prior = await control.evaluate((el) => (el.type === "checkbox" ? el.checked : el.value));
     const key = await control.evaluate((el) => {
       if (el.type === "checkbox") return "Space";
       if (el.type === "select-one") return el.selectedIndex === 0 ? "ArrowDown" : "ArrowUp";
-      if (el.type === "number") return el.max !== "" && +el.value >= +el.max ? "ArrowDown" : "ArrowUp";
+      if (el.type === "number")
+        return el.max !== "" && +el.value >= +el.max ? "ArrowDown" : "ArrowUp";
       return el.value === "a" ? "b" : "a";
     });
     if (key === "a" || key === "b") await control.selectText();
     await page.keyboard.press(key);
     await submit.waitFor();
-    const readValue = () => control.evaluate((el) => (el.type === "checkbox" ? el.checked : el.value));
+    const readValue = () =>
+      control.evaluate((el) => (el.type === "checkbox" ? el.checked : el.value));
     const draft = await readValue();
     stage = "save";
     let issue = (await scan()) || (await submitDraft());
@@ -152,6 +155,19 @@ async function exercise(page, state) {
     await submit.waitFor({ state: "detached" });
     if ((await readValue()) !== draft || !(await control.locator("..").locator("button").count()))
       return fail("save");
+    const savedIssue = await scan();
+    if (savedIssue) return savedIssue;
+    const restore = actions.locator(".dslyx-restores button");
+    if ((await restore.count()) === 1) {
+      stage = "restore";
+      await restore.click();
+      if ((await readValue()) !== prior) return fail("restore");
+      await control.focus();
+      const issue = await submitDraft();
+      if (issue) return issue;
+      await submit.waitFor({ state: "detached" });
+      if ((await readValue()) !== prior) return fail("restore");
+    }
     return await scan();
   } catch (error) {
     return fail(error.name === "TimeoutError" ? "timeout" : "runtime");
@@ -202,7 +218,9 @@ export async function visual(dir, options) {
     }
     const report = { cases: results, failed: results.filter((r) => !r.ok).length, output };
     if (output)
-      writeFileSync(join(output, "report.json"), JSON.stringify(report, null, 2) + "\n", { flag: "wx" });
+      writeFileSync(join(output, "report.json"), JSON.stringify(report, null, 2) + "\n", {
+        flag: "wx",
+      });
     return report;
   } finally {
     try {

@@ -156,7 +156,36 @@ export function createFormUI(React) {
                   : conflict
                     ? message(store, state.uncertain ? "unknown" : "conflict")
                     : null;
-    if (!changes.length && !status) return null;
+    if (!changes.length && !status) {
+      if (!state.restores?.length) return null;
+      return h(
+        "div",
+        {
+          className: "dslyx-restores",
+          style: {
+            display: "flex",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: 8,
+            overflowWrap: "anywhere",
+          },
+        },
+        h("small", null, reviewText(store, "lastSave")),
+        state.restores.map(({ id, changed }) =>
+          changed
+            ? h(
+                "span",
+                { key: id, role: "status" },
+                label(id) + " · " + reviewText(store, "changed"),
+              )
+            : h(
+                "button",
+                { key: id, type: "button", onClick: () => editor.stageRestore(state, id) },
+                reviewText(store, "restore") + " · " + label(id),
+              ),
+        ),
+      );
+    }
     return h(
       React.Fragment,
       null,

@@ -93,6 +93,7 @@ export function rowBindings(groups, register, unregister) {
       type: "custom",
       binding: { key: order, path: [order] },
       order: true,
+      restorable: group.restorable === true,
     });
   }
   function ensure(index, key) {
@@ -150,6 +151,8 @@ export function rowBindings(groups, register, unregister) {
   function project(view) {
     for (const index of indexes.values()) {
       view.value[index.id] = JSON.stringify(index.sequence);
+      if (Object.hasOwn(view.base, index.id))
+        view.base[index.id] = JSON.stringify(view.base[index.id]);
       if (Object.hasOwn(view.user, index.id))
         view.user[index.id] = JSON.stringify(view.user[index.id]);
     }
@@ -217,6 +220,16 @@ export function rowBindings(groups, register, unregister) {
       }
       if (!layout) continue;
       const target = targets.get(id);
+      if (layout.op === "unset") {
+        if (
+          JSON.stringify(view.base?.[order]) !== layout.value ||
+          remaining.size !== previous.size ||
+          next.some((key) => !previous.has(key))
+        )
+          return null;
+        result.push({ op: "unset", target, path: [order] });
+        continue;
+      }
       for (const row of previous)
         if (!remaining.has(row)) {
           if (!live.owned.has(row)) return null;

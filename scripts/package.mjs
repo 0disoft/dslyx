@@ -296,8 +296,16 @@ async function lifecycle(host, dir) {
           await button("Apply").click();
           await button("Use inherited value · Limit").waitFor();
           await button("Apply").waitFor({ state: "detached" });
+          for (const value of ["24", "42"]) {
+            await button("Restore · Limit").click();
+            assert.equal(await limit.inputValue(), value);
+            assert.equal(await note.inputValue(), "Saved note");
+            await button("Apply").click();
+            await button("Apply").waitFor({ state: "detached" });
+          }
           await page.reload({ waitUntil: "domcontentloaded" });
           const reloaded = await openAdvanced(page, true);
+          assert.equal(await button("Restore · Limit").count(), 0);
           assert.equal(await reloaded.getByLabel("Limit", { exact: true }).inputValue(), "42");
           assert.equal(
             await reloaded.getByLabel("Note", { exact: true }).inputValue(),

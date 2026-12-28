@@ -1,5 +1,8 @@
 type Values = Record<string, unknown>;
 export type FieldDef = {
+  restorable?: boolean;
+  secret?: boolean;
+  masked?: boolean;
   id: string;
   label?: string;
   when?: string;
@@ -132,6 +135,9 @@ export interface ReviewItem {
   readonly canKeep: boolean;
   readonly parent?: ReviewItem;
 }
+export interface RestoreEditor extends ReviewEditor {
+  stageRestore(review: EditorState, id: string): boolean;
+}
 export interface ReviewEditor extends Editor {
   resolveReview(
     review: EditorState,
@@ -139,6 +145,7 @@ export interface ReviewEditor extends Editor {
   ): boolean;
 }
 export interface EditorState extends Omit<FlatState, "changes" | "failure"> {
+  readonly restores?: readonly Readonly<{ id: string; changed: boolean }>[];
   readonly review?: readonly ReviewItem[];
   uncertain: boolean;
   changes: (FlatState["changes"][number] & {
@@ -149,6 +156,7 @@ export interface EditorState extends Omit<FlatState, "changes" | "failure"> {
   failure?: { id: string | null; code: "refused" | "unknown" };
 }
 export interface RepeatGroup {
+  restorable?: boolean;
   id: string;
   label: string;
   repeat: { rows: string; order: string };
@@ -183,9 +191,9 @@ export function createEditor(options: {
   fields: readonly BoundField[];
   groups: readonly RepeatGroup[];
   mode?: "staged";
-}): RowEditor & ReviewEditor;
+}): RowEditor & RestoreEditor;
 export function createEditor(options: {
   form: Adapter;
   fields: readonly BoundField[];
   mode?: Mode;
-}): ReviewEditor;
+}): RestoreEditor;

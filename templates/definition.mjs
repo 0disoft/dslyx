@@ -6,7 +6,7 @@ export const categories = /** @type {const} */ ([
     id: "general",
     label: "common.general",
     items: [
-      { id: "enabled", binding: { key: "enabled", path: ["enabled"] }, label: "common.enabled", type: "toggle", default: false },
+      { id: "enabled", binding: { key: "enabled", path: ["enabled"] }, label: "common.enabled", type: "toggle", restorable: true, default: false },
       {
         id: "mode", binding: { key: "mode", path: ["mode"] },
         label: "settings.mode",
@@ -28,6 +28,7 @@ export const categories = /** @type {const} */ ([
         label: "settings.limit",
         type: "number",
         integer: true,
+        restorable: true,
         min: 1,
         max: 100,
         default: 10,

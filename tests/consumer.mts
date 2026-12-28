@@ -51,3 +51,6 @@ if (reviewed.review) {
     reviewed.review.map((item) => ({ item, action: "discard" })),
   );
 }
+for (const item of reviewed.restores ?? []) {
+  if (!item.changed) editor.stageRestore(reviewed, item.id);
+}
