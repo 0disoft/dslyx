@@ -11,3 +11,9 @@ The development tests use the same Schemastery version as generated projects. St
 The development tools create-dsh-kit 0.1.4 (MIT) and playwright-core 1.66.1 (Apache-2.0) are excluded from the runtime dependency set. No browser binaries or third-party example projects are included in the archive.
 
 The strict consumer check uses @types/node 26.6.12, @types/react 19.3.4, csstype 3.2.4 and undici-types 8.9.0 (MIT, development only).
+
+## RC4 scope
+
+Generated projects contain editable templates and copies of dslyx runtime code. The private evaluation status covers both. No permission for public redistribution of either is granted by this candidate. Keep third-party licenses separate from any later decision about dslyx.
+
+The settings starter now also installs TypeScript 5.9.3 for optional editor and CI checks. Schemastery brings in @deepseek-ai/cosmokit and @standard-schema/spec (MIT in the reviewed lockfile). Browser checks require a separate playwright-core installation and a browser. Pilot tooling and comparison projects are excluded from the npm archive.

@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { createHash } from "node:crypto";
+import { verifyCandidate, integrity } from "./candidate.mjs";
 import { once } from "node:events";
 import {
+  symlinkSync,
   mkdirSync,
   copyFileSync,
   existsSync,
@@ -71,7 +72,72 @@ function checkHostLimit(max) {
   );
 }
 
+const previous = process.env.DSLYX_PREVIOUS;
+const legacy = join(root, "previous", name);
+const previousIntegrity =
+  "sha512-g/7MUjjAgb61WVx+Rr1iNOueNyYjyEdnzptFZ4seXw1UtADPAigeZH6B7/pndwtlBQy+k4JffjgKN3/0L3DN5w==";
+function prepareLegacy() {
+  const dir = join(root, "previous");
+  mkdirSync(dir);
+  assert.equal(integrity(readFileSync(previous)), previousIntegrity);
+  writeFileSync(join(dir, "package.json"), '{"private":true}');
+  npm(dir, "install", resolve(previous));
+  node(dir, join(dir, "node_modules/dslyx/bin/dslyx.mjs"), "create", legacy, "--template", "settings");
+  npm(legacy, "install");
+  npm(legacy, "run", "build");
+  const plan = JSON.parse(node(root, cli, "update", legacy, "--write", "--json"));
+  assert.equal(plan.written, 0);
+  assert.ok(plan.changes.some((row) => row.status === "untracked"));
+}
+
+async function openAdvanced(page, fresh = false) {
+  if (fresh) {
+    await page.getByText("Get started", { exact: true }).waitFor();
+    await page.keyboard.press("Escape");
+  }
+  await page.getByRole("button", { name: "Account menu", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Settings/ }).click();
+  await page.getByRole("dialog", { name: "Settings" }).getByText(name, { exact: true }).first().click();
+  const panel = page.locator(".dslyx-page");
+  await panel.getByRole("tab", { name: "Advanced" }).click();
+  await panel.locator('input[type="number"]:enabled').waitFor();
+  return panel;
+}
+
+async function upgrade(host, dir) {
+  console.log(host, "RC3 → candidate");
+  await runWeb(host, dir, {
+    prepare: () => [legacy],
+    async run({ page }) {
+      const panel = await openAdvanced(page);
+      const input = panel.getByLabel("Limit", { exact: true });
+      assert.equal(await input.inputValue(), "10");
+      await input.fill("37");
+      await panel.getByRole("button", { name: "Apply", exact: true }).click();
+      await panel.getByRole("button", { name: "Apply", exact: true }).waitFor({ state: "detached" });
+    },
+  });
+  const profile = join(dir, "dsh/profiles/web");
+  const file = join(profile, "package.json");
+  const meta = JSON.parse(readFileSync(file, "utf8"));
+  meta.dependencies[name] = "link:" + plugin;
+  const path = join(profile, "node_modules", name);
+  unlinkSync(path);
+  symlinkSync(plugin, path, "dir");
+  writeFileSync(file, JSON.stringify(meta));
+  await runWeb(host, dir, {
+    resume: true,
+    prepare: () => [],
+    async run({ page }) {
+      const panel = await openAdvanced(page);
+      assert.equal(await panel.getByLabel("Limit", { exact: true }).inputValue(), "37");
+      assert.equal(await panel.getByLabel("Note", { exact: true }).inputValue(), "");
+    },
+  });
+}
+
 async function lifecycle(host, dir) {
+  if (previous) await upgrade(host, dir + "-upgrade");
   const original = readFileSync(definition, "utf8");
   for (const phase of ["save", "restart", "inherit", "restored", "remove"]) {
     console.log(host, phase);
@@ -110,9 +176,26 @@ async function lifecycle(host, dir) {
           await panel.getByRole("button", { name: "Limit", exact: true }).click();
           assert.ok(await limit.evaluate((el) => el === document.activeElement));
           await limit.fill("42");
+          const other = await page.context().newPage();
+          other.setDefaultTimeout(8000);
+          await other.goto(page.url(), { waitUntil: "domcontentloaded" });
+          const peer = await openAdvanced(other, true);
+          await peer.getByLabel("Limit", { exact: true }).fill("24");
+          await peer.getByRole("button", { name: "Apply", exact: true }).click();
+          await peer.getByRole("button", { name: "Apply", exact: true }).waitFor({ state: "detached" });
+          await button("Keep draft on current version").waitFor();
+          assert.equal(await limit.inputValue(), "42");
+          assert.equal(await note.inputValue(), "Saved note");
+          await button("Keep draft on current version").click();
+          await other.close();
           await button("Apply").click();
           await button("Use inherited value · Limit").waitFor();
           await button("Apply").waitFor({ state: "detached" });
+          await page.reload({ waitUntil: "domcontentloaded" });
+          const reloaded = await openAdvanced(page, true);
+          assert.equal(await reloaded.getByLabel("Limit", { exact: true }).inputValue(), "42");
+          assert.equal(await reloaded.getByLabel("Note", { exact: true }).inputValue(), "Saved note");
+          console.log("Concurrent draft retained, rebased and reloaded");
         } else if (phase === "restart") {
           assert.equal(await limit.inputValue(), "42");
           assert.equal(await limit.getAttribute("max"), "200");
@@ -156,17 +239,29 @@ try {
   const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
   const commit = git("rev-parse", "HEAD");
   const clean = !git("status", "--porcelain");
-  const output = JSON.parse(npm(process.cwd(), "pack", "--pack-destination", root, "--json"));
-  const pack = output.dslyx ?? output[0];
+  const frozen = process.env.DSLYX_CANDIDATE;
+  let pack;
+  if (frozen) {
+    pack = verifyCandidate(frozen, commit, process.env.DSLYX_INTEGRITY);
+    copyFileSync(join(frozen, pack.filename), join(root, pack.filename));
+  } else {
+    const output = JSON.parse(npm(process.cwd(), "pack", "--pack-destination", root, "--json"));
+    pack = output.dslyx ?? output[0];
+  }
   assert.ok(!pack.files.some((f) => /^(tests|fixtures|scripts|artifacts|node_modules)\//.test(f.path)));
   const archive = readFileSync(join(root, pack.filename));
   assert.equal(archive.length, pack.size);
-  assert.equal("sha512-" + createHash("sha512").update(archive).digest("base64"), pack.integrity);
+  assert.equal(integrity(archive), pack.integrity);
   const manifest = JSON.parse(readFileSync("package.json", "utf8"));
   assert.equal(pack.version, manifest.version);
   console.log(pack.filename, pack.size, "bytes");
   writeFileSync(join(root, "package.json"), '{"private":true}');
   npm(root, "install", join(root, pack.filename));
+  const installed = JSON.parse(readFileSync(join(root, "node_modules/dslyx/package.json"), "utf8"));
+  for (const key of ["name", "version", "private", "license", "exports", "bin"])
+    assert.deepEqual(installed[key], manifest[key]);
+  for (const file of ["CHANGELOG.md", "NOTICE.md", "docs/release.ko.md"])
+    assert.ok(existsSync(join(root, "node_modules/dslyx", file)));
   const bin = join(root, "node_modules/.bin/dslyx" + (process.platform === "win32" ? ".cmd" : ""));
   assert.ok(existsSync(bin));
   assert.match(
@@ -229,6 +324,7 @@ try {
     assert.ok(readFileSync(join(dir, "lib/client.js"), "utf8").includes("__ModuleLoader__"));
   }
   console.log("Installed package, exports, preview, checker and 3 builds passed");
+  if (previous) prepareLegacy();
   const hostVersions = [];
   for (const [i, path] of process.argv.slice(2).entries()) {
     const host = resolve(path);
@@ -272,6 +368,21 @@ try {
         mode,
         hosts: hostVersions.length,
         hostVersions,
+        frozen: Boolean(frozen),
+        previousIntegrity: previous ? previousIntegrity : null,
+        lifecycle: hostVersions.length
+          ? [
+              "save",
+              "conflict",
+              "rebase",
+              "reload",
+              "restart",
+              "constraint-change",
+              "inherit",
+              "remove",
+              ...(previous ? ["RC3-upgrade"] : []),
+            ]
+          : [],
       },
       null,
       2,

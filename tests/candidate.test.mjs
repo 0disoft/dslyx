@@ -1,0 +1,21 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { integrity, verifyCandidate } from "../scripts/candidate.mjs";
+
+test("rejects a different source commit, pin or same-sized archive before installation", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "dslyx-pin-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const { version } = JSON.parse(readFileSync("package.json", "utf8"));
+  const filename = "dslyx-" + version + ".tgz";
+  const record = { commit: "first", filename, size: 4, integrity: integrity("good") };
+  writeFileSync(join(dir, "candidate.json"), JSON.stringify(record));
+  writeFileSync(join(dir, filename), "good");
+  assert.deepEqual(verifyCandidate(dir, "first", record.integrity), record);
+  assert.throws(() => verifyCandidate(dir, "second"));
+  assert.throws(() => verifyCandidate(dir, "first", integrity("else")));
+  writeFileSync(join(dir, filename), "edit");
+  assert.throws(() => verifyCandidate(dir, "first"));
+});

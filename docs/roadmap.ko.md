@@ -1,7 +1,7 @@
 # dslyx 개발 로드맵과 dsh-kit 비교
 
-**상태** · [1단계 검증](baseline.ko.md), [2단계 CLI](check.ko.md), [3단계 언어 선택기](languages.ko.md), [4단계 설정 페이지](pages.ko.md), [5단계 검증과 저장](settings.ko.md), [6단계 호스트 연동](integration.ko.md), [7단계 Playground](playground.ko.md), [8단계 화면 회귀 검사와 CI](visual.ko.md), [9단계 신규 생성과 점진적 도입](starters.ko.md) 완료. [10단계 출시 후보](release.ko.md)는 Linux 검증을 마쳤고 Windows·macOS 검증과 공개 배포는 보류 중이다.
-[최초 계획과 RC2 대조표](audit.ko.md) · [11단계 RC3 기준과 재현 절차](release.ko.md) · [12단계 공통 설정 정의](definition.ko.md)
+**상태** · [1단계 검증](baseline.ko.md), [2단계 CLI](check.ko.md), [3단계 언어 선택기](languages.ko.md), [4단계 설정 페이지](pages.ko.md), [5단계 검증과 저장](settings.ko.md), [6단계 호스트 연동](integration.ko.md), [7단계 Playground](playground.ko.md), [8단계 화면 회귀 검사와 CI](visual.ko.md), [9단계 신규 생성과 점진적 도입](starters.ko.md) 완료. [10단계 출시 후보](audit.ko.md)는 Linux 검증을 마쳤고 Windows·macOS 검증과 공개 배포는 보류 중이다.
+[최초 계획과 RC2 대조표](audit.ko.md) · [11단계 RC3 기준과 재현 절차](release-rc3.ko.md) · [12단계 공통 설정 정의](definition.ko.md) · [13단계 도입 비교](pilot.ko.md) · [14단계 연결 진단](doctor.ko.md) · [15단계 업데이트](update.ko.md) · [16단계 타입](types.ko.md) · [17단계 미리보기](playground.ko.md) · [18단계 번역 조회](check.ko.md) · [19단계 화면 검사](visual.ko.md) · [20단계 공개 판단](release.ko.md)
 
 
 ## 제품 결정

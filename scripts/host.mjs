@@ -61,7 +61,8 @@ export async function runWeb(cli, dir, scenario) {
       return log.match(/http:\/\/127\.0\.0\.1:\d+\/\?\S+/)?.[0];
     }, "startup");
     browser = await chromium.launch({ channel: "chrome" });
-    const page = await browser.newPage({ locale: "en-US" });
+    const context = await browser.newContext({ locale: "en-US" });
+    const page = await context.newPage();
     page.setDefaultTimeout(8000);
     const errors = [];
     await scenario.observe?.(page);

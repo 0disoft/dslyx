@@ -2,7 +2,7 @@
 
 A toolkit in development for multilingual settings pages in DeepSeek Harness plugins.
 
-Version 0.1.0-rc.3 is a private Linux-tested candidate. Windows and macOS checks are pending. No npm release has been published.
+Version 0.1.0-rc.4 is a private evaluation candidate. See the [changelog](CHANGELOG.md) and check the receipt for the exact archive and environment tested. No public license has been granted for the framework or generated files.
 
 [API reference](docs/api.md) · [Agent examples](docs/agent-examples.md) · [Support matrix and recovery guide](docs/release.ko.md) · [License review](NOTICE.md)
 
@@ -12,7 +12,7 @@ In an empty project with the trusted archive and Node 26, run the following comm
 
 ```sh
 npm init -y
-npm install --save-dev --ignore-scripts ./dslyx-0.1.0-rc.3.tgz
+npm install --save-dev --ignore-scripts ./dslyx-0.1.0-rc.4.tgz
 npm exec --offline -- dslyx create dsh-demo --template settings
 npm exec --offline -- dslyx check dsh-demo
 cd dsh-demo
@@ -20,7 +20,7 @@ npm install --ignore-scripts
 npm run build
 ```
 
-To produce the tested archive from a checkout, install dependencies and run `npm run test:package`. Pass trusted DSH CLI paths after `--` to include host persistence and removal. Find the archive and receipt under `artifacts/release/<version>/<commit-prefix>/<platform>-<arch>-<mode>/`. The `package` run checks the installed CLI, exports, preview assets and generated projects. The `hosts` run also checks the DSH versions listed in the receipt. Use a clean Git checkout for release evidence.
+For release evidence, run `npm run freeze` in a clean checkout and set `DSLYX_CANDIDATE` to the printed directory before running `npm run test:package`. Without that variable, this command builds a separate smoke-test archive. Pass trusted DSH CLI paths after `--` to include host persistence and removal. Find the archive and receipt under `artifacts/release/<version>/<commit-prefix>/<platform>-<arch>-<mode>/`. The `package` run checks the installed CLI, exports, preview assets and generated projects. The `hosts` run also checks the DSH versions listed in the receipt. Set `DSLYX_PREVIOUS` to the original Stage 11 RC3 archive to include the settings upgrade check.
 
 Run `npm run typecheck` and `npm test` from the checkout after installing dependencies. The installed-archive test also checks a strict TypeScript consumer. React adapter users need React 19 types.
 

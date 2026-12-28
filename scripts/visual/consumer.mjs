@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { join } from "node:path";
+import { verifyCandidate } from "../candidate.mjs";
+import { join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { mkdtempSync, readFileSync, writeFileSync, rmSync, existsSync } from "node:fs";
 
@@ -30,13 +31,18 @@ function visual(expected, ...args) {
   return JSON.parse(result.stdout);
 }
 try {
-  const filename = execFileSync(
-    "npm",
-    ["pack", "--silent", "--ignore-scripts", "--pack-destination", root],
-    { encoding: "utf8" },
-  ).trim();
+  const frozen = process.env.DSLYX_CANDIDATE;
+  const filename = frozen
+    ? verifyCandidate(
+        frozen,
+        execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
+        process.env.DSLYX_INTEGRITY,
+      ).filename
+    : execFileSync("npm", ["pack", "--silent", "--ignore-scripts", "--pack-destination", root], {
+        encoding: "utf8",
+      }).trim();
   writeFileSync(join(root, "package.json"), '{"private":true}');
-  npm("install", join(root, filename));
+  npm("install", resolve(frozen || root, filename));
   run(process.execPath, cli, "create", dir, "--template", "settings");
   assert.ok(!existsSync(join(root, "node_modules/playwright-core")));
   assert.match(visual(2).error, /playwright-core/);

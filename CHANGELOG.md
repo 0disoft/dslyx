@@ -1,0 +1,14 @@
+# Changelog
+
+## 0.1.0-rc.4 · Private candidate
+
+- Generate a shared settings definition for toggle, number, select and text fields. Derive editor types and translation keys directly from that definition.
+- Inspect existing plugins with `doctor`. Track newly generated files and preview, back up or restore verified vendor updates with `update`.
+- Open a settings project or a dsh-kit main screen in the Playground. Opt into browser lookup evidence and visual regression checks. Browser tooling is an optional install.
+- Freeze a single npm archive for cross-platform checks. Add two-tab conflict recovery, reload and an optional upgrade test from the original RC3 template.
+
+Existing projects keep their source, storage IDs and adapters. Compare untracked legacy files manually. The new settings template retains enabled and limit, adds mode and note, and moves shared constraints to dslyx/definition.mjs. The add-settings demo remains temporary.
+
+## 0.1.0-rc.3 · Stage 11 reference
+
+The original private archive from commit 0611a2b used two separately declared settings. Later development snapshots reused the version string. Use the Stage 11 receipt to identify the reference archive.

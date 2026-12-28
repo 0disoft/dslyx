@@ -1,4 +1,4 @@
-# dslyx API · 0.1.0-rc.3
+# dslyx API · 0.1.0-rc.4
 
 ES modules, Node 26 for the CLI. Browser modules use the React instance supplied by the DSH shell. The Playground installs a separate React runtime for local use.
 
@@ -9,9 +9,13 @@ ES modules, Node 26 for the CLI. Browser modules use the React instance supplied
 |`dslyx create dsh-name --template settings`|Create a private plugin with shared toggle, number, text and select definitions backed by the host Config form. Use `list` or `custom` for temporary UI examples. Pass `--dry-run` to preview.|
 |`dslyx add [dir] --feature language`|Plan one feature. Choose check, language, settings, list or custom. Pass `--write` to create missing files. A different file blocks all planned writes. No existing entry points are edited.|
 |`dslyx check [dir] --json`|Read source and locale files without executing the plugin. Inspect errors, warnings, calls, allowed and diagnostics. Dynamic calls may require runtime verification.|
-|`dslyx dev [entry.jsx] --port 5173`|Start the loopback Playground. Supply a trusted default React export to replace the sample. Stop with Ctrl+C.|
+|`dslyx doctor [dir]`|Inspect settings wiring and distinguish demo controls from verified static connections.|
+|`dslyx update [dir] [--restore ID]`|Preview a vendor update or restoration. Pass `--write` to apply it with a backup.|
+|`dslyx check [dir] --playground [--locale en]`|Run trusted code in a local preview and correlate lookups with static results. Exit status follows the static findings.|
+|`dslyx visual [dir] [--full]`|Check a trusted settings project. Replay with `--case ID` or save failure evidence with `--out dir`.|
+|`dslyx dev [entry.jsx or project directory] --port 5173`|Start the loopback Playground. Supply a trusted default React export to replace the sample. Stop with Ctrl+C.|
 
-The first three commands accept `--json`. Exit 0 means success with possible warnings, 1 indicates a conflict or a confirmed check error, and 2 indicates invalid input or an execution error.
+All commands except dev accept `--json`. Exit 0 means success with possible warnings, 1 indicates a conflict, a missing connection, a visual failure or a confirmed check error, and 2 indicates invalid input or an execution error.
 
 ## Browser modules
 
