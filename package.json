@@ -5,10 +5,12 @@
   "scripts": {
     "test": "node --test tests/*.test.mjs",
     "baseline": "node scripts/baseline.mjs",
-    "check": "node bin/dslyx.mjs check"
+    "check": "node bin/dslyx.mjs check",
+    "test:languages": "node scripts/languages.mjs"
   },
   "devDependencies": {
     "create-dsh-kit": "0.1.4",
+    "esbuild": "0.25.12",
     "playwright-core": "1.66.1"
   },
   "dependencies": {
@@ -16,5 +18,9 @@
   },
   "bin": {
     "dslyx": "bin/dslyx.mjs"
+  },
+  "exports": {
+    "./i18n": "./src/i18n.mjs",
+    "./react": "./src/react.mjs"
   }
 }

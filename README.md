@@ -2,7 +2,42 @@
 
 A toolkit in development for multilingual settings pages in DeepSeek Harness plugins.
 
-Stage 2 adds a read-only translation checker to the Stage 1 fixtures. The CLI is available from this checkout. No npm release has been published.
+Stage 3 adds ten languages and a React language picker. The checker and client modules are available from this checkout. No npm release has been published.
+
+## Add a language picker
+
+Bundle the local package with your client. The core has no React dependency. Pass the shell's React instance to the adapter once per client module. Share one store across all settings pages of a plugin.
+
+```js
+import { createI18n } from "dslyx/i18n";
+import { createLanguageUI } from "dslyx/react";
+
+// Inside a DSH client module factory with access to require:
+const React = require("react");
+const { LanguagePicker, useLanguage } = createLanguageUI(React);
+
+function apply(ctx) {
+  const store = createI18n({
+    pluginId: "example-settings",
+    host: ctx.locale,
+    aliases: { "ko-KR": "ko", "zh-Hans": "zh" },
+    messages: { ko: { "common.save": "설정 저장" } },
+  });
+  ctx.effect(() => store.dispose);
+  function Panel() {
+    useLanguage(store);
+    return React.createElement("section", null,
+      React.createElement(LanguagePicker, { store }),
+      React.createElement("p", null, store.t("common.save")));
+  }
+  ctx.slots.inject("settings.section", () => ctx.slots.register({
+    name: "settings.section", id: "example-settings", label: () => "Example",
+  }, Panel));
+}
+// Declare inject: ["slots", "locale"] alongside apply in the client module.
+```
+
+By default the selection only affects the plugin. To contribute missing language names to the shared host catalog, opt in with `registerLanguages: true`. This never writes the host preference. See the [language guide](docs/languages.ko.md) and [browser fixture](fixtures/languages/client.js).
 
 ## Check a plugin
 
@@ -29,6 +64,7 @@ hosts=$(mktemp -d "$HOME/dslyx-hosts-XXXXXX")
 npm install --prefix "$hosts/alpha" --ignore-scripts @deepseek-ai/dsh@0.4.0-alpha.1
 npm install --prefix "$hosts/rc" --ignore-scripts @deepseek-ai/dsh@0.4.0-rc.1
 npm run baseline -- "$hosts/alpha/node_modules/.bin/dsh" "$hosts/rc/node_modules/.bin/dsh"
+npm run test:languages -- "$hosts/alpha/node_modules/.bin/dsh" "$hosts/rc/node_modules/.bin/dsh"
 ```
 
 You can also pass an existing CLI path such as `"$(command -v dsh)"`. Use only trusted executables. The runner creates temporary profiles under a fresh home directory, starts loopback web servers, opens headless Chrome and removes the profiles on completion. The two CLI installations remain available for subsequent runs.
