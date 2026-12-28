@@ -60,11 +60,40 @@ async function mock(root) {
     assert.equal(await axis.inputValue(), "560");
     await preview.getByRole("button", { name: "DeepSeek", exact: true }).click();
     await preview.locator(".rate-detail").getByText("DeepSeek").waitFor();
-    await preview
-      .locator(".timeline")
-      .first()
-      .click({ position: { x: 12, y: 15 } });
+    const row = (name) =>
+      preview.locator("tbody tr").filter({ hasText: name }).locator("td[data-label]");
+    const summary = preview.locator(".rate-summary span");
+    const detail = preview.locator(".rate-detail span");
+    for (let step = 0; step < 7; step++) await axis.press("ArrowRight");
+    assert.equal(await axis.getAttribute("aria-valuetext"), "09:55");
+    assert.deepEqual(await row("DeepSeek").allTextContents(), ["일반", "10:00"]);
+    assert.deepEqual(await row("Summit Compute").allTextContents(), ["피크", "10:00"]);
+    // Two suppliers enter peak as two leave it. The total alone cannot detect a stale row.
+    await axis.press("ArrowRight");
+    assert.equal(await axis.getAttribute("aria-valuetext"), "10:00");
+    assert.deepEqual(await row("DeepSeek").allTextContents(), ["피크", "13:00"]);
+    assert.deepEqual(await row("Summit Compute").allTextContents(), ["일반", "13:00"]);
+    assert.equal(await detail.first().textContent(), "10:00 · 피크");
+    assert.equal(await detail.nth(1).textContent(), "다음 전환 13:00 → 일반");
+    assert.equal(await summary.textContent(), "피크 5 · 일반 7");
+
+    await axis.press("End");
+    assert.equal(await axis.getAttribute("aria-valuetext"), "23:55");
+    assert.deepEqual(await row("Meridian").allTextContents(), ["피크", "24:00"]);
+    assert.deepEqual(await row("DeepSeek").allTextContents(), ["일반", "10:00 (+1)"]);
+    assert.equal(await summary.textContent(), "피크 1 · 일반 11");
+    await axis.press("Home");
+    assert.equal(await axis.getAttribute("aria-valuetext"), "00:00");
+    assert.equal(await summary.textContent(), "피크 0 · 일반 12");
+
+    const band = preview.locator(".timeline").first();
+    await band.click({ position: { x: 12, y: 15 } });
     assert.notEqual(await axis.inputValue(), "560");
+    // Allow a pixel of pointer rounding and half a five-minute step.
+    const width = (await band.boundingBox()).width;
+    const minutes = Number(await axis.inputValue());
+    assert.equal(minutes % 5, 0);
+    assert.ok(Math.abs(minutes - (12 / width) * 1440) <= 1440 / width + 2.5);
     await click("재실행");
     await preview.getByRole("switch", { checked: true }).waitFor();
     assert.deepEqual(await preview.locator("tbody td").allTextContents(), reference);
