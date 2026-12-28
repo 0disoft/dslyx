@@ -12,10 +12,20 @@ const labels = {
   ru: ["Черновик", "Правка", "Чтение", "симв.", "Черновик удалится при закрытии панели"],
   hi: ["मसौदा", "लिखें", "पढ़ें", "अक्षर", "पैनल बंद होने पर मसौदा मिट जाएगा"],
 };
+
+// Each valid UTF-16 surrogate pair contributes one code point instead of two.
+function countCharacters(text) {
+  const pairs = /[\uD800-\uDBFF][\uDC00-\uDFFF]/g;
+  let count = text.length;
+  while (pairs.test(text)) count--;
+  return count;
+}
+
 export function mount(ctx, React, id) {
   const h = React.createElement;
   function Body({ store }) {
     const [text, update] = React.useState("");
+    const count = React.useMemo(() => countCharacters(text), [text]);
     const [read, setRead] = React.useState(false);
     const [label, edit, preview, unit, hint] = labels[store.getSnapshot().locale] ?? labels.en;
     const ref = React.useRef(null);
@@ -53,7 +63,7 @@ export function mount(ctx, React, id) {
         "div",
         { className: "dslyx-caption" },
         h("span", null, hint),
-        h("span", null, Array.from(text).length + " " + unit),
+        h("span", null, count + " " + unit),
       ),
     );
   }

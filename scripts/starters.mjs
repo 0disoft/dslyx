@@ -93,6 +93,23 @@ try {
               assert.equal(await dialog.locator(".dslyx-reading").innerText(), "Example");
               await button("Edit").click();
               assert.equal(await draft.inputValue(), "Example");
+              const count = dialog.locator(".dslyx-caption span:last-child");
+              for (const text of ["한글😀e\u0301", "초안 📝\n".repeat(20000), ""]) {
+                if (text.length > 100000) {
+                  // Set the full multiline fixture in one native input event.
+                  await draft.evaluate((el, value) => {
+                    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
+                    setter.call(el, value);
+                    el.dispatchEvent(new InputEvent("input", { bubbles: true }));
+                  }, text);
+                } else await draft.fill(text);
+                const expected = Array.from(text).length + " characters";
+                assert.equal(await count.textContent(), expected);
+                await button("Read").click();
+                assert.equal(await count.textContent(), expected);
+                await button("Edit").click();
+                assert.equal(await draft.inputValue(), text);
+              }
             } else {
               await dialog.getByRole("checkbox", { name: "Enabled" }).check();
               await dialog.getByRole("tab", { name: "Advanced" }).click();
