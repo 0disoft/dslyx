@@ -69,6 +69,23 @@ export function custom(ctx, React, id, Body, messages) {
 
 export function listBody(React, rows) {
   const h = React.createElement;
+  const ListRow = React.memo(function ListRow({ row, title, active, select }) {
+    return h(
+      "li",
+      null,
+      h(
+        "button",
+        {
+          type: "button",
+          "aria-pressed": active,
+          tabIndex: active ? 0 : -1,
+          onClick: () => select(row),
+        },
+        title,
+      ),
+    );
+  });
+
   function List({ store }) {
     const [choice, select] = React.useState(rows[0]);
     const [query, search] = React.useState("");
@@ -126,20 +143,7 @@ export function listBody(React, rows) {
         "ul",
         { ref: items },
         filtered.map((row) =>
-          h(
-            "li",
-            { key: row.id },
-            h(
-              "button",
-              {
-                type: "button",
-                "aria-pressed": selected?.id === row.id,
-                tabIndex: selected === row ? 0 : -1,
-                onClick: () => select(row),
-              },
-              row.title,
-            ),
-          ),
+          h(ListRow, { key: row.id, row, title: row.title, active: selected === row, select }),
         ),
       ),
       !filtered.length && h("p", { role: "status" }, store.t("common.search") + " · 0"),

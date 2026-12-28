@@ -74,17 +74,27 @@ try {
             await dialog.getByRole("heading", { name, exact: true }).waitFor();
             if (name === "dsh-list") {
               const search = dialog.getByRole("searchbox");
+              async function checkSelection(name) {
+                const active = dialog.locator(".dslyx-list li button[aria-pressed=true]");
+                assert.equal(await active.innerText(), name);
+                assert.equal(await active.getAttribute("tabindex"), "0");
+                assert.equal(await dialog.locator(".dslyx-list li button[tabindex='0']").count(), 1);
+              }
               await search.fill("B");
               await dialog.getByRole("heading", { name: "Sample B" }).waitFor();
+              await checkSelection("Sample B");
               await search.fill("nonexistent");
               assert.equal(await dialog.getByRole("article").count(), 0);
               await search.fill("");
               await search.press("ArrowDown");
               await button("Sample A").press("End");
               assert.ok(await button("Sample B").evaluate((el) => el === document.activeElement));
+              await checkSelection("Sample B");
               await button("Sample B").press("ArrowUp");
               await dialog.getByRole("heading", { name: "Sample A" }).waitFor();
+              await checkSelection("Sample A");
               await button("Sample B").click();
+              await checkSelection("Sample B");
               await dialog.getByText("Synthetic request · 404", { exact: true }).waitFor();
             } else if (name === "dsh-custom") {
               const draft = dialog.getByLabel("Draft", { exact: true });
