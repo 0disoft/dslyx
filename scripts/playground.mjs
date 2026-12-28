@@ -130,6 +130,23 @@ async function mock(root) {
       }
       await visible("저장됨");
     }
+    // Replay the conflict and take the discard path without resetting the editor again.
+    await click("재실행");
+    await preview.getByRole("switch", { checked: true, disabled: false }).click();
+    const actions = preview.locator(".dslyx-actions");
+    const applyDraft = actions.getByRole("button", { name: "적용", exact: true });
+    await applyDraft.click();
+    await actions.getByRole("alert").waitFor();
+    await actions.getByRole("button", { name: "초안 유지" }).waitFor();
+    assert.equal(await toggle.isChecked(), false);
+    assert.equal(await applyDraft.count(), 0);
+    await actions.getByRole("button", { name: "취소", exact: true }).click();
+    await preview.getByRole("switch", { checked: true, disabled: false }).waitFor();
+    assert.equal(await actions.locator("button, [role=alert], [role=status], .dslyx-change").count(), 0);
+    await toggle.click();
+    await applyDraft.click();
+    await actions.getByRole("status").filter({ hasText: /^저장됨$/ }).waitFor();
+    assert.equal(await toggle.isChecked(), false);
     await click("Breeder");
     await visible("현재 지침");
     await preview.getByRole("button", { name: "원문 선택" }).click();
