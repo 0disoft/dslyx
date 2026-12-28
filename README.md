@@ -40,14 +40,15 @@ The starter includes a local browser runtime and uses the shell's React. New set
 
 ## Adopt one feature
 
-From the dslyx checkout, preview the file plan before writing it.
+Run [doctor](docs/doctor.ko.md) from the dslyx checkout first. It reads source without running project code. Reuse existing settings and sidebar registrations. Review unknown results manually. If the project is ready, preview the file plan before writing it.
 
 ```sh
+node bin/dslyx.mjs doctor ../dsh-existing
 node bin/dslyx.mjs add ../dsh-existing --feature settings
 node bin/dslyx.mjs add ../dsh-existing --feature settings --write
 ```
 
-Choose `check`, `language`, `settings`, `list` or `custom`. Conflicts block all planned writes. If a write fails, the CLI attempts to remove files it just created and empty directories it added. Check any reported leftovers before retrying. Existing client code and package metadata stay untouched. For a panel, import `mount` from the generated module and call `mount(ctx, React, NAME)` inside the client’s `apply`. Supply the slots and locale services and include the settings UI plugin in the client manifest.
+Choose `check`, `language`, `settings`, `list` or `custom`. Conflicts block all planned writes. If a write fails, the CLI attempts to remove files it just created and empty directories it added. Check any reported leftovers before retrying. Existing client code and package metadata stay untouched. For a new panel, import `mount` from the generated module and call `mount(ctx, React, NAME)` inside the client’s `apply`. Supply the slots and locale services and include the settings UI plugin in the client manifest. Run `doctor` again after wiring. A connected demo still needs a save adapter.
 
 [Integration steps and measurements](docs/starters.ko.md) · [Executable create-dsh-kit example](scripts/starters.mjs) · [Natural Korean pilot](docs/pilot.ko.md)
 

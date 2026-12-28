@@ -1,0 +1,388 @@
+import { lstatSync, readFileSync } from "node:fs";
+import { join, posix } from "node:path";
+import ts from "typescript";
+import { readOptionalFile } from "./check-file.mjs";
+
+const plugin = "@deepseek-ai/dsh-client-ui-settings";
+const literal = (n) => (n && ts.isStringLiteralLike(n) ? n.text : undefined);
+const prop = (obj, key) => obj?.properties?.find((p) => p.name?.text === key);
+const exported = (n) => n.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
+function visit(node, cb) {
+  cb(node);
+  ts.forEachChild(node, (child) => visit(child, cb));
+}
+function project(dir) {
+  return (path) => {
+    if (
+      !path ||
+      path.includes("\\") ||
+      path.includes(":") ||
+      path.startsWith("/") ||
+      path.split("/").includes("..")
+    )
+      return;
+    let parent = dir;
+    for (const part of path.split("/").slice(0, -1)) {
+      parent = join(parent, part);
+      if (!lstatSync(parent, { throwIfNoEntry: false })?.isDirectory()) return;
+    }
+    return readOptionalFile(join(dir, path));
+  };
+}
+function parse(path, source) {
+  const ast = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
+  if (ast["parseDiagnostics"].length) return;
+  return ast;
+}
+function variables(ast, exportsOnly = false) {
+  const vars = new Map();
+  for (const s of ast.statements)
+    if (
+      ts.isVariableStatement(s) &&
+      (!exportsOnly || exported(s)) &&
+      s.declarationList.flags & ts.NodeFlags.Const
+    )
+      for (const d of s.declarationList.declarations) vars.set(d.name.getText(), d.initializer);
+  return vars;
+}
+function inspect(ast, path, read) {
+  const vars = variables(ast);
+  const mounts = new Map();
+  const surfaces = new Set();
+  for (const s of ast.statements) {
+    if (!ts.isImportDeclaration(s) || s.importClause?.isTypeOnly) continue;
+    const spec = literal(s.moduleSpecifier);
+    const bindings = s.importClause?.namedBindings;
+    if (!spec || !bindings || !ts.isNamedImports(bindings)) continue;
+    const file = posix.join(posix.dirname(path), spec);
+    for (const b of bindings.elements) {
+      const key = (b.propertyName ?? b.name).text;
+      if (b.isTypeOnly) continue;
+      if (spec === "dslyx/host" && key === "registerSurfaces") surfaces.add(b.name.text);
+      if (!spec.startsWith(".")) continue;
+      if (key === "mount" && /^dslyx\/(settings|list|custom)\.mjs$/.test(file))
+        mounts.set(b.name.text, file);
+      if (file === "src/shared/constants.ts") {
+        const constants = parse(file, read(file) ?? "");
+        if (constants) vars.set(b.name.text, variables(constants, true).get(key));
+      }
+    }
+  }
+  const value = (n) => literal(n) ?? (n && ts.isIdentifier(n) ? literal(vars.get(n.text)) : undefined);
+  let apply = ast.statements.find(
+    (s) => ts.isFunctionDeclaration(s) && exported(s) && s.name?.text === "apply",
+  );
+  const exports = variables(ast, true);
+  apply ??= exports.get("apply");
+  let inject = exports.get("inject");
+  // Standalone bundles return a plugin object from the loader factory.
+  if (!apply)
+    visit(ast, (n) => {
+      if (
+        ts.isReturnStatement(n) &&
+        n.expression &&
+        ts.isObjectLiteralExpression(n.expression) &&
+        ts.isMethodDeclaration(n.parent.parent) &&
+        n.parent.parent.name.getText() === "factory"
+      ) {
+        apply = prop(n.expression, "apply");
+        inject = prop(n.expression, "inject")?.initializer;
+      }
+    });
+  const services = !inject
+    ? []
+    : ts.isArrayLiteralExpression(inject) && inject.elements.every((x) => literal(x) !== undefined)
+      ? inject.elements.map(literal)
+      : null;
+  const ctx = apply?.parameters?.[0]?.name.getText();
+  const settings = [],
+    sidebar = [],
+    forms = [];
+  let uncertain =
+    !ctx || !apply?.body || mounts.size > 1 || (ctx && !ts.isIdentifier(apply.parameters[0].name));
+  let settingsInject = false;
+  if (apply?.body)
+    visit(apply.body, (n) => {
+      if (
+        ts.isVariableDeclaration(n) &&
+        ts.isIdentifier(n.name) &&
+        (vars.has(n.name.text) || mounts.has(n.name.text))
+      )
+        uncertain = true;
+      if (!ts.isCallExpression(n)) return;
+      const call = n.expression.getText();
+      const args = n.arguments;
+      if (call === ctx + ".slots.inject" && value(args[0]) === "settings.section") settingsInject = true;
+      if (surfaces.has(call) && args[0]?.getText() === ctx) {
+        const options = args[1];
+        if (
+          !options ||
+          !ts.isObjectLiteralExpression(options) ||
+          options.properties.some((p) => ts.isSpreadAssignment(p))
+        ) {
+          uncertain = true;
+          return;
+        }
+        const id = prop(options, "id");
+        const row = { id: value(id?.initializer ?? id?.name) ?? null };
+        if (prop(options, "settings")) settings.push(row);
+        if (prop(options, "sidebar")) sidebar.push(row);
+        if (n.parent.parent !== apply.body) uncertain = true;
+        return;
+      }
+      if (mounts.has(call)) {
+        const direct = ts.isExpressionStatement(n.parent) && n.parent.parent === apply.body;
+        if (n.questionDotToken || !direct || args[0]?.getText() !== ctx || !args[1]) uncertain = true;
+        settings.push({ id: value(args[2]) ?? null, file: mounts.get(call) });
+      } else if (call === ctx + ".slots.register") {
+        const name = value(prop(args[0], "name")?.initializer);
+        if (!name) uncertain = true;
+        if (name === "sidebar.panellist" || name === "settings.section") {
+          const id = prop(args[0], "id");
+          if (
+            ts.isObjectLiteralExpression(args[0]) &&
+            args[0].properties.some((p) => ts.isSpreadAssignment(p))
+          )
+            uncertain = true;
+          for (let parent = n.parent; parent && parent !== apply.body; parent = parent.parent) {
+            if (
+              ts.isIfStatement(parent) ||
+              ts.isConditionalExpression(parent) ||
+              ts.isFunctionDeclaration(parent) ||
+              ts.isBinaryExpression(parent)
+            )
+              uncertain = true;
+          }
+          (name === "settings.section" ? settings : sidebar).push({
+            id: value(id?.initializer ?? id?.name) ?? null,
+          });
+        }
+      } else if (call === ctx + ".configForms.get") forms.push(value(args[0]) ?? null);
+      else if (
+        args.some((a) => a.getText() === ctx) ||
+        call.endsWith(".registerPages") ||
+        call.startsWith(ctx + ".slots[") ||
+        call.startsWith(ctx + "[") ||
+        call.startsWith(ctx + "?.slots") ||
+        call === "mount" ||
+        call.endsWith(".slots.register")
+      )
+        uncertain = true;
+    });
+  return {
+    services,
+    settings,
+    sidebar,
+    forms,
+    uncertain: uncertain || (settingsInject && !settings.length),
+    ctx,
+    hasImport: mounts.size > 0,
+    binding: mounts.keys().next().value,
+  };
+}
+
+function hasConfig(path, source, kit) {
+  const ast = parse(path, source);
+  if (!ast) return false;
+  const config = variables(ast, true).get("Config");
+  const prefix = kit ? "../../dslyx/" : "./dslyx/";
+  function imports(name, file) {
+    return ast.statements.some(
+      (s) =>
+        ts.isImportDeclaration(s) &&
+        literal(s.moduleSpecifier) === prefix + file &&
+        s.importClause?.namedBindings &&
+        ts.isNamedImports(s.importClause.namedBindings) &&
+        s.importClause.namedBindings.elements.some(
+          (e) => e.name.text === name && !e.propertyName && !e.isTypeOnly,
+        ),
+    );
+  }
+  return (
+    config &&
+    ts.isCallExpression(config) &&
+    config.expression.getText() === "createConfig" &&
+    config.arguments[1]?.getText() === "categories" &&
+    imports("categories", "definition.mjs") &&
+    imports("createConfig", "vendor/schema.mjs")
+  );
+}
+
+export function doctor(dir) {
+  const read = project(dir);
+  const json = read("package.json");
+  if (!json) throw Error("Expected a regular package.json in " + dir);
+  const pkg = JSON.parse(json);
+  const config = read("tsdown.config.ts");
+  const build = config && parse("tsdown.config.ts", config);
+  let kit = false;
+  if (build && read("src/client/index.tsx") !== undefined)
+    visit(build, (n) => {
+      if (
+        ts.isPropertyAssignment(n) &&
+        n.name.getText() === "entry" &&
+        literal(prop(n.initializer, "client")?.initializer)?.replace(/^\.\//, "") ===
+          "src/client/index.tsx"
+      )
+        kit = true;
+    });
+  const target = pkg.exports?.["./client"];
+  const choices = kit
+    ? ["src/client/index.tsx"]
+    : [
+        "client.mjs",
+        "client.js",
+        "client/panel.js",
+        "src/client/index.ts",
+        "src/client/index.js",
+        "src/client/index.tsx",
+        "src/client.ts",
+        "src/client.tsx",
+        "src/client.mjs",
+        "src/client.js",
+      ];
+  if (
+    !kit &&
+    typeof target === "string" &&
+    /^\.\/[\w./-]+\.[cm]?[jt]sx?$/.test(target) &&
+    !/^\.\/(lib|dist)\//.test(target)
+  )
+    choices.push(target.slice(2));
+  const files = [...new Set(choices)].filter((f) => read(f) !== undefined);
+  const entry = files.length === 1 ? files[0] : null;
+  const format = kit ? "dsh-kit" : pkg.type === "module" || entry?.endsWith(".mjs") ? "esm" : "unknown";
+  const ast = entry && parse(entry, read(entry));
+  const info = ast && inspect(ast, entry, read);
+  const { settings = [], sidebar = [], forms = [], services = null } = info ?? {};
+  const issues = [],
+    next = [];
+  const mount = settings.find((s) => s.file);
+  const file = mount?.file ?? "dslyx/settings.mjs";
+  const source = read(file);
+  const matches = (name) =>
+    source === readFileSync(new URL("../templates/" + name + ".mjs", import.meta.url), "utf8");
+  const persistent = mount && matches("persistent");
+  const demo = mount && ["settings", "list", "custom"].some(matches);
+  const required = [
+    "slots",
+    ...(!settings.length || mount ? ["locale"] : []),
+    ...(persistent || forms.length ? ["configForms"] : []),
+  ];
+  const missing = required.filter((s) => !services?.includes(s));
+  const manifest = pkg.dsh?.client?.inject;
+  const injected = Array.isArray(manifest) && manifest.includes(plugin);
+  let unknown =
+    !pkg.name ||
+    (config !== undefined && !kit) ||
+    !info ||
+    info.uncertain ||
+    !services ||
+    format === "unknown" ||
+    [...settings, ...sidebar].some((s) => !s.id);
+  let storage = demo && !unknown ? "demo" : "unknown";
+  if (sidebar.length) next.push("Keep the existing sidebar. Do not register it again.");
+  const conflict =
+    !info?.uncertain &&
+    [settings, sidebar].some((rows) =>
+      rows.some((r, i) => r.id && rows.slice(0, i).some((x) => x.id === r.id)),
+    );
+  if (conflict) issues.push("Duplicate registration in the same slot.");
+  if (settings.length || source !== undefined || info?.hasImport) {
+    if (!settings.length && !unknown) issues.push("Settings module is not mounted in apply.");
+    if (services && missing.length && (!unknown || settings.length))
+      issues.push("Add client inject services: " + missing.join(", "));
+    if (!injected && (!unknown || settings.length))
+      issues.push("Append " + plugin + " to package.json dsh.client.inject.");
+  }
+  if (mount) {
+    if (source === undefined) issues.push("Missing " + file);
+    else if (!persistent && !demo) unknown = true;
+    else if (!read(file.replace("dslyx/", "dslyx/vendor/")))
+      issues.push("Missing vendor module for " + file);
+  }
+  if (persistent) {
+    const host = kit ? "src/host/index.ts" : "index.js";
+    const hostSource = read(host);
+    const patch = read("cordis.patch.yml");
+    const row = patch
+      ?.split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l && !l.startsWith("#"));
+    const formId =
+      row?.length === 3 && row[0] === "- insert:" && row[2] === "name: " + pkg.name
+        ? /^- id: ([\w.-]+)$/.exec(row[1])?.[1]
+        : undefined;
+    forms.push(mount.id);
+    if (!patch && pkg.dsh?.bundle?.patch === "./cordis.patch.yml")
+      issues.push("Check the missing cordis.patch.yml.");
+    if (!read("dslyx/definition.mjs") || !read("dslyx/vendor/schema.mjs"))
+      issues.push("Missing shared definition or schema module.");
+    if (formId && formId !== mount.id && mount.id)
+      issues.push("Check the ConfigForm ID against cordis.patch.yml.");
+    const hostAst = hostSource && parse(host, hostSource);
+    if (
+      !hostSource ||
+      (hostAst &&
+        !variables(hostAst, true).has("Config") &&
+        !hostAst.statements.some(
+          (s) =>
+            ts.isExportDeclaration(s) ||
+            (exported(s) &&
+              (ts.isFunctionDeclaration(s) || ts.isClassDeclaration(s)) &&
+              s.name?.text === "Config"),
+        ))
+    )
+      issues.push("Check the host Config export in " + host);
+    else if (
+      hasConfig(host, hostSource, kit) &&
+      formId &&
+      pkg.dsh?.bundle?.patch === "./cordis.patch.yml" &&
+      !issues.length &&
+      !unknown
+    )
+      storage = "wired";
+  }
+  if (persistent && storage === "unknown")
+    next.push("Verify the host Config export and ConfigForm ID before saving.");
+  if (conflict) next.push("Remove the duplicate call before registering anything else.");
+  else if (settings.length && !unknown)
+    next.push("Reuse the existing settings registration. Do not add a second mount.");
+  else if (!unknown && (source === undefined || matches("settings"))) {
+    const spec = posix.relative(posix.dirname(entry), file);
+    if (source === undefined) next.push("Preview dslyx add . --feature settings before using --write.");
+    if (!info.hasImport)
+      next.push(`In ${entry}, import { mount } from "${spec.startsWith(".") ? spec : "./" + spec}";`);
+    if (kit) next.push('Use import * as React from "react" if React is not already bound.');
+    else next.push("Use the host React binding from the loader factory or an external React import.");
+    next.push(
+      `Inside apply, use ${info.binding ?? "mount"}(${info.ctx}, React, ${JSON.stringify(pkg.name)});`,
+    );
+  }
+  if (unknown) next.push("Review dynamic or unsupported wiring manually before adding a registration.");
+  if (storage === "demo")
+    next.push("Demo only. Connect your own save adapter before relying on persistence.");
+  const status = conflict
+    ? "conflict"
+    : issues.length
+      ? "missing"
+      : unknown
+        ? "unknown"
+        : settings.length
+          ? "connected"
+          : "ready";
+  return {
+    format,
+    entry,
+    files,
+    status,
+    services,
+    required,
+    manifest: { required: plugin, injected },
+    settings,
+    sidebar,
+    forms,
+    storage,
+    issues,
+    next,
+  };
+}

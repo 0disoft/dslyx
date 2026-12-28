@@ -6,6 +6,7 @@ const args = process.argv.slice(2);
 const json = args.includes("--json");
 const usage =
   "Usage: dslyx check [directory] [--json] | dslyx dev [entry.jsx] [--port 5173]\n" +
+  "  dslyx doctor [directory] [--json]\n" +
   "  dslyx create dsh-name --template settings|list|custom [--dry-run] [--json]\n" +
   "  dslyx add [directory] --feature check|language|settings|list|custom [--write] [--json]";
 try {
@@ -40,6 +41,39 @@ try {
       );
     }
     if (result.blocked) process.exitCode = 1;
+  } else if (args[0] === "doctor") {
+    const { positionals } = parseArgs({
+      args: args.slice(1),
+      allowPositionals: true,
+      options: { json: { type: "boolean" } },
+    });
+    if (positionals.length > 1) throw Error(usage);
+    const { doctor } = await import("../src/doctor.mjs");
+    const result = doctor(resolve(positionals[0] ?? "."));
+    if (json) console.log(JSON.stringify(result, null, 2));
+    else {
+      console.log(
+        result.status,
+        result.format,
+        result.entry ?? "unknown entry",
+        "storage:",
+        result.storage,
+      );
+      console.log(
+        "Client inject:",
+        result.services?.join(", ") ?? "unknown",
+        "/ required:",
+        result.required.join(", "),
+      );
+      console.log(
+        "Manifest:",
+        result.manifest.required,
+        result.manifest.injected ? "present" : "required for settings",
+      );
+      for (const key of ["settings", "sidebar", "forms"]) console.log(key, JSON.stringify(result[key]));
+      for (const line of [...result.issues, ...result.next]) console.log(line);
+    }
+    if (result.issues.length) process.exitCode = 1;
   } else if (args[0] === "dev") {
     const options = {};
     for (let i = 1; i < args.length; i++) {
