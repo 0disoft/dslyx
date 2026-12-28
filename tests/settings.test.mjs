@@ -390,3 +390,46 @@ test("a partial success cannot retire a batch mixing a value and an inheritance 
     assert.equal(editor.getSnapshot().failure, undefined);
   }
 });
+
+test("immediate failure holds queued edits until one explicit retry", { timeout: 5000 }, async (t) => {
+  const started = Promise.withResolvers();
+  const first = Promise.withResolvers();
+  const { editor, calls, form } = fixture("immediate", (ops) => {
+    if (calls.length === 1) {
+      started.resolve();
+      return first.promise;
+    }
+    return { ok: true, snapshot: apply(form.getSnapshot(), ops) };
+  });
+  t.after(() => editor.dispose());
+  const saving = editor.set("limit", 4);
+  await started.promise;
+  editor.set("limit", 5);
+  editor.set("note", "draft");
+  editor.set("limit", 8);
+  assert.equal(editor.getSnapshot().pending, true);
+  first.reject(new Error("transport unavailable"));
+  assert.equal(await saving, false);
+
+  assert.deepEqual(calls, [{ revision: 1, ops: [{ op: "set", path: ["limit"], value: 4 }] }]);
+  assert.deepEqual(form.getSnapshot(), snapshot());
+  const failed = editor.getSnapshot();
+  assert.equal(failed.pending, false);
+  assert.equal(failed.canSave, true);
+  assert.deepEqual(failed.failure, { id: "limit", code: "failed" });
+  assert.equal(failed.values.limit, 8);
+  assert.equal(failed.values.note, "draft");
+
+  const retry = editor.save();
+  assert.equal(editor.save(), retry);
+  assert.equal(await retry, true);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].revision, 1);
+  assert.deepEqual(calls[1].ops, [
+    { op: "set", path: ["limit"], value: 8 },
+    { op: "set", path: ["note"], value: "draft" },
+  ]);
+  assert.deepEqual(form.getSnapshot(), snapshot(2, { limit: 8, note: "draft" }));
+  assert.deepEqual(editor.getSnapshot().changes, []);
+  assert.equal(editor.getSnapshot().failure, undefined);
+});
