@@ -60,7 +60,7 @@
     "./integer": "./src/integer.mjs",
     "./tsdown": "./src/tsdown.mjs"
   },
-  "version": "1.23.0",
+  "version": "1.24.0",
   "license": "UNLICENSED",
   "description": "Multilingual settings and project tooling for DeepSeek Harness web plugins",
   "repository": {

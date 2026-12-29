@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.24.0 · Private evaluation
+
+- Verify field editor shutdown across socket reset sequences, check definition edits with LF and CRLF, and compare generation rollback against the original project files on all platforms. No runtime or public API changes.
+
 ## 1.23.0 · Private evaluation
 
 - Leave conditional exits and missing React arguments unconfirmed in surface verification.
