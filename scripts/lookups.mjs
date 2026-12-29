@@ -56,6 +56,8 @@ try {
   assert.ok(
     dynamic.playground.lookups.some((r) => r.dynamic && r.status === "missing" && r.key === null),
   );
+  assert.equal(dynamic.playground.lookups.find((r) => r.status === "dynamic" && r.key === "panel.body").element, "p");
+  assert.equal(dynamic.playground.lookups.find((r) => r.dynamic && r.status === "missing").element, "p");
   assert.doesNotMatch(JSON.stringify(dynamic), /PRIVATE/);
   assert.equal(
     dynamic.playground.lookups.filter((r) => r.key === "panel.title" && r.status === "unverified")

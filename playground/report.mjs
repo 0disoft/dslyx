@@ -20,6 +20,7 @@ function instrument(root) {
   const sites = [],
     labels = [],
     sources = new Map();
+  const marked = new WeakSet();
   const { records } = extract(root, ({ file, line, column, key }, node) => {
     const index = sites.length;
     sites.push({ file, line, column, key: key ?? null });
@@ -34,7 +35,11 @@ function instrument(root) {
     const expr = node.parent;
     if (ts.isJsxExpression(expr) && ts.isJsxElement(expr.parent)) {
       const tag = expr.parent.openingElement.tagName;
-      if (/^[a-z][a-z0-9-]*$/.test(tag.getText())) edits.push([tag.end, ` data-dslyx-site-${index}=""`]);
+      if (/^[a-z][a-z0-9-]*$/.test(tag.getText())) {
+        const marker = marked.has(tag) ? "" : ' data-dslyx-traced=""';
+        marked.add(tag);
+        edits.push([tag.end, marker + ` data-dslyx-site-${index}=""`]);
+      }
     }
   });
   const keys = [...new Set(records.flatMap((r) => r.entries.map((e) => e.key)))];
@@ -92,12 +97,21 @@ export async function report(root, diagnostics, locale = "en") {
     const rows = await panel.evaluate(
       async (_, keys) => {
         await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-        return globalThis.__dslyxLookups().map((row) => {
-          const el = [...document.querySelectorAll("[data-dslyx-site-" + row.site + "]")].find(
-            (node) =>
-              node.getClientRects().length &&
-              node.checkVisibility({ visibilityProperty: true, opacityProperty: true }),
-          );
+        const rows = globalThis.__dslyxLookups();
+        const pending = new Set(rows.map((row) => "data-dslyx-site-" + row.site));
+        const visible = new Map();
+        for (const node of document.querySelectorAll("[data-dslyx-traced]")) {
+          if (!pending.size) break;
+          for (const name of node.getAttributeNames()) {
+            if (!pending.has(name)) continue;
+            if (!node.getClientRects().length ||
+                !node.checkVisibility({ visibilityProperty: true, opacityProperty: true })) break;
+            visible.set(name, node);
+            pending.delete(name);
+          }
+        }
+        return rows.map((row) => {
+          const el = visible.get("data-dslyx-site-" + row.site);
           return {
             ...row,
             element: el?.localName ?? null,
