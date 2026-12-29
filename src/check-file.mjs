@@ -26,3 +26,15 @@ export function readOptionalFile(file, maxBytes = Infinity) {
     closeSync(fd);
   }
 }
+
+export function parseProjectJson(text, file) {
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    // V8 may quote private input. Retain only numeric coordinates when available.
+    const location = /\(line (\d+) column (\d+)\)$/.exec(error.message);
+    const at = location ? ":" + location[1] + ":" + location[2] : "";
+    throw new SyntaxError(file + at + ": Invalid JSON.");
+  }
+}

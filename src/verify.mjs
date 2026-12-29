@@ -2,7 +2,7 @@ import { lstatSync, statSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { parseArgs } from "node:util";
 import { safePath } from "./project-files.mjs";
-import { readOptionalFile } from "./check-file.mjs";
+import { parseProjectJson, readOptionalFile } from "./check-file.mjs";
 import { doctor } from "./doctor.mjs";
 import { compareReport } from "./compare.mjs";
 import { version, digest } from "./ownership.mjs";
@@ -88,7 +88,7 @@ export async function verify(args) {
   if (!lstatSync(dir).isDirectory()) throw Error("Expected a regular project directory");
   const manifest = readOptionalFile(join(dir, "package.json"));
   if (!manifest) throw Error("Expected a regular package.json in " + dir);
-  const pkg = JSON.parse(manifest);
+  const pkg = parseProjectJson(manifest, "package.json");
   const surfaces = pkg?.dslyx?.surfaces === true;
   const strict = !!values["strict-surfaces"];
   const scope = {

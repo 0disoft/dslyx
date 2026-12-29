@@ -4,7 +4,7 @@ import ts from "typescript";
 import { createGraph, location, walk } from "./modules.mjs";
 import { traceSlots } from "./slot-trace.mjs";
 import { digest, recordPath, validateRecord } from "./ownership.mjs";
-import { readOptionalFile } from "./check-file.mjs";
+import { parseProjectJson, readOptionalFile } from "./check-file.mjs";
 
 const surfaceHost = readFileSync(new URL("./host.mjs", import.meta.url), "utf8");
 const plugin = "@deepseek-ai/dsh-client-ui-settings";
@@ -394,7 +394,7 @@ export function wiring(dir, graph = undefined, session = undefined) {
     : load;
   const json = read("package.json");
   if (!json && !graph) throw Error("Expected a regular package.json in " + dir);
-  const pkg = json ? JSON.parse(json) : {};
+  const pkg = json ? parseProjectJson(json, "package.json") : {};
   const config = read("tsdown.config.ts");
   const build = config && parse("tsdown.config.ts", config);
   let kit = false;

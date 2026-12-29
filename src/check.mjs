@@ -1,4 +1,4 @@
-import { readOptionalFile } from "./check-file.mjs";
+import { parseProjectJson, readOptionalFile } from "./check-file.mjs";
 import { join } from "node:path";
 import { definePages } from "./pages.mjs";
 import { extract } from "./extract.mjs";
@@ -10,14 +10,7 @@ const list = (value) =>
 
 function config(root) {
   const text = readOptionalFile(join(root, "dslyx.json"));
-  let data;
-  if (text !== undefined) {
-    try {
-      data = JSON.parse(text.replace(/^\uFEFF/, ""));
-    } catch (error) {
-      throw Error("dslyx.json: " + error.message);
-    }
-  } else data = {};
+  const data = text === undefined ? {} : parseProjectJson(text.replace(/^\uFEFF/, ""), "dslyx.json");
   if (!data || typeof data !== "object" || Array.isArray(data))
     throw Error("Expected a dslyx.json object.");
   const { locales = [], fallback = {}, allowDynamic = [] } = data;
@@ -77,8 +70,9 @@ function runCheck(root, { locales, links, allowDynamic }) {
   const manifest = readOptionalFile(join(root, "dslyx.pages.json"));
   const hasPages = manifest !== undefined;
   if (hasPages) {
+    const pages = parseProjectJson(manifest, "dslyx.pages.json");
     try {
-      definePages(JSON.parse(manifest));
+      definePages(pages);
     } catch (error) {
       throw Error("dslyx.pages.json: " + error.message);
     }

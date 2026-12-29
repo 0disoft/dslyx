@@ -1,6 +1,6 @@
 import ts from "typescript";
 import { readdirSync } from "node:fs";
-import { readOptionalFile } from "./check-file.mjs";
+import { parseProjectJson, readOptionalFile } from "./check-file.mjs";
 import { join } from "node:path";
 
 import { createGraph, isSource, skip, location, walk, unwrap } from "./modules.mjs";
@@ -36,13 +36,7 @@ export function extract(root, observe = undefined) {
     if (content === undefined) throw Error("File changed during check: " + file);
     const text = content.replace(/^\uFEFF/, "");
     const json = file.endsWith(".json");
-    if (json) {
-      try {
-        JSON.parse(text);
-      } catch (error) {
-        throw Error(file + ": " + error.message);
-      }
-    }
+    if (json) parseProjectJson(text, file);
     const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
     const error = /** @type {ts.SourceFile & {parseDiagnostics: readonly ts.Diagnostic[]}} */ (
       source

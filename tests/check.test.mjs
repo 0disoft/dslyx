@@ -362,3 +362,20 @@ test("a stale regular-file listing cannot authorize reading a link", (t) => {
     syncBuiltinESMExports();
   }
 });
+
+test("malformed project JSON never echoes input excerpts in CLI diagnostics", (t) => {
+  const malformed = '{"name":DEMO_KEY_1234}';
+  for (const file of ["dslyx.json", "dslyx.pages.json", "locale/en.json"]) {
+    const result = cli(project(t, { [file]: malformed }), "--json");
+    assert.equal(result.status, 2);
+    assert.ok(JSON.parse(result.stdout).error.startsWith(file + ":"));
+    assert.doesNotMatch(result.stdout + result.stderr, /DEMO_KEY/);
+  }
+  const root = project(t, { "package.json": malformed });
+  const result = spawnSync(process.execPath, [resolve("bin/dslyx.mjs"), "verify", root, "--json"], {
+    encoding: "utf8",
+  });
+  assert.equal(result.status, 2);
+  assert.match(JSON.parse(result.stdout).stages[0].error, /^package\.json:.*Invalid JSON/);
+  assert.doesNotMatch(result.stdout + result.stderr, /DEMO_KEY/);
+});

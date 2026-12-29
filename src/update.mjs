@@ -1,3 +1,4 @@
+import { parseProjectJson } from "./check-file.mjs";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -20,7 +21,7 @@ async function planUpdate(dir, changes, replacements, generations) {
   for (const feature of features) {
     const path = recordPath(feature);
     const bytes = load(dir, path);
-    const data = bytes && JSON.parse(bytes.toString());
+    const data = bytes && parseProjectJson(bytes.toString(), path);
     if (bytes) validateRecord(data, feature);
     if (
       data?.persistent &&
@@ -107,7 +108,7 @@ async function planRestore(dir, id, changes, replacements) {
   const plan = load(dir, base + "plan.json");
   if (!plan) throw Error("Backup not found: " + id);
   if (digest(plan) !== id) throw Error("Damaged backup plan: " + id);
-  const { rows } = JSON.parse(plan.toString());
+  const { rows } = parseProjectJson(plan.toString(), base + "plan.json");
   const allowed = new Set(features.map(recordPath));
   for (const feature of features) {
     for (const file of Object.keys(await featureFiles(feature, feature === "settings")))

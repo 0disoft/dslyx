@@ -2,7 +2,7 @@
 import ts from "typescript";
 import { resolve } from "node:path";
 import { safePath } from "../src/project-files.mjs";
-import { readOptionalFile } from "../src/check-file.mjs";
+import { parseProjectJson, readOptionalFile } from "../src/check-file.mjs";
 import { digest } from "../src/ownership.mjs";
 import { validateCategories } from "../src/starter.mjs";
 import { clientSource } from "../templates/client.mjs";
@@ -45,7 +45,7 @@ function literal(node) {
 export function migrate(directory) {
   const dir = resolve(directory);
   const read = (path) => readOptionalFile(safePath(dir, path)) ?? stop("Missing " + path);
-  const meta = JSON.parse(read(".dslyx/settings.json"));
+  const meta = parseProjectJson(read(".dslyx/settings.json"), ".dslyx/settings.json");
   if (
     meta.format !== 1 ||
     meta.feature !== "settings" ||
@@ -64,7 +64,7 @@ export function migrate(directory) {
   ]) {
     if (meta.files?.[path]?.sha256 !== digest(read(path))) stop("Review changes in " + path);
   }
-  const { name } = JSON.parse(read("package.json"));
+  const { name } = parseProjectJson(read("package.json"), "package.json");
   if (
     read("client.mjs") !== clientSource(name, "settings", true) ||
     read("cordis.patch.yml") !== "- insert:\n    - id: " + name + "\n      name: " + name + "\n"

@@ -1,3 +1,4 @@
+import { parseProjectJson } from "./check-file.mjs";
 import ts from "typescript";
 import { createTwoFilesPatch } from "diff";
 import { digest, isDigest } from "./ownership.mjs";
@@ -202,7 +203,7 @@ export function connectionChanges(project, site, surfaces, saved, rollback, crea
     patches = [];
   let data;
   if (saved) {
-    data = JSON.parse(saved);
+    data = parseProjectJson(saved, receipt);
     if (
       data.format !== 1 ||
       data.entry !== entry ||

@@ -1,3 +1,4 @@
+import { parseProjectJson } from "./check-file.mjs";
 import { readFileSync, readdirSync, mkdtempSync, unlinkSync, rmdirSync } from "node:fs";
 import { resolve, join, basename } from "node:path";
 import ts from "typescript";
@@ -297,11 +298,11 @@ export function generate(
   if (
     !connect &&
     !rollback &&
-    JSON.parse(read(dir, "package.json") ?? "{}")?.dslyx?.surfaces !== true
+    parseProjectJson(read(dir, "package.json") ?? "{}", "package.json")?.dslyx?.surfaces !== true
   )
     throw Error("Opt in with dslyx.surfaces = true in package.json before generating");
   const prior = read(dir, record);
-  const data = prior === undefined ? null : JSON.parse(prior);
+  const data = prior === undefined ? null : parseProjectJson(prior, record);
   if (
     prior !== undefined &&
     (data?.format !== 1 ||

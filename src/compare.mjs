@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import { stageChanges } from "./stage-changes.mjs";
-import { readOptionalFile } from "./check-file.mjs";
+import { parseProjectJson, readOptionalFile } from "./check-file.mjs";
 
 function diagnostics(stages) {
   if (!Array.isArray(stages)) throw Error("Expected verify stages in the baseline.");
@@ -72,7 +72,7 @@ function changes(before, after) {
 export function compareReport(file, current, detailed = false) {
   const text = readOptionalFile(file);
   if (!text) throw Error("Expected a regular, non-empty verify baseline: " + file);
-  const baseline = JSON.parse(text);
+  const baseline = parseProjectJson(text, file);
   const defer = (reason) => ({
     status: "unknown",
     summary: reason,
