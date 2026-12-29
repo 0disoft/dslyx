@@ -46,6 +46,12 @@ import { mountSurfaces } from "./dslyx/surfaces.mjs";
 - dsh-kit에서는 클라이언트에 `import * as React from "react";`를 추가한다. React와 JSX 런타임은 호스트가 제공하도록 유지한다. 엄격한 타입 검사에는 `surfaces` 폴더도 tsconfig에 포함한다.
 - 등록 컴포넌트는 슬롯이 전달하는 속성과 함께 ctx, React, id를 받고 설정 화면은 namespace도 받는다. `dslyx/surfaces.mjs`에서 목록 `surfaces`와 타입 `Surface`, `SurfaceId`, `SurfaceProps<Context, Runtime>`를 가져올 수 있다.
 
+## 1.14.0 · React 반환 타입 확인
+
+생성된 `mountSurfaces(ctx, React)`는 `React.createElement`의 반환 타입을 슬롯 등록 콜백까지 전달한다. 기존 호출은 유지한다. 생성 선언과 `dslyx/host`는 TypeScript 5.4 이상의 `NoInfer`를 사용한다. 호스트에 맞는 React 타입을 설치하고 클라이언트가 포함된 tsconfig로 검사한다. 호스트만 대상으로 하는 빌드에서는 클라이언트의 타입 오류를 놓칠 수 있다.
+
+이전 생성물은 패키지 업데이트만으로 바뀌지 않는다. `dslyx generate ./dsh-example --json`으로 변경 계획을 확인하고 `--write`로 다시 생성한다. 화면이 동일한 1.13.0 프로젝트에서는 선언 파일과 소유권 기록만 갱신된다. 기존 어댑터가 반환 타입 문제만 처리했다면 복제본에서 직접 호출로 바꿔 전체 타입 검사와 등록·해제를 확인한다.
+
 ## 재생성과 복구
 
 파일 추가·이름 변경·제거 또는 meta 수정 후 다시 생성하고 빌드한다. 마지막 화면을 제거하면 빈 목록과 호출 가능한 모듈을 남긴다. 소스 본문만 바뀌면 다시 빌드하면 된다.

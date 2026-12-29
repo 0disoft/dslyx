@@ -183,7 +183,13 @@ function render(rows) {
     ";\n" +
     'export type Surface = typeof surfaces[number];\nexport type SurfaceId = Surface["id"];\n' +
     "export interface SurfaceProps<Context, Runtime> { ctx: Context; React: Runtime; id: SurfaceId; namespace?: string }\n" +
-    "export declare function mountSurfaces(ctx: { slots: { inject(name: string, setup: () => () => void): unknown; register(options: { name: string }, component: () => unknown): () => void } }, React: { createElement(view: () => null, props: object): unknown }): void;\n";
+    "export declare function mountSurfaces<Result>(\n" +
+    "  ctx: { slots: {\n" +
+    "    inject(name: string, setup: () => () => void): unknown;\n" +
+    "    register: (options: { name: string }, component: () => NoInfer<Result>) => () => void;\n" +
+    "  } },\n" +
+    "  React: { createElement(view: () => null, props: object): Result },\n" +
+    "): void;\n";
   const files = {
     [moduleFile]: source,
     [typesFile]: types,

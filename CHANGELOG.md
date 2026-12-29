@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.14.0 · Private evaluation
+
+- Infer the generated slot callback result from the host React runtime. Direct registration accepts an optional result type on `SlotContext`. These declarations use TypeScript 5.4 or later.
+- Regenerate existing surfaces explicitly to update their declarations. The runtime and storage contract are unchanged.
+
 ## 1.13.0 · Private evaluation
 
 - Add `dslyx verify` for source-only project checks with an opt-in schema comparison, mock replay and trusted host probes.

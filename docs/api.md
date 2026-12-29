@@ -1,4 +1,4 @@
-# dslyx API · 1.13.0
+# dslyx API · 1.14.0
 
 [Repeatable settings](rows.ko.md) are opt-in. Add a category with `repeat: {rows: "rulesById", order: "ruleOrder"}` for staged editing with stable row keys. Existing 1.0 projects need no changes. Use `editor.target(columnId, rowKey)` for repeated cells. A row removal and a field reset have distinct storage operations.
 
@@ -49,5 +49,7 @@ The settings template uses a [shared definition](../templates/definition.mjs) fo
 ## TypeScript consumers
 
 All six public entry points include ESM declarations. Use NodeNext or Bundler resolution. Supply React 19 types when consuming the React adapter. Run `npm run typecheck` in the checkout to check the JavaScript implementation and a strict [consumer](../tests/consumer.mts). The archive test compiles that consumer again against the installed package.
+
+Use TypeScript 5.4 or later for `dslyx/host` and generated surface declarations. `mountSurfaces(ctx, React)` infers the slot component result from `React.createElement`. For direct registration, `SlotContext<Result>` lets a host specify its accepted callback result, such as `React.ReactNode`. The unparameterized context still accepts `unknown`. See [regeneration instructions](generate.ko.md).
 
 For cross-tab error navigation, pass `actions: ({ locate }) => React.createElement(Review, { editor, store, locate })`. The action targets the corresponding visible item by stable ID. Hidden items keep their draft. If another writer changes a queued field while a save is pending, review the new revision before rebasing.

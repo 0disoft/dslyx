@@ -12,6 +12,8 @@ The development tests use the same Schemastery version as generated projects. St
 
 The development tools create-dsh-kit 0.1.4 (MIT) and playwright-core 1.66.1 (Apache-2.0) are excluded from the runtime dependency set. No browser binaries or third-party example projects are included in the archive.
 
+Surface type tests use @deepseek-ai/dsh-client-ui-slots and @deepseek-ai/dsh-client-store 0.4.0-rc.1 with @deepseek-ai/cordis 4.3.0 as development dependencies. Generated code does not import these packages.
+
 The strict consumer check uses @types/node 26.6.12, @types/react 19.3.4, csstype 3.2.4 and undici-types 8.9.0 (MIT, development only).
 
 ## 1.3 private evaluation scope

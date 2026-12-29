@@ -39,6 +39,11 @@ registerSurfaces(ctx, {
   id: "picker",
   settings: () => React.createElement(LanguagePicker, { store }),
 });
+declare const reactSlots: SlotContext<React.ReactNode>;
+registerSurfaces(reactSlots, {
+  id: "react-picker",
+  settings: () => React.createElement(LanguagePicker, { store }),
+});
 clientDeps.alwaysBundle[0].test("dslyx/react");
 // @ts-expect-error select requires options
 createEditor({ form, fields: [{ id: "x", binding: { key: "x", path: ["x"] }, type: "select" }] });

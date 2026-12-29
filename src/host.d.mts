@@ -1,19 +1,19 @@
-type Surface = () => unknown;
-export interface SlotContext {
+type Surface<Result> = () => Result;
+export interface SlotContext<Result = unknown> {
   slots: {
     inject(name: string, register: () => () => void): unknown;
-    register(options: { name: string }, component: Surface): () => void;
+    register: (options: { name: string }, component: Surface<Result>) => () => void;
   };
 }
-export declare function registerSurfaces(
-  ctx: SlotContext,
+export declare function registerSurfaces<Result = unknown>(
+  ctx: SlotContext<Result>,
   options: {
     id: string;
     label?: string | (() => string);
     order?: number;
-    settings?: Surface;
-    sidebar?: { icon: Surface; view: Surface };
-    composer?: Surface;
+    settings?: Surface<NoInfer<Result>>;
+    sidebar?: { icon: Surface<NoInfer<Result>>; view: Surface<NoInfer<Result>> };
+    composer?: Surface<NoInfer<Result>>;
   },
 ): void;
 export declare function listen(
