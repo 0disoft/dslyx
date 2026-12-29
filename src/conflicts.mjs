@@ -138,6 +138,12 @@ function planRows(index, original, view, local, add) {
 const tokens = new WeakMap();
 export const choiceToken = (item) => tokens.get(item) ?? item;
 
+function sameSignature(current, prior) {
+  return current.length === prior.length && current.every(
+    (part, i) => (part === null || typeof part !== "object") && Object.is(part, prior[i]),
+  );
+}
+
 export function planReview(
   form,
   view,
@@ -151,6 +157,26 @@ export function planReview(
   const continuity = new Map();
   const byId = new Map(changes.map((change) => [change.id, change]));
   const reusable = verifyOnly || (!uncertain && view.writable && previous?.revision === view.revision);
+  // Compare the serialized row orders once per group, including during silent rechecks.
+  const orderSignatures = new Map();
+  function orderSignature(order) {
+    if (!order) return undefined;
+    if (!orderSignatures.has(order)) {
+      const change = byId.get(order);
+      const signature = [
+        view.value[order],
+        view.user[order],
+        view.base[order],
+        change?.initial,
+        change?.after,
+        change?.inherit,
+        change?.overridden,
+      ];
+      const prior = reusable && previous.orderSignatures.get(order);
+      orderSignatures.set(order, prior && sameSignature(signature, prior) ? prior : signature);
+    }
+    return orderSignatures.get(order);
+  }
   const items = [],
     layouts = new Map(),
     fields = new Map();
@@ -193,18 +219,7 @@ export function planReview(
       view.user[id],
       id === restoreId,
     ];
-    if (order) {
-      const change = byId.get(order);
-      signature.push(
-        view.value[order],
-        view.user[order],
-        view.base[order],
-        change?.initial,
-        change?.after,
-        change?.inherit,
-        change?.overridden,
-      );
-    }
+    const layout = orderSignature(order);
     if (kind === "remove" || kind === "insert") {
       // The display string omits unknown properties that removal would also delete.
       const root = form.rows.layout(id).group.repeat.rows;
@@ -222,15 +237,12 @@ export function planReview(
       target &&
       target === prior.target &&
       parentToken === prior.parentToken &&
-      prior.signature.length === signature.length &&
-      signature.every(
-        (part, i) =>
-          (part === null || typeof part !== "object") && Object.is(part, prior.signature[i]),
-      )
+      layout === prior.layout &&
+      sameSignature(signature, prior.signature)
         ? prior.token
         : {};
     tokens.set(item, token);
-    continuity.set(key, { target, parentToken, signature, token });
+    continuity.set(key, { target, parentToken, layout, signature, token });
     items.push(item);
     return item;
   }
@@ -296,6 +308,7 @@ export function planReview(
   return {
     revision: !uncertain && view.writable ? view.revision : undefined,
     continuity,
+    orderSignatures,
     items: Object.freeze(items),
     resolve(draft, decisions) {
       if (!Array.isArray(decisions) || decisions.length !== items.length) return;

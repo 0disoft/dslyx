@@ -483,7 +483,7 @@ test("silent same-revision changes invalidate approval before resolving or rebas
 
 test("reviewing many cell edits does not rescan the live order per cell", async () => {
   const { bindForm } = await import("../src/addressed.mjs");
-  const { planReview } = await import("../src/conflicts.mjs");
+  const { planReview, choiceToken } = await import("../src/conflicts.mjs");
   const order = Array.from({ length: 256 }, (_, i) => "r" + i);
   const rows = Object.fromEntries(order.map((key) => [key, { score: 10 }]));
   const value = { rows, order };
@@ -502,8 +502,28 @@ test("reviewing many cell edits does not rescan the live order per cell", async 
       return Reflect.get(sequence, key, receiver);
     },
   });
-  const { items } = planReview(form, view, changes, new Map(), false);
+  const first = planReview(form, view, changes, new Map(), false);
+  const { items } = first;
   assert.equal(items.length, order.length);
   assert.ok(items.every((item) => item.kind === "independent" && item.canKeep));
   assert.ok(reads <= order.length, "live order reads: " + reads);
+
+  const fresh = form.getSnapshot();
+  let orderReads = 0;
+  fresh.value = new Proxy(fresh.value, {
+    get(values, key, receiver) {
+      if (key === index.id) orderReads++;
+      return Reflect.get(values, key, receiver);
+    },
+  });
+  const recheck = () => planReview(form, fresh, changes, new Map(), false, undefined, first, true);
+  const unchanged = recheck();
+  assert.equal(orderReads, 1);
+  assert.equal(unchanged.items.length, items.length);
+  assert.ok(unchanged.items.every((item, i) => choiceToken(item) === choiceToken(items[i])));
+  fresh.base[index.id] = JSON.stringify([...order].reverse());
+  const changed = recheck();
+  assert.equal(orderReads, 2);
+  assert.equal(changed.items.length, items.length);
+  assert.ok(changed.items.every((item, i) => choiceToken(item) !== choiceToken(items[i])));
 });
