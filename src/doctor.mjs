@@ -1,6 +1,7 @@
 import { lstatSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import ts from "typescript";
+import { digest, recordPath, validateRecord } from "./ownership.mjs";
 import { readOptionalFile } from "./check-file.mjs";
 
 const plugin = "@deepseek-ai/dsh-client-ui-settings";
@@ -217,6 +218,67 @@ function hasConfig(path, source, kit) {
   );
 }
 
+const bundled = (name) =>
+  readFileSync(new URL("../templates/" + name + ".mjs", import.meta.url), "utf8");
+
+// Digests of previous source layouts, scoped to the exact entry and binding contract.
+// Never extend this list from metadata read in the diagnosed project.
+const history = [
+  ["custom", "2747787", "a5273464647996ed18d02035e29f85440914653821e4d7e9e30396aa1bdfa7bb"],
+  ["persistent", "f0bf1ca", "1214c4694a76e43421c98d672b28c6a8f195381d02f53f4623c67bf541e6d775"],
+];
+
+const explanations = {
+  "unsafe-record": "Check the generation record path. Links and non-regular records are not read.",
+  "unsupported-format": "Use a CLI that understands this generation record format.",
+  "invalid-record": "Check the generation record structure, feature and storage mode.",
+  "record-mismatch": "Compare the module and its generation record with the original project.",
+  "unrecognized-source": "Review the edited or unsupported mount implementation manually.",
+};
+
+function identifyTemplate(dir, read, file, source, vendor) {
+  const feature = posix.basename(file, ".mjs");
+  const sum = digest(source);
+  const names = feature === "settings" ? ["settings", "persistent"] : [feature];
+  const current = names.find((name) => source === bundled(name));
+  const previous = history.find(([name, , hash]) => names.includes(name) && hash === sum);
+  const name = current ?? previous?.[0];
+  const generation = current ? "current" : previous?.[1];
+  const path = recordPath(feature);
+  const result = { file, generation, record: "invalid" };
+  const reject = (reason) => ({ ...result, reason });
+  const parent = lstatSync(join(dir, ".dslyx"), { throwIfNoEntry: false });
+  if (parent && !parent.isDirectory()) return reject("unsafe-record");
+  const meta = lstatSync(join(dir, path), { throwIfNoEntry: false });
+  if (meta) {
+    if (!meta.isFile()) return reject("unsafe-record");
+    const text = read(path);
+    if (text === undefined) return reject("unsafe-record");
+    let data;
+    try {
+      data = JSON.parse(text);
+      if (data?.format !== 1) return reject("unsupported-format");
+      validateRecord(data, feature);
+    } catch {
+      return reject("invalid-record");
+    }
+    const entry = data.files[file];
+    if (
+      !entry ||
+      entry.original !== sum ||
+      entry.sha256 !== sum ||
+      entry.version !== data.generatedBy
+    )
+      return reject("record-mismatch");
+    const runtime = "dslyx/vendor/" + feature + ".mjs";
+    if (vendor && data.files[runtime]?.sha256 !== digest(vendor)) return reject("record-mismatch");
+    if (name && data.persistent !== (name === "persistent")) return reject("invalid-record");
+    result.record = "matched";
+  } else result.record = "absent";
+  if (!name) return reject("unrecognized-source");
+  return { ...result, kind: name === "persistent" ? "persistent" : "demo" };
+}
+
 export function doctor(dir) {
   const read = project(dir);
   const json = read("package.json");
@@ -272,17 +334,13 @@ export function doctor(dir) {
   const mount = settings.find((s) => s.file);
   const file = mount?.file ?? "dslyx/settings.mjs";
   const source = read(file);
-  const matches = (name) =>
-    source === readFileSync(new URL("../templates/" + name + ".mjs", import.meta.url), "utf8");
-  const persistent =
-    mount &&
-    (matches("persistent") ||
-      source ===
-        readFileSync(new URL("../templates/persistent.mjs", import.meta.url), "utf8").replace(
-          "props.item.sourceId ?? props.item.id",
-          "props.item.id",
-        ));
-  const demo = mount && ["settings", "list", "custom"].some(matches);
+  const vendor =
+    mount && source !== undefined ? read(file.replace("dslyx/", "dslyx/vendor/")) : undefined;
+  const template =
+    mount && source !== undefined ? identifyTemplate(dir, read, file, source, vendor) : undefined;
+  const kind = template && "kind" in template ? template.kind : undefined;
+  const persistent = kind === "persistent";
+  const demo = kind === "demo";
   const required = [
     "slots",
     ...(!settings.length || mount ? ["locale"] : []),
@@ -316,9 +374,10 @@ export function doctor(dir) {
   }
   if (mount) {
     if (source === undefined) issues.push("Missing " + file);
-    else if (!persistent && !demo) unknown = true;
-    else if (!read(file.replace("dslyx/", "dslyx/vendor/")))
-      issues.push("Missing vendor module for " + file);
+    else if (template && "reason" in template) {
+      unknown = true;
+      next.push(file + ": " + explanations[template.reason]);
+    } else if (!vendor) issues.push("Missing vendor module for " + file);
   }
   if (persistent) {
     const host = kit ? "src/host/index.ts" : "index.js";
@@ -368,7 +427,7 @@ export function doctor(dir) {
   if (conflict) next.push("Remove the duplicate call before registering anything else.");
   else if (settings.length && !unknown)
     next.push("Reuse the existing settings registration. Do not add a second mount.");
-  else if (!unknown && (source === undefined || matches("settings"))) {
+  else if (!unknown && (source === undefined || source === bundled("settings"))) {
     const spec = posix.relative(posix.dirname(entry), file);
     if (source === undefined)
       next.push("Preview dslyx add . --feature settings before using --write.");
@@ -398,6 +457,7 @@ export function doctor(dir) {
           : "ready";
   return {
     format,
+    ...(template && { template }),
     entry,
     files,
     status,

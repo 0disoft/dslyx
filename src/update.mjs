@@ -2,13 +2,11 @@ import { randomUUID } from "node:crypto";
 import { lstatSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { featureFiles, safePath, writeChanges } from "./scaffold.mjs";
-import { version, digest, owner, recordPath } from "./ownership.mjs";
+import { version, digest, owner, recordPath, isDigest, validateRecord } from "./ownership.mjs";
 
 const features = ["settings", "list", "custom", "language", "check"];
 const stat = (path) => lstatSync(path, { throwIfNoEntry: false });
 const json = (data) => JSON.stringify(data, null, 2) + "\n";
-const hash = (s) => typeof s === "string" && /^[a-f0-9]{64}$/.test(s);
-
 function load(dir, file) {
   const path = safePath(dir, file);
   const meta = stat(path);
@@ -17,37 +15,13 @@ function load(dir, file) {
   return readFileSync(path);
 }
 
-function validate(data, feature) {
-  if (
-    !data ||
-    data.format !== 1 ||
-    data.feature !== feature ||
-    typeof data.generatedBy !== "string" ||
-    typeof data.persistent !== "boolean" ||
-    (data.persistent && feature !== "settings") ||
-    !data.files ||
-    Array.isArray(data.files) ||
-    typeof data.files !== "object"
-  )
-    throw Error("Invalid generation record: " + feature);
-  for (const [file, entry] of Object.entries(data.files)) {
-    if (
-      entry?.owner !== owner(file) ||
-      !hash(entry.original) ||
-      !hash(entry.sha256) ||
-      typeof entry.version !== "string"
-    )
-      throw Error("Invalid generation record for " + file);
-  }
-}
-
 async function planUpdate(dir, changes, replacements) {
   let blocked = false;
   for (const feature of features) {
     const path = recordPath(feature);
     const bytes = load(dir, path);
     const data = bytes && JSON.parse(bytes.toString());
-    if (bytes) validate(data, feature);
+    if (bytes) validateRecord(data, feature);
     if (
       data?.persistent &&
       [
@@ -127,7 +101,7 @@ async function planUpdate(dir, changes, replacements) {
 }
 
 async function planRestore(dir, id, changes, replacements) {
-  if (!hash(id)) throw Error("Expected a backup ID");
+  if (!isDigest(id)) throw Error("Expected a backup ID");
   const base = ".dslyx/backups/" + id + "/";
   const plan = load(dir, base + "plan.json");
   if (!plan) throw Error("Backup not found: " + id);
@@ -140,7 +114,8 @@ async function planRestore(dir, id, changes, replacements) {
   }
   if (!Array.isArray(rows) || !rows.length) throw Error("Invalid backup");
   for (const { file, before, after } of rows) {
-    if (!allowed.delete(file) || !hash(before) || !hash(after)) throw Error("Invalid backup entry");
+    if (!allowed.delete(file) || !isDigest(before) || !isDigest(after))
+      throw Error("Invalid backup entry");
     const content = load(dir, base + file);
     if (!content || digest(content) !== before) throw Error("Damaged backup: " + file);
     const bytes = load(dir, file);

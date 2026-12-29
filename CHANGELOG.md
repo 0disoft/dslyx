@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.0 · Private evaluation
+
+- Recognize the earlier custom and persistent settings mounts by source fingerprint, including distinct custom layouts generated under 1.3.1.
+- Report optional template evidence in doctor JSON. Check available generation records against the entry and vendor runtime without modifying the project. Preserve existing CLI exit codes.
+
 ## 1.3.1 · Private release review
 
 - Keep drafts when a row disappears during reset or a queued reset would inherit a different default. Recheck the live revision for whole-draft review.

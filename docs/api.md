@@ -1,4 +1,4 @@
-# dslyx API · 1.3.1
+# dslyx API · 1.4.0
 
 [Repeatable settings](rows.ko.md) are opt-in. Add a category with `repeat: {rows: "rulesById", order: "ruleOrder"}` for staged editing with stable row keys. Existing 1.0 projects need no changes. Use `editor.target(columnId, rowKey)` for repeated cells. A row removal and a field reset have distinct storage operations.
 
@@ -18,6 +18,8 @@ ES modules, Node 26 for the CLI. Browser modules use the React instance supplied
 |`dslyx dev [entry.jsx or project directory] --port 5173`|Start the loopback Playground. Supply a trusted default React export to replace the sample. Stop with Ctrl+C.|
 
 All commands except dev accept `--json`. Exit 0 means success with possible warnings, 1 indicates a conflict, a missing connection, a visual failure or a confirmed check error, and 2 indicates invalid input or an execution error.
+
+For a recognized mount import with a readable module, doctor JSON includes optional `template` evidence. `file` identifies the entry and `record` is `matched`, `absent` or `invalid`. When available, `generation` identifies a matching source layout and `kind` distinguishes demo and persistent templates. A `reason` explains an inconclusive match. Use the top-level `status` and `storage` for the wiring decision. A matching record alone cannot establish connectivity. See [diagnostic details](doctor.ko.md).
 
 ## Browser modules
 

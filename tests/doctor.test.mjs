@@ -14,6 +14,8 @@ import {
 import { join, dirname } from "node:path";
 import { tmpdir } from "node:os";
 import { doctor } from "../src/doctor.mjs";
+import { check } from "../src/check.mjs";
+import { digest } from "../src/ownership.mjs";
 import { scaffold } from "../src/scaffold.mjs";
 
 function temp(t) {
@@ -171,4 +173,105 @@ test("native form identity is independent of the section and sidebar IDs", (t) =
   assert.deepEqual(report.settings, [{ id: "dsh-one" }]);
   assert.deepEqual(report.sidebar, report.settings);
   assert.equal(report.storage, "unknown");
+});
+
+async function generated(t, feature = "custom") {
+  const dir = join(temp(t), "dsh-test");
+  await scaffold("create", dir, feature, true);
+  const file = "dslyx/" + feature + ".mjs";
+  const path = join(dir, file);
+  const metadata = join(dir, ".dslyx", feature + ".json");
+  const data = JSON.parse(readFileSync(metadata));
+  const save = () => writeFileSync(metadata, JSON.stringify(data));
+  function replace(source) {
+    writeFileSync(path, source);
+    data.files[file].original = data.files[file].sha256 = digest(source);
+    save();
+  }
+  return { dir, path, metadata, data, entry: data.files[file], save, replace };
+}
+
+test("doctor recognizes both custom generations with the same version and leaves files intact", async (t) => {
+  const { dir, data, save, replace } = await generated(t);
+  data.generatedBy = "1.3.1";
+  for (const entry of Object.values(data.files)) entry.version = "1.3.1";
+  save();
+  const current = readFileSync(join(dir, "dslyx/custom.mjs"));
+  for (const generation of ["2747787", "current"]) {
+    if (generation === "current") replace(current);
+    else replace(readFileSync(new URL("./fixtures/doctor/custom-2747787.mjs", import.meta.url)));
+    const before = snapshot(dir);
+    const result = cli(dir, 0);
+    assert.equal(result.status, "connected");
+    assert.equal(result.storage, "demo");
+    assert.equal(result.template.generation, generation);
+    assert.equal(result.template.record, "matched");
+    check(dir);
+    assert.deepEqual(snapshot(dir), before);
+  }
+});
+
+test("historical persistent mount still requires a wired host", async (t) => {
+  const { dir, replace } = await generated(t, "settings");
+  replace(readFileSync(new URL("./fixtures/doctor/persistent-f0bf1ca.mjs", import.meta.url)));
+  assert.equal(doctor(dir).storage, "wired");
+  rmSync(join(dir, "index.js"));
+  assert.equal(doctor(dir).storage, "unknown");
+});
+
+test("edits, forged matching hashes and invalid records cannot prove a mount", async (t) => {
+  const { dir, path, metadata, data, entry, save, replace } = await generated(t);
+  const original = readFileSync(path);
+  const edited = "export function mount() {}";
+  const unknown = (reason) => {
+    const report = doctor(dir);
+    assert.equal(report.status, "unknown");
+    assert.equal(report.storage, "unknown");
+    assert.equal(report.template.reason, reason);
+    assert.ok(!report.next.some((line) => line.includes("mount(")));
+  };
+  writeFileSync(path, edited);
+  unknown("record-mismatch");
+  replace(edited);
+  unknown("unrecognized-source");
+  replace(original);
+  entry.original = "a".repeat(64);
+  save();
+  unknown("record-mismatch");
+  replace(original);
+  const vendor = join(dir, "dslyx/vendor/custom.mjs");
+  const runtime = readFileSync(vendor);
+  writeFileSync(vendor, "export function custom() {}");
+  unknown("record-mismatch");
+  writeFileSync(vendor, runtime);
+  data.persistent = true;
+  save();
+  unknown("invalid-record");
+  data.persistent = false;
+  data.format = 42;
+  save();
+  unknown("unsupported-format");
+  writeFileSync(metadata, "{");
+  unknown("invalid-record");
+  rmSync(metadata);
+  assert.equal(doctor(dir).storage, "demo");
+  symlinkSync(temp(t), metadata, "junction");
+  unknown("unsafe-record");
+});
+
+test("a known earlier template cannot override missing or indirect wiring", async (t) => {
+  const { dir, replace } = await generated(t);
+  replace(readFileSync(new URL("./fixtures/doctor/custom-2747787.mjs", import.meta.url)));
+  const client = join(dir, "client.mjs");
+  const source = readFileSync(client, "utf8");
+  const call = "mount(ctx, React, name);";
+  for (const [text, status] of [
+    [source.replace(call, ""), "missing"],
+    [source.replace(', "locale"', ""), "missing"],
+    [source.replace(call, "if (enabled) " + call), "unknown"],
+    [source.replace(call, "wrap(() => " + call.slice(0, -1) + ");"), "unknown"],
+  ]) {
+    writeFileSync(client, text);
+    assert.equal(doctor(dir).status, status);
+  }
 });

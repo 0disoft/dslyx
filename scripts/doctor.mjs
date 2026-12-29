@@ -36,6 +36,16 @@ try {
   assert.equal(doctor(cwd).storage, "demo");
   // Explicit fixture-only integration. doctor must never perform this migration.
   cpSync(join(esm, "dslyx"), join(cwd, "dslyx"), { recursive: true });
+  // The copied persistent mount must not inherit the old demo record.
+  const stale = doctor(cwd);
+  assert.equal(stale.status, "unknown");
+  assert.equal(stale.storage, "unknown");
+  const recordFile = ".dslyx/settings.json";
+  const metadata = JSON.parse(readFileSync(join(esm, recordFile), "utf8"));
+  metadata.files = Object.fromEntries(
+    Object.entries(metadata.files).filter(([file]) => file.startsWith("dslyx/")),
+  );
+  writeFileSync(join(cwd, recordFile), JSON.stringify(metadata));
   const host = join(cwd, "src/host/index.ts");
   writeFileSync(
     host,

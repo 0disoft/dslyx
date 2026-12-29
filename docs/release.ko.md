@@ -1,4 +1,4 @@
-# dslyx 1.3.1 공개 판단과 복구
+# dslyx 1.4.0 공개 판단과 복구
 
 [1.3 마지막 저장에서 한 항목 복원](restore.ko.md)
 
@@ -6,7 +6,7 @@
 
 [1.1 반복 설정과 기존 프로젝트 호환성](rows.ko.md)
 
-**비공개 검증 후보.** [1.0 변경과 복구](migration-1.ko.md) · [변경 기록](../CHANGELOG.md) · [이용 조건](../NOTICE.md). RC5 이전 수치와 [기존 대조표](review.ko.md)는 당시 버전의 기록이다. 아래 도입 실험과 npm 조회도 당시 측정값이다. 현재 결과는 1.3 아카이브별 영수증에서 확인한다.
+**비공개 검증 후보.** [1.0 변경과 복구](migration-1.ko.md) · [변경 기록](../CHANGELOG.md) · [이용 조건](../NOTICE.md). RC5 이전 수치와 [기존 대조표](review.ko.md)는 당시 버전의 기록이다. 아래 도입 실험과 npm 조회도 당시 측정값이다. 현재 결과는 후보 아카이브별 영수증에서 확인한다.
 
 ## 후보 범위
 
@@ -14,9 +14,13 @@
 - 공개 전에는 세 운영체제의 패키지 검사, 두 호스트의 상태 전이, npm 게시 계정 및 이름, 프레임워크와 생성물의 배포 조건, 소유자의 명시적 배포 승인을 확인한다. 조건이 남으면 private 및 UNLICENSED를 유지한다. 공개용 메타데이터가 달라지면 새 후보를 고정해 다시 검증한다.
 - 후보 준비 시 npm 공개 레지스트리의 dslyx 조회는 404였고 현재 계정 조회는 401이었다. 이름 점유 가능성과 게시 권한이 확인되지 않았다. 잠금 파일 기준 npm audit 결과는 알려진 취약점 0건이다. 생성된 제품이나 DSH 전체에 대한 검사 결과는 아니다.
 
-## 1.3.1 판정 기준
+## 1.4.0 진단 호환성
 
-1.3.0의 1,000행 단일 입력 p95가 두 실행 모두 100ms 이하였으므로 이번 후보는 1.3 계열의 수정판이다. 5,000행의 전체 화면 갱신 지연은 남아 있다. 저장소의 `scripts/rows-bench.ko.md`에서 실측 조건을 확인한다. 아래 두 제품 실험은 숫자 필드의 결과다. 반복 행의 실수요와 공식 도구 조합 대비 구현 비용 절감은 별도로 확인해야 한다.
+[doctor 판정 기준](doctor.ko.md)을 따른다. 현재와 과거의 알려진 화면 모듈을 구분한다. 기존 프로젝트를 마이그레이션할 필요가 없다. 판정이 달라진 경우 복제본에서 이전 CLI로 같은 명령을 실행해 차이를 비교한다. 기존 세대에서 얻은 패키지 영수증은 새 후보의 증거로 재사용하지 않는다.
+
+## 1.3.1 당시 판정 기준
+
+1.3.0의 1,000행 단일 입력 p95가 두 실행 모두 100ms 이하였으므로 당시 후보는 1.3 계열의 수정판이었다. 5,000행의 전체 화면 갱신 지연은 남아 있다. 저장소의 `scripts/rows-bench.ko.md`에서 실측 조건을 확인한다. 아래 두 제품 실험은 숫자 필드의 결과다. 반복 행의 실수요와 공식 도구 조합 대비 구현 비용 절감은 별도로 확인해야 한다.
 
 ## 도입 결과
 
@@ -36,7 +40,7 @@ npm ci --ignore-scripts
 npm run typecheck
 npm test
 npm run freeze
-export DSLYX_CANDIDATE="$PWD/artifacts/release/1.3.1/$(git rev-parse --short=12 HEAD)/candidate"
+export DSLYX_CANDIDATE="$PWD/artifacts/release/1.4.0/$(git rev-parse --short=12 HEAD)/candidate"
 npm run test:package
 export DSLYX_PREVIOUS=/path/to/stage11/dslyx-0.1.0-rc.3.tgz
 npm run test:package -- /path/to/alpha/dsh /path/to/rc/dsh
