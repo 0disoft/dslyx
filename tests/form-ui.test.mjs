@@ -3,7 +3,7 @@ import { test } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createI18n } from "dslyx/i18n";
-import { createFormUI } from "dslyx/react";
+import { createFormUI, renderSelect } from "dslyx/react";
 import { flatCallbackForm as callbackForm, createFlatEditor as createEditor } from "dslyx/settings";
 
 const { Field, Review } = createFormUI(React);
@@ -99,4 +99,34 @@ test("built-in field subscriptions skip unrelated edits but track ownership and 
   const cleared = read();
   editor.set("other", "again");
   assert.equal(read(), cleared);
+});
+
+test("standalone select keeps the caller's value, markup and write boundary", () => {
+  const changes = [];
+  const props = {
+    id: "currency",
+    className: "owner",
+    "aria-label": "Display currency",
+    "aria-describedby": "rate",
+    value: "",
+    options: [
+      { value: "", label: "Automatic" },
+      { value: "_", label: "Other" },
+      { value: "KRW", label: "Won" },
+    ],
+    onChange: (value) => changes.push(value),
+  };
+  const select = renderSelect(React, props);
+  const html = renderToStaticMarkup(select);
+  assert.match(html, /^<select id="currency" class="owner" aria-label="Display currency" aria-describedby="rate"/);
+  assert.match(html, /<option value="" style="color:CanvasText;background-color:Canvas" selected="">Automatic/);
+  assert.doesNotMatch(html, /button|<style|disabled/);
+  const missing = renderSelect(React, { ...props, value: undefined, disabled: true });
+  assert.equal(missing.props.disabled, true);
+  assert.equal(missing.props.value, "__");
+  assert.match(renderToStaticMarkup(missing), /<option value="__" disabled=""[^>]*selected="">—/);
+  assert.deepEqual(changes, []);
+  select.props.onChange({ currentTarget: { value: "KRW" } });
+  assert.deepEqual(changes, ["KRW"]);
+  assert.equal(renderSelect(React, props).props.value, "");
 });

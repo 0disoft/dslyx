@@ -1,4 +1,4 @@
-import { optionStyle, disabledOptionStyle } from "./panel-styles.mjs";
+import { renderSelect } from "./select.mjs";
 import { useReview, reviewRows, reviewText } from "./review-ui.mjs";
 import { rowMessage, shortKey } from "./row-ui.mjs";
 // Product messages can override form.* in the same store as common.*.
@@ -96,25 +96,14 @@ export function createFormUI(React) {
           onChange: (e) => set(e.target.checked),
         });
         break;
-      case "select": {
-        const matches = (candidate) => field.options.some((option) => option.value === candidate);
-        const known = matches(value);
-        // Keep absent values distinct even if the empty string is a valid choice.
-        let selected = typeof value === "string" ? value : "";
-        if (!known) while (matches(selected)) selected += "_";
-        control = h(
-          "select",
-          { ...props, "data-dslyx-select": "field", value: selected, onChange },
-          !known &&
-            h("option", { value: selected, disabled: true, style: disabledOptionStyle },
-              String(value ?? "—") || "—"),
-          field.options.map((option) =>
-            h("option", { key: option.value, value: option.value, style: optionStyle },
-              store.t(option.label)),
-          ),
-        );
+      case "select":
+        control = renderSelect(React, {
+          ...props,
+          value,
+          options: field.options.map(({ value, label }) => ({ value, label: store.t(label) })),
+          onChange: set,
+        });
         break;
-      }
       case "custom":
         control = render({ props, value, set, store });
         break;

@@ -27,6 +27,7 @@
     "test:lookups": "node scripts/lookups.mjs",
     "test:visual:consumer": "node scripts/visual/consumer.mjs",
     "test:pilot:ci-diet": "node scripts/pilot/ci-diet.mjs",
+    "test:pilot:select": "node scripts/pilot/select.mjs",
     "freeze": "node scripts/candidate.mjs",
     "study": "node scripts/study.mjs",
     "test:fields": "node scripts/fields.mjs",
@@ -63,7 +64,7 @@
     "./integer": "./src/integer.mjs",
     "./tsdown": "./src/tsdown.mjs"
   },
-  "version": "1.28.0",
+  "version": "1.29.0",
   "license": "UNLICENSED",
   "description": "Multilingual settings and project tooling for DeepSeek Harness web plugins",
   "repository": {

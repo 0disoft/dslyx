@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.29.0 · Private evaluation
+
+- Export renderSelect and SelectProps from dslyx/react. Existing Field controls use the same native option rendering. Standalone callers retain their draft, focus, inheritance and persistence logic.
+- Add a pinned CI Diet currency pilot covering cancellation, saves, inheritance and host restarts.
+
 ## 1.28.0 · Private evaluation
 
 - Separate reproducible DSH alpha.1 and rc.1 host checks from clean installs that resolve current transitive ranges. Record lock hashes, runtime versions and per-run lifecycle evidence.

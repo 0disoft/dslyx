@@ -3,7 +3,7 @@ import * as React from "react";
 import { createI18n } from "dslyx/i18n";
 import { createEditor, callbackForm } from "dslyx/settings";
 import { definePages } from "dslyx/pages";
-import { createFormUI, createLanguageUI, createSettingsUI } from "dslyx/react";
+import { renderSelect, createFormUI, createLanguageUI, createSettingsUI } from "dslyx/react";
 import { registerSurfaces, type SlotContext } from "dslyx/host";
 import { clientDeps } from "dslyx/tsdown";
 import { createGenerator } from "dslyx/generate";
@@ -75,3 +75,10 @@ if (reviewed.review) {
 for (const item of reviewed.restores ?? []) {
   if (!item.changed) editor.stageRestore(reviewed, item.id);
 }
+
+const currency: React.ReactNode = renderSelect(React, {
+  "aria-label": "Display currency",
+  value: "USD",
+  options: [{ value: "USD", label: "US dollar" }],
+  onChange: (value) => value.toUpperCase(),
+});

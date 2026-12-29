@@ -1,3 +1,4 @@
+export { renderSelect } from "./select.mjs";
 import { orderId } from "./rows.mjs";
 import { withPanelStyles, optionStyle } from "./panel-styles.mjs";
 import { definePages, visibleCategories, searchItems, moveIndex } from "./pages.mjs";

@@ -10,7 +10,7 @@
 
 A toolkit in development for multilingual settings pages in DeepSeek Harness plugins.
 
-Version 1.28.0 is a private evaluation candidate. See the [changelog](CHANGELOG.md) and check the receipt for the exact archive and environment tested. No public license has been granted for the framework or generated files.
+Version 1.29.0 is a private evaluation candidate. See the [changelog](CHANGELOG.md) and check the receipt for the exact archive and environment tested. No public license has been granted for the framework or generated files.
 
 [API reference](docs/api.md) · [Agent examples](docs/agent-examples.md) · [Support matrix and recovery guide](docs/release.ko.md) · [License review](NOTICE.md)
 
@@ -22,7 +22,7 @@ In an empty project with the trusted archive and Node 26, run the following comm
 
 ```sh
 npm init -y
-npm install --save-dev --ignore-scripts ./dslyx-1.28.0.tgz
+npm install --save-dev --ignore-scripts ./dslyx-1.29.0.tgz
 npm exec --offline -- dslyx create dsh-demo --template settings
 npm exec --offline -- dslyx check dsh-demo
 cd dsh-demo
@@ -193,6 +193,23 @@ export function apply(ctx) {
 For tsdown, import `clientDeps` from `dslyx/tsdown` and set `deps: clientDeps` on the browser output. Merge any existing external and bundle rules. Retain your ModuleLoader wrapper. React is provided by the shell.
 
 [Host integration guide](docs/integration.ko.md) · [Manual loader](fixtures/integration/manual.js) · [TSX client](fixtures/integration/client.tsx)
+
+## Adopt one native select
+
+Use the React supplied by the host. Provide localized option text and keep the current edit callback.
+
+```js
+import { renderSelect } from "dslyx/react";
+
+function currencyPicker(React, value, options, readOnly, edit) {
+  return renderSelect(React, {
+    id: "currency", "aria-label": "Display currency", disabled: readOnly,
+    value, options, onChange: next => edit("currency", next),
+  });
+}
+```
+
+Each option has a unique string `value` and a display `label`. The control emits a string. Your code still owns the draft, reset, focus and save actions. [CI Diet adoption and rollback](docs/pilot-select.ko.md)
 
 ## Edit settings
 

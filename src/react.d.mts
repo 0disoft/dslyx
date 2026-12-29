@@ -1,3 +1,4 @@
+export { renderSelect, type SelectProps } from "./select.mjs";
 import type * as React from "react";
 import type { LanguageStore, LanguageState } from "./i18n.mjs";
 import type { Editor, EditorState, Target } from "./settings.mjs";
