@@ -248,3 +248,38 @@ test("without a UUID provider a row cannot be staged and the panel explains reco
     Object.defineProperty(globalThis, "crypto", crypto);
   }
 });
+
+test("invalid row snapshots keep older host revisions from reopening the editor", async (t) => {
+  let notify;
+  function snapshot(revision, key, order = [key]) {
+    const value = { byId: { [key]: { amount: 42 } }, order };
+    return { status: "ready", revision, writable: true, base, user: value, value };
+  }
+  let view = snapshot(1, "A");
+  const editor = setup(
+    hostForm("plugin", {
+      getSnapshot: () => view,
+      subscribe(listener) {
+        notify = listener;
+        return () => {};
+      },
+      mutate: async () => assert.fail("stale row write"),
+    }),
+  );
+  t.after(editor.dispose);
+  view = snapshot(3, "C", []);
+  notify();
+  const invalid = editor.getSnapshot();
+  assert.equal(invalid.status, "invalid-rows");
+  assert.equal(invalid.writable, false);
+  view = snapshot(2, "B");
+  notify();
+  assert.equal(editor.getSnapshot(), invalid);
+  assert.throws(() => editor.addRow("rules"), /unavailable/);
+  assert.equal(await editor.save(), "refused");
+  view = snapshot(4, "D");
+  notify();
+  assert.equal(editor.getSnapshot().writable, true);
+  assert.deepEqual(editor.rows("rules"), [{ key: "D", removable: true }]);
+  assert.equal(editor.read(editor.target("weight", "D")), 42);
+});

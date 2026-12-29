@@ -74,7 +74,11 @@ function makeEditor(form, fields, mode) {
   const listeners = new Set();
   const draft = new Map();
   let view = form.getSnapshot();
-  let latestReady = ready(view) ? view.revision : -Infinity;
+  // Row validation can disable a ready host revision without undoing its ordering fence.
+  const hasRevision = (state) =>
+    ready(state) ||
+    (form.rows && state.status === "invalid-rows" && Number.isSafeInteger(state.revision));
+  let latestRevision = hasRevision(view) ? view.revision : -Infinity;
   let revision, failure, pending, inFlight, snapshot;
   let disposed = false;
 
@@ -139,9 +143,9 @@ function makeEditor(form, fields, mode) {
     if (disposed) return;
     const next = form.getSnapshot();
     // Loading and error snapshots must not reset the revision fence.
-    if (ready(next)) {
-      if (next.revision < latestReady) return;
-      latestReady = next.revision;
+    if (hasRevision(next)) {
+      if (next.revision < latestRevision) return;
+      latestRevision = next.revision;
     }
     view = next;
     publish();
