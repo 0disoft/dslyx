@@ -255,8 +255,15 @@ export function createSettingsUI(React) {
       select(category.id);
       focus(item.id);
     }
+    let categoryByItem;
     const locate = (id) => {
-      const category = categories.find((c) => c.items.some((item) => item.id === id));
+      if (!categoryByItem) {
+        categoryByItem = new Map();
+        for (const category of categories)
+          for (const item of category.items)
+            if (!categoryByItem.has(item.id)) categoryByItem.set(item.id, category);
+      }
+      const category = categoryByItem.get(id);
       return category ? () => jump({ category, item: { id } }) : undefined;
     };
     function onTab(event, index) {
