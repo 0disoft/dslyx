@@ -236,6 +236,7 @@ try {
           cell.status,
           cell.stage,
           cell.reason ?? "",
+          ...(cell.cleanupErrorCode ? ["cleanup", cell.cleanupErrorCode] : []),
         );
     }
     if (report.analysis.issues.length || report.cells.some((c) => c.status === "failed"))

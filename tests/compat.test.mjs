@@ -204,3 +204,37 @@ test("direct locale calls require injection and missing settings owner is report
     { code: "missing-service", service: "@deepseek-ai/dsh-client-ui-settings" },
   ]);
 });
+
+if (process.platform !== "win32")
+  test("profile cleanup failure preserves the original host failure and reports both", (t) => {
+    const { root, binary, dir } = project(t);
+    writeFileSync(binary, "#!/bin/sh\nexit 5\n");
+    const preload = join(root, "cleanup.cjs");
+    writeFileSync(preload, `
+      if (process.argv[1]?.endsWith("compat-worker.mjs")) {
+        const fs = require("node:fs");
+        const remove = fs.rmSync;
+        fs.rmSync = (path, options) => {
+          if (path === process.env.TMPDIR)
+            throw Object.assign(Error("private-output"), { code: "EBUSY" });
+          return remove(path, options);
+        };
+        require("node:module").syncBuiltinESMExports();
+      }
+    `);
+    const result = spawnSync(
+      process.execPath,
+      [cli, "compat", dir, "--host", binary, "--run", "--trust-build", "--json"],
+      {
+        encoding: "utf8",
+        env: { ...process.env, TMPDIR: root, NODE_OPTIONS: '--require "' + preload + '"' },
+      },
+    );
+    assert.equal(result.status, 2);
+    const [cell] = JSON.parse(result.stdout).cells;
+    assert.equal(cell.status, "unverified");
+    assert.equal(cell.reason, "host-version-failed");
+    assert.equal(cell.exitCode, 5);
+    assert.equal(cell.cleanupErrorCode, "EBUSY");
+    assert.doesNotMatch(result.stdout + result.stderr, /private-output/);
+  });

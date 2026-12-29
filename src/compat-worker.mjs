@@ -314,7 +314,16 @@ async function run({ dir, binary, version, analysis, timeout }) {
         p.pid && p.exitCode === null && !p.signalCode ? once(p, "close") : null,
       ),
     );
-    rmSync(root, { recursive: true, force: true, maxRetries: 3 });
+    try {
+      rmSync(root, { recursive: true, force: true, maxRetries: 3 });
+    } catch (error) {
+      report.cleanupErrorCode = error.code ?? "UNKNOWN";
+      if (report.status === "passed") {
+        report.status = "unverified";
+        report.stage = "cleanup";
+        report.reason = "profile-cleanup-failed";
+      }
+    }
   }
   return report;
 }
