@@ -37,6 +37,7 @@ async function run({ dir, binary, version, analysis, timeout }) {
   const timer = setTimeout(() => stop.abort(), timeout);
   const report = { status: "unverified", stage: "version", browser: null, steps: [] };
   let browser, host;
+  let timerPending = false;
   function start(args) {
     stop.signal.throwIfAborted();
     const child = spawn(binary, args, {
@@ -51,6 +52,9 @@ async function run({ dir, binary, version, analysis, timeout }) {
     for (const stream of [child.stdout, child.stderr])
       stream.on("data", (data) => {
         output = (output + data).slice(-65536);
+        if (args[0] === "web" && args.includes("--port") &&
+            output.includes("hmr (@deepseek-ai/dsh-hmr): pending (waiting for service: timer)"))
+          timerPending = true;
       });
     const done = once(child, "close").then(
       ([code]) => code === 0,
@@ -265,7 +269,11 @@ async function run({ dir, binary, version, analysis, timeout }) {
           : error.code === "MODULE_NOT_FOUND"
             ? "browser-required"
             : "execution-error";
-    if (
+    // A stalled patch reload is inconclusive if the host itself reported blocked HMR.
+    if (timerPending && report.reason === "not-observed" &&
+        (report.stage === "dispose" || report.stage === "reregister")) {
+      report.reason = "host-missing-timer";
+    } else if (
       !stop.signal.aborted &&
       ["register", "display", "dispose", "reregister"].includes(report.stage) &&
       !["host-exited", "unsupported-label", "execution-error"].includes(report.reason)

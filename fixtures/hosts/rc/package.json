@@ -1,0 +1,7 @@
+{
+  "name": "dslyx-host-rc",
+  "private": true,
+  "dependencies": {
+    "@deepseek-ai/dsh": "0.4.0-rc.1"
+  }
+}

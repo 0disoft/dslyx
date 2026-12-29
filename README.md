@@ -10,7 +10,7 @@
 
 A toolkit in development for multilingual settings pages in DeepSeek Harness plugins.
 
-Version 1.27.0 is a private evaluation candidate. See the [changelog](CHANGELOG.md) and check the receipt for the exact archive and environment tested. No public license has been granted for the framework or generated files.
+Version 1.28.0 is a private evaluation candidate. See the [changelog](CHANGELOG.md) and check the receipt for the exact archive and environment tested. No public license has been granted for the framework or generated files.
 
 [API reference](docs/api.md) · [Agent examples](docs/agent-examples.md) · [Support matrix and recovery guide](docs/release.ko.md) · [License review](NOTICE.md)
 
@@ -22,7 +22,7 @@ In an empty project with the trusted archive and Node 26, run the following comm
 
 ```sh
 npm init -y
-npm install --save-dev --ignore-scripts ./dslyx-1.27.0.tgz
+npm install --save-dev --ignore-scripts ./dslyx-1.28.0.tgz
 npm exec --offline -- dslyx create dsh-demo --template settings
 npm exec --offline -- dslyx check dsh-demo
 cd dsh-demo
@@ -291,14 +291,14 @@ For trusted projects, `dslyx check ../dsh-demo --playground --locale en --json` 
 
 ## Reproduce the baseline
 
-Use Linux, Node 26, npm 12 and Google Chrome. Commands assume a fresh checkout and access to the npm registry. The CLI installations below stay in a separate directory.
+Use Linux, Node 26, npm 12 and Google Chrome. Commands assume a fresh checkout and access to the npm registry. Each web CLI uses its own fixture lockfile. Run `npm run test:hosts -- pinned` for three consecutive lifecycle checks per host plus registration and cleanup failure controls. Run `npm run test:hosts -- fresh` separately to measure current transitive versions. Both commands use disposable installs and write separate [host reports](docs/compat.ko.md) under `artifacts/hosts/`. A missing timer in a fresh alpha installation leaves its lifecycle unverified.
 
 ```sh
 npm ci --ignore-scripts
 npm test
-hosts=$(mktemp -d "$HOME/dslyx-hosts-XXXXXX")
-npm install --prefix "$hosts/alpha" --ignore-scripts @deepseek-ai/dsh@0.4.0-alpha.1
-npm install --prefix "$hosts/rc" --ignore-scripts @deepseek-ai/dsh@0.4.0-rc.1
+hosts="$PWD/fixtures/hosts"
+npm ci --prefix "$hosts/alpha" --ignore-scripts
+npm ci --prefix "$hosts/rc" --ignore-scripts
 npm run baseline -- "$hosts/alpha/node_modules/.bin/dsh" "$hosts/rc/node_modules/.bin/dsh"
 npm run test:languages -- "$hosts/alpha/node_modules/.bin/dsh" "$hosts/rc/node_modules/.bin/dsh"
 npm run test:pages -- "$hosts/alpha/node_modules/.bin/dsh" "$hosts/rc/node_modules/.bin/dsh"

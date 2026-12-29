@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.28.0 · Private evaluation
+
+- Separate reproducible DSH alpha.1 and rc.1 host checks from clean installs that resolve current transitive ranges. Record lock hashes, runtime versions and per-run lifecycle evidence.
+- Report an unverified host when patch reload stalls and DSH explicitly reports HMR waiting for the timer service. Preserve plugin registration and cleanup failures.
+
 ## 1.27.0 · Private evaluation
 
 - Run isolated Chromium and Firefox preview checks in CI. Verify both sample panels, responsive width changes, scenario resets and saving. Retain bounded diagnostics without request bodies or page text.

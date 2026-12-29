@@ -41,3 +41,42 @@ npm run test:doctor -- "$RC"
 ```
 
 첫 명령은 네 슬롯과 의도적으로 해제 오류를 일으키는 합성 플러그인을 검사한다. 나머지는 별도 합성 ESM·dsh-kit 프로젝트에서만 값을 저장하고 재시작 후 복원을 확인한다.
+
+## 1.28 웹 호스트의 의존성 재현
+
+Linux, Node 26, npm 12와 Google Chrome을 사용한다. 아래 명령은 저장소 루트에서 실행한다. 두 호스트와 예제 플러그인 코드를 실행하므로 신뢰한 소스에서만 사용한다.
+
+```sh
+npm ci --ignore-scripts
+npm run test:hosts -- pinned
+npm run test:hosts -- fresh
+```
+
+- pinned는 `fixtures/hosts/alpha`와 `fixtures/hosts/rc`의 독립된 manifest와 잠금 파일을 각각 새 임시 폴더에 복사하고 npm ci로 설치한다. alpha의 overrides는 검증 전용이다. 사용자 플러그인이나 dslyx의 제품 의존성에 복사하지 않는다.
+- fresh는 호스트 버전만 고정해 빈 폴더에서 npm install을 실행한다. 저장소의 overrides와 잠금 파일을 가져오지 않는다. 각 호스트에서 정상 경로를 한 번 확인한다. 현재 레지스트리의 전이 의존성이 달라지면 결과가 바뀔 수 있다.
+- 고정 환경은 각 호스트에서 매회 새 프로필로 정상 경로 3회를 연속 검사한다. 설정, 사이드바, 메인, 입력창 우측에서 화면 표시와 슬롯 수 1 → 0 → 1을 확인한다. 이후 고의로 정리 콜백과 등록을 각각 실패시켜 판정을 확인한다. 첫 예상 밖 결과에서 해당 호스트를 중단하고 다음 호스트로 넘어간다. 실패한 회차를 재시도로 대체하지 않는다.
+- 어느 호스트든 예상과 다르면 명령은 0이 아닌 상태로 끝난다. `artifacts/hosts/<모드>-<실행 ID>/`의 alpha.json, rc.json과 각각의 잠금 파일을 확인한다. versions는 DSH 설치 위치에서 해석한 패키지 버전이다. lockSha256은 실제 설치 잠금 파일의 SHA-256이다. trials에는 브라우저 버전, 단계, 슬롯 관찰과 실패 사유만 남긴다. 서비스 로그와 프로필 경로를 저장하지 않는다.
+- DSH가 HMR의 timer 대기를 명시했고 해제 또는 재등록이 관찰되지 않으면 `unverified / host-missing-timer`로 기록한다. alpha.1의 HMR은 timer를 요구하지만 timer 플러그인 1.3.2-alpha.4는 std:timer를 제공한다. 등록 자체가 관찰되지 않은 `failed / register / not-observed` 및 정리 오류 `failed / dispose / dispose-failed`와 구분한다. 고정 환경의 통과는 새 설치 환경의 통과를 보증하지 않는다.
+
+다른 회귀 검사에 같은 CLI를 사용하려면 아래와 같이 설치한다.
+
+```sh
+npm ci --prefix fixtures/hosts/alpha --ignore-scripts
+npm ci --prefix fixtures/hosts/rc --ignore-scripts
+ALPHA="$PWD/fixtures/hosts/alpha/node_modules/.bin/dsh"
+RC="$PWD/fixtures/hosts/rc/node_modules/.bin/dsh"
+npm run test:compat -- "$ALPHA" "$RC"
+```
+
+복구할 때는 영향을 받은 검증용 호스트의 package.json과 package-lock.json을 같은 검증 커밋에서 한 쌍으로 복원하고 pinned를 다시 실행한다. 기존 사용자 프로필은 변경하지 않는다.
+
+### 1.28.0 실측 기록
+
+Linux x64, Node 26.15.1, npm 12.2.3, Chrome 159.0.8154.112에서 검사했다. HMR 버전은 각 행의 DSH 버전과 같았다.
+
+|설치 방식|DSH|Cordis|timer|정상 경로|등록·해제 오류 대조군|
+|---|---|---|---|---|---|
+|고정|0.4.0-alpha.1|4.2.2-alpha.3|1.3.2-alpha.3|3회 연속 통과|둘 다 검출|
+|고정|0.4.0-rc.1|4.3.0|1.4.0|3회 연속 통과|둘 다 검출|
+|새 설치|0.4.0-alpha.1|4.2.2-alpha.4|1.3.2-alpha.4|등록·표시 후 해제 미검증, host-missing-timer|대상 외|
+|새 설치|0.4.0-rc.1|4.3.0|1.4.0|1회 통과|대상 외|
