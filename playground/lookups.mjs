@@ -1,7 +1,15 @@
 // The iframe only exports site and dictionary indices. Never keep interpolated text or arguments.
 const bindings = new WeakMap();
 const seen = new Map();
+function firstIndices(values) {
+  const result = new Map();
+  for (let i = values.length - 1; i >= 0; i--) result.set(values[i], i);
+  return result;
+}
+let labelSites, keyIds;
 if (DSLYX_TRACE) {
+  labelSites = firstIndices(DSLYX_TRACE.labels);
+  keyIds = firstIndices(DSLYX_TRACE.keys);
   globalThis.__dslyxAt = (site, fn) => {
     const at = bindings.get(fn);
     return at ? at(site) : fn;
@@ -14,9 +22,9 @@ export function track(fn, resolve, labels = false) {
     (index) =>
     (key, ...params) => {
       const value = fn(key, ...params);
-      const site = index ?? (labels ? DSLYX_TRACE.labels.indexOf(key) : -1);
+      const site = index ?? (labels ? labelSites.get(key) ?? -1 : -1);
       if (site >= 0) {
-        const id = DSLYX_TRACE.keys.indexOf(key);
+        const id = keyIds.get(key) ?? -1;
         const language = resolve(key);
         seen.set(site + ":" + id + ":" + language, { site, id, language });
       }
