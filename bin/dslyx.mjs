@@ -8,6 +8,7 @@ const usage =
   "Usage: dslyx check [directory] [--json] [--playground [--locale en]] | dslyx dev [entry.jsx|project-directory] [--port 5173]\n" +
   "  dslyx visual [directory] [--full | --case ID] [--out directory] [--json]\n" +
   "  dslyx update [directory] [--restore ID] [--write] [--json]\n" +
+  "  dslyx inspect [directory] [--json]\n" +
   "  dslyx doctor [directory] [--json]\n" +
   "  dslyx create dsh-name --template settings|list|custom [--dry-run] [--json]\n" +
   "  dslyx add [directory] --feature check|language|settings|list|custom [--write] [--json]";
@@ -88,6 +89,32 @@ try {
       );
     }
     if (result.blocked) process.exitCode = 1;
+  } else if (args[0] === "inspect") {
+    const { positionals } = parseArgs({
+      args: args.slice(1),
+      allowPositionals: true,
+      options: { json: { type: "boolean" } },
+    });
+    if (positionals.length > 1) throw Error(usage);
+    const { inspectProject } = await import("../src/inspect.mjs");
+    const result = inspectProject(resolve(positionals[0] ?? "."));
+    if (json) console.log(JSON.stringify(result, null, 2));
+    else {
+      const at = (p) => p.file + ":" + p.line + ":" + p.column;
+      console.log("Entry:", result.entry ?? "unknown");
+      for (const row of result.imports) console.log("import", at(row), "→", row.target);
+      for (const row of result.registrations)
+        console.log("slot", row.path.map(at).join(" → "), row.slot, row.id);
+      for (const row of result.translations)
+        console.log(
+          "translation",
+          at(row),
+          row.namespace ?? "?",
+          row.key ?? "?",
+          ...row.definitions.map((d) => d.locale + " " + at(d)),
+        );
+      for (const row of result.unresolved) console.log("unknown", at(row), row.reason);
+    }
   } else if (args[0] === "doctor") {
     const { positionals } = parseArgs({
       args: args.slice(1),
@@ -117,7 +144,8 @@ try {
         result.manifest.required,
         result.manifest.injected ? "present" : "required for settings",
       );
-      for (const key of ["settings", "sidebar", "forms"]) console.log(key, JSON.stringify(result[key]));
+      for (const key of ["settings", "sidebar", "forms"])
+        console.log(key, JSON.stringify(result[key]));
       for (const line of [...result.issues, ...result.next]) console.log(line);
     }
     if (result.issues.length) process.exitCode = 1;

@@ -5,7 +5,8 @@ import { extract } from "./extract.mjs";
 
 const variables = (message) =>
   [...new Set(Array.from(message.matchAll(/\{(\w+)\}/g), (m) => m[1]))].sort();
-const list = (value) => Array.isArray(value) && value.every((s) => typeof s === "string" && s.length);
+const list = (value) =>
+  Array.isArray(value) && value.every((s) => typeof s === "string" && s.length);
 
 function config(root) {
   const text = readOptionalFile(join(root, "dslyx.json"));
@@ -43,6 +44,18 @@ function config(root) {
   return { locales, links, allowDynamic };
 }
 
+export function namespaceContext(records, calls) {
+  const namespaces = new Set(records.filter((r) => !r.isFile).map((r) => r.ns));
+  const boundNames = new Set(calls.map((call) => call.ns).filter(Boolean));
+  const defaultNs =
+    namespaces.size === 1
+      ? [...namespaces][0]
+      : !namespaces.size && boundNames.size === 1
+        ? [...boundNames][0]
+        : "default";
+  return { namespaces, defaultNs };
+}
+
 export function check(root) {
   const { locales, links, allowDynamic } = config(root);
   const manifest = readOptionalFile(join(root, "dslyx.pages.json"));
@@ -57,14 +70,7 @@ export function check(root) {
   const { records, calls, unknown } = extract(root);
   const diagnostics = [];
   const groups = new Map();
-  const namespaces = new Set(records.filter((r) => !r.isFile).map((r) => r.ns));
-  const boundNames = new Set(calls.map((call) => call.ns).filter(Boolean));
-  const defaultNs =
-    namespaces.size === 1
-      ? [...namespaces][0]
-      : !namespaces.size && boundNames.size === 1
-        ? [...boundNames][0]
-        : "default";
+  const { namespaces, defaultNs } = namespaceContext(records, calls);
   function report(at, severity, code, namespace, locale, key, fix) {
     const { file, line, column } = at;
     diagnostics.push({ file, line, column, severity, code, namespace, locale, key, fix });
@@ -143,11 +149,12 @@ export function check(root) {
           ns,
           null,
           call.expression,
-          "Verify at runtime or allow this expression in dslyx.json: " + JSON.stringify(call.expression),
+          "Verify at runtime or allow this expression in dslyx.json: " +
+            JSON.stringify(call.expression),
         );
       continue;
     }
-    if (!call.ns && namespaces.size > 1) {
+    if (call.dynamicNamespace || (!call.ns && namespaces.size > 1)) {
       report(
         call,
         "warning",
@@ -265,5 +272,11 @@ export function check(root) {
     );
   }
   const errors = diagnostics.filter((d) => d.severity === "error").length;
-  return { errors, warnings: diagnostics.length - errors, calls: calls.length, allowed, diagnostics };
+  return {
+    errors,
+    warnings: diagnostics.length - errors,
+    calls: calls.length,
+    allowed,
+    diagnostics,
+  };
 }

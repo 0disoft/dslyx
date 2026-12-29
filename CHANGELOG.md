@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0 · Private evaluation
+
+- Add `dslyx inspect [dir] [--json]` with source locations for slot registrations, translation calls, dictionaries and unresolved references.
+- Share local ESM alias and re-export resolution with doctor and check. Ignore unrelated locally declared t functions.
+
 ## 1.4.0 · Private evaluation
 
 - Recognize the earlier custom and persistent settings mounts by source fingerprint, including distinct custom layouts generated under 1.3.1.

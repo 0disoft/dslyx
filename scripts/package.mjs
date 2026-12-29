@@ -414,6 +414,9 @@ try {
   for (const layout of ["settings", "custom", "list"]) {
     const dir = layout === "settings" ? plugin : join(root, "dsh-" + layout);
     node(root, cli, "create", dir, "--template", layout);
+    const inspected = JSON.parse(node(root, cli, "inspect", dir, "--json"));
+    assert.equal(inspected.entry, "client.mjs");
+    assert.deepEqual(inspected.registrations.map(({ slot }) => slot), ["settings.section"]);
     const plan = JSON.parse(node(root, cli, "add", dir, "--feature", "language", "--json"));
     assert.equal(plan.written, 0);
     assert.ok(!plan.blocked);

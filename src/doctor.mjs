@@ -1,6 +1,7 @@
 import { lstatSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import ts from "typescript";
+import { createGraph, location, walk } from "./modules.mjs";
 import { digest, recordPath, validateRecord } from "./ownership.mjs";
 import { readOptionalFile } from "./check-file.mjs";
 
@@ -8,10 +9,6 @@ const plugin = "@deepseek-ai/dsh-client-ui-settings";
 const literal = (n) => (n && ts.isStringLiteralLike(n) ? n.text : undefined);
 const prop = (obj, key) => obj?.properties?.find((p) => p.name?.text === key);
 const exported = (n) => n.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
-function visit(node, cb) {
-  cb(node);
-  ts.forEachChild(node, (child) => visit(child, cb));
-}
 function project(dir) {
   return (path) => {
     if (
@@ -46,10 +43,9 @@ function variables(ast, exportsOnly = false) {
       for (const d of s.declarationList.declarations) vars.set(d.name.getText(), d.initializer);
   return vars;
 }
-function inspect(ast, path, read) {
-  const vars = variables(ast);
+function inspect(ast, path, graph) {
   const mounts = new Map();
-  const surfaces = new Set();
+  const registrations = [];
   for (const s of ast.statements) {
     if (!ts.isImportDeclaration(s) || s.importClause?.isTypeOnly) continue;
     const spec = literal(s.moduleSpecifier);
@@ -58,28 +54,39 @@ function inspect(ast, path, read) {
     const file = posix.join(posix.dirname(path), spec);
     for (const b of bindings.elements) {
       const key = (b.propertyName ?? b.name).text;
-      if (b.isTypeOnly) continue;
-      if (spec === "dslyx/host" && key === "registerSurfaces") surfaces.add(b.name.text);
-      if (!spec.startsWith(".")) continue;
+      if (b.isTypeOnly || !spec.startsWith(".")) continue;
       if (key === "mount" && /^dslyx\/(settings|list|custom)\.mjs$/.test(file))
         mounts.set(b.name.text, file);
-      if (file === "src/shared/constants.ts") {
-        const constants = parse(file, read(file) ?? "");
-        if (constants) vars.set(b.name.text, variables(constants, true).get(key));
+    }
+  }
+  const value = (n) => literal(graph.resolve(n));
+  const memberValue = (obj, key) => {
+    const member = prop(obj, key);
+    if (!member) return;
+    return member.initializer ?? (ts.isShorthandPropertyAssignment(member) ? member.name : member);
+  };
+  const root = graph.exported(ast, "apply");
+  let apply = root.node;
+  let inject = graph.exported(ast, "inject").node;
+  if (!apply && !graph.index(ast).exports.has("apply")) {
+    const plugin = graph.exported(ast, "default");
+    if (
+      plugin.node &&
+      ts.isObjectLiteralExpression(plugin.node) &&
+      !plugin.node.properties.some((p) => ts.isSpreadAssignment(p))
+    ) {
+      const member = memberValue(plugin.node, "apply");
+      if (member) {
+        const body = graph.trace(member);
+        apply = body.node;
+        root.via.push(...plugin.via, ...body.via);
+        inject = graph.resolve(memberValue(plugin.node, "inject"));
       }
     }
   }
-  const value = (n) =>
-    literal(n) ?? (n && ts.isIdentifier(n) ? literal(vars.get(n.text)) : undefined);
-  let apply = ast.statements.find(
-    (s) => ts.isFunctionDeclaration(s) && exported(s) && s.name?.text === "apply",
-  );
-  const exports = variables(ast, true);
-  apply ??= exports.get("apply");
-  let inject = exports.get("inject");
   // Standalone bundles return a plugin object from the loader factory.
-  if (!apply)
-    visit(ast, (n) => {
+  if (!apply && !graph.index(ast).exports.has("apply"))
+    walk(ast, (n) => {
       if (
         ts.isReturnStatement(n) &&
         n.expression &&
@@ -92,9 +99,11 @@ function inspect(ast, path, read) {
       }
     });
   const services = !inject
-    ? []
-    : ts.isArrayLiteralExpression(inject) && inject.elements.every((x) => literal(x) !== undefined)
-      ? inject.elements.map(literal)
+    ? graph.index(ast).exports.has("inject")
+      ? null
+      : []
+    : ts.isArrayLiteralExpression(inject) && inject.elements.every((x) => value(x) !== undefined)
+      ? inject.elements.map(value)
       : null;
   const ctx = apply?.parameters?.[0]?.name.getText();
   const settings = [],
@@ -103,21 +112,51 @@ function inspect(ast, path, read) {
   let uncertain =
     !ctx || !apply?.body || mounts.size > 1 || (ctx && !ts.isIdentifier(apply.parameters[0].name));
   let settingsInject = false;
-  if (apply?.body)
-    visit(apply.body, (n) => {
-      if (
-        ts.isVariableDeclaration(n) &&
-        ts.isIdentifier(n.name) &&
-        (vars.has(n.name.text) || mounts.has(n.name.text))
-      )
-        uncertain = true;
+  const active = new Set();
+  let calls = 0;
+  function follow(fn, ctx, path) {
+    active.add(fn);
+    walk(fn.body, (n) => {
       if (!ts.isCallExpression(n)) return;
       const call = n.expression.getText();
       const args = n.arguments;
+      const target = graph.trace(n.expression);
+      if (call === ctx + ".slots.register" && args.length < 2) {
+        uncertain = true;
+        graph.report(n, "incomplete-registration");
+        return;
+      }
+      const direct =
+        !n.questionDotToken &&
+        !ts.isOptionalChain(n.expression) &&
+        (n === fn.body || (ts.isExpressionStatement(n.parent) && n.parent.parent === fn.body));
+      const route = () => [...path, location(n), ...target.via];
+      function slot(slot, id) {
+        if (!slot || !id) {
+          graph.report(n, "dynamic-registration");
+          return;
+        }
+        registrations.push({ slot, id, ...location(n), path: route() });
+      }
+      const helper = target.node;
+      const origin = helper?.getSourceFile().fileName;
+      const mountFile =
+        (fn === apply && ts.isIdentifier(n.expression) && graph.lookup(n.expression)?.site
+          ? mounts.get(call)
+          : undefined) ??
+        (origin &&
+        /^dslyx\/(settings|custom|list)\.mjs$/.test(origin) &&
+        helper.name?.text === "mount"
+          ? origin
+          : undefined);
       if (call === ctx + ".slots.inject" && value(args[0]) === "settings.section")
         settingsInject = true;
-      if (surfaces.has(call) && args[0]?.getText() === ctx) {
-        const options = args[1];
+      if (
+        target.external === "dslyx/host" &&
+        target.symbol === "registerSurfaces" &&
+        args[0]?.getText() === ctx
+      ) {
+        const options = graph.resolve(args[1]);
         if (
           !options ||
           !ts.isObjectLiteralExpression(options) ||
@@ -128,45 +167,110 @@ function inspect(ast, path, read) {
         }
         const id = prop(options, "id");
         const row = { id: value(id?.initializer ?? id?.name) ?? null };
-        if (prop(options, "settings")) settings.push(row);
-        if (prop(options, "sidebar")) sidebar.push(row);
-        if (n.parent.parent !== apply.body) uncertain = true;
+        if (!direct) {
+          uncertain = true;
+          graph.report(n, "indirect-call");
+          return;
+        }
+        if (prop(options, "settings")) {
+          settings.push(row);
+          slot("settings.section", row.id);
+        }
+        if (prop(options, "sidebar")) {
+          sidebar.push(row);
+          slot("sidebar.panellist", row.id);
+          slot("main", row.id);
+        }
+        if (prop(options, "composer")) slot("conversation.input.right", row.id);
         return;
       }
-      if (mounts.has(call)) {
-        const direct = ts.isExpressionStatement(n.parent) && n.parent.parent === apply.body;
+      if (mountFile) {
         if (n.questionDotToken || !direct || args[0]?.getText() !== ctx || !args[1])
           uncertain = true;
+        else if (graph.lookup(n.expression)?.blocked) uncertain = true;
+        else if (helper?.name?.text === "mount" && origin === mountFile)
+          slot("settings.section", value(args[2]));
+        else graph.report(n, "unverified-mount");
+        if (!direct) graph.report(n, "indirect-call");
         const namespace = args[3] && value(args[3]);
         if (args[3] && !namespace) uncertain = true;
         settings.push({
           id: value(args[2]) ?? null,
-          file: mounts.get(call),
+          file: mountFile,
           ...(args[3] ? { namespace: namespace ?? null } : {}),
         });
       } else if (call === ctx + ".slots.register") {
-        const name = value(prop(args[0], "name")?.initializer);
-        if (!name) uncertain = true;
-        if (name === "sidebar.panellist" || name === "settings.section") {
-          const id = prop(args[0], "id");
-          if (
-            ts.isObjectLiteralExpression(args[0]) &&
-            args[0].properties.some((p) => ts.isSpreadAssignment(p))
-          )
-            uncertain = true;
-          for (let parent = n.parent; parent && parent !== apply.body; parent = parent.parent) {
+        const options = graph.resolve(args[0]);
+        const name = value(memberValue(options, "name"));
+        const id = prop(options, name === "main" ? "key" : "id");
+        const resolved = value(id?.initializer ?? id?.name);
+        let safe =
+          !!name &&
+          !n.questionDotToken &&
+          ts.isObjectLiteralExpression(options) &&
+          !options.properties.some((p) => ts.isSpreadAssignment(p));
+        for (
+          let parent = n === fn.body ? null : n.parent;
+          parent && parent !== fn.body;
+          parent = parent.parent
+        ) {
+          if (ts.isFunctionLike(parent)) {
+            const outer = parent.parent;
             if (
-              ts.isIfStatement(parent) ||
-              ts.isConditionalExpression(parent) ||
-              ts.isFunctionDeclaration(parent) ||
-              ts.isBinaryExpression(parent)
+              !ts.isCallExpression(outer) ||
+              outer.expression.getText() !== ctx + ".slots.inject" ||
+              value(outer.arguments[0]) !== name ||
+              parent.parameters.length
             )
-              uncertain = true;
-          }
-          (name === "settings.section" ? settings : sidebar).push({
-            id: value(id?.initializer ?? id?.name) ?? null,
-          });
+              safe = false;
+          } else if (
+            ts.isIfStatement(parent) ||
+            ts.isConditionalExpression(parent) ||
+            ts.isBinaryExpression(parent) ||
+            ts.isIterationStatement(parent, false) ||
+            ts.isSwitchStatement(parent)
+          )
+            safe = false;
         }
+        if (!safe) {
+          uncertain = true;
+          graph.report(n, "indirect-registration");
+          return;
+        }
+        slot(name, resolved);
+        if (name === "sidebar.panellist" || name === "settings.section") {
+          (name === "settings.section" ? settings : sidebar).push({ id: resolved ?? null });
+        }
+      } else if (
+        args[0]?.getText() === ctx &&
+        helper &&
+        (ts.isFunctionDeclaration(helper) ||
+          ts.isArrowFunction(helper) ||
+          ts.isFunctionExpression(helper))
+      ) {
+        const param = helper.parameters[0]?.name;
+        if (
+          !direct ||
+          !helper.body ||
+          !param ||
+          !ts.isIdentifier(param) ||
+          helper.asteriskToken ||
+          active.has(helper) ||
+          active.size >= 64 ||
+          ++calls > 512
+        ) {
+          uncertain = true;
+          graph.report(
+            n,
+            active.has(helper)
+              ? "cycle"
+              : calls > 512 || active.size >= 64
+                ? "analysis-limit"
+                : "indirect-call",
+          );
+          return;
+        }
+        follow(helper, param.text, [...route(), location(helper)]);
       } else if (call === ctx + ".configForms.get") forms.push(value(args[0]) ?? null);
       else if (
         args.some((a) => a.getText() === ctx) ||
@@ -176,10 +280,17 @@ function inspect(ast, path, read) {
         call.startsWith(ctx + "?.slots") ||
         call === "mount" ||
         call.endsWith(".slots.register")
-      )
+      ) {
         uncertain = true;
+        graph.report(n, "unresolved-call");
+      }
     });
+    active.delete(fn);
+  }
+  if (apply?.body && ctx && ts.isIdentifier(apply.parameters[0].name))
+    follow(apply, ctx, [...root.via, location(apply)]);
   return {
+    registrations,
     services,
     settings,
     sidebar,
@@ -279,16 +390,16 @@ function identifyTemplate(dir, read, file, source, vendor) {
   return { ...result, kind: name === "persistent" ? "persistent" : "demo" };
 }
 
-export function doctor(dir) {
+export function wiring(dir, graph = undefined) {
   const read = project(dir);
   const json = read("package.json");
-  if (!json) throw Error("Expected a regular package.json in " + dir);
-  const pkg = JSON.parse(json);
+  if (!json && !graph) throw Error("Expected a regular package.json in " + dir);
+  const pkg = json ? JSON.parse(json) : {};
   const config = read("tsdown.config.ts");
   const build = config && parse("tsdown.config.ts", config);
   let kit = false;
   if (build && read("src/client/index.tsx") !== undefined)
-    visit(build, (n) => {
+    walk(build, (n) => {
       if (
         ts.isPropertyAssignment(n) &&
         n.name.getText() === "entry" &&
@@ -326,18 +437,65 @@ export function doctor(dir) {
     : pkg.type === "module" || entry?.endsWith(".mjs")
       ? "esm"
       : "unknown";
-  const ast = entry && parse(entry, read(entry));
-  const info = ast && inspect(ast, entry, read);
-  const { settings = [], sidebar = [], forms = [], services = null } = info ?? {};
-  const issues = [],
-    next = [];
-  const mount = settings.find((s) => s.file);
+  const cache = new Map();
+  graph ??= createGraph((file) => {
+    if (!cache.has(file)) {
+      const text = read(file);
+      cache.set(file, text === undefined ? undefined : parse(file, text));
+    }
+    return cache.get(file);
+  });
+  const ast = entry && graph.load(entry);
+  const info = ast && inspect(ast, entry, graph);
+  const mount = info?.settings.find((s) => s.file);
   const file = mount?.file ?? "dslyx/settings.mjs";
   const source = read(file);
   const vendor =
     mount && source !== undefined ? read(file.replace("dslyx/", "dslyx/vendor/")) : undefined;
   const template =
     mount && source !== undefined ? identifyTemplate(dir, read, file, source, vendor) : undefined;
+  if (mount && (!vendor || !template || "reason" in template)) {
+    info.registrations = info.registrations.filter(
+      (r) => r.slot !== "settings.section" || r.id !== mount.id,
+    );
+    graph.report(ast, "unverified-mount");
+  }
+  return {
+    read,
+    pkg,
+    kit,
+    files,
+    entry,
+    format,
+    info,
+    config,
+    mount,
+    file,
+    source,
+    vendor,
+    template,
+  };
+}
+
+export function doctor(dir) {
+  const {
+    read,
+    pkg,
+    kit,
+    files,
+    entry,
+    format,
+    info,
+    config,
+    mount,
+    file,
+    source,
+    vendor,
+    template,
+  } = wiring(dir);
+  const { settings = [], sidebar = [], forms = [], services = null } = info ?? {};
+  const issues = [],
+    next = [];
   const kind = template && "kind" in template ? template.kind : undefined;
   const persistent = kind === "persistent";
   const demo = kind === "demo";
