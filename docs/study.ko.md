@@ -1,4 +1,4 @@
-# 1.23.0 교차 실험 진행표
+# 1.33.0 교차 실험 진행표
 
 기본 제공 전환은 보류 중이다. 아래 절차는 참여자를 모집하기 전에 고정한다. 자동 빌드, 파일 수와 테스트용 가상 기록은 실사용자 수에 포함하지 않는다.
 
@@ -8,7 +8,7 @@ Node 26과 깨끗한 후보 커밋을 사용한다. 조사 담당자는 최초 �
 
 ```sh
 npm run freeze
-form="$HOME/Downloads/dslyx-v1.23.0-$(git rev-parse --short=12 HEAD)-study.json"
+form="$HOME/Downloads/dslyx-v1.33.0-$(git rev-parse --short=12 HEAD)-study.json"
 npm run study -- init "$form" artifacts/ui/bench-9a3f0af1a99a-20261229 6
 ```
 
@@ -43,3 +43,23 @@ npm run --silent study -- report "$form"
 - 별도 숫자 과제에는 보수적으로 코드 대비 시간 중앙값 80% 이하와 오류 증가 0건을 적용한다. 두 실험의 시간과 오류를 합산하지 않는다.
 - [동일 후보 검사](release.ko.md) 후 로컬 영수증은 자동으로 읽는다. 추가 운영체제의 신뢰할 수 있는 receipt.json 경로를 명령 끝에 붙일 수 있다. 파일 자체는 실행자 신원을 증명하지 않는다.
 - 종료값 3은 실험 또는 기술 검증 보류, 1은 입력이나 실행 오류다. 0이어도 라이선스, npm 게시 권한, 소유자 승인을 별도로 확인할 때까지 공개는 보류한다. 미달 시 기존 기본값과 실험 옵션을 유지한다.
+
+## 1.33.0 후보 판정
+
+아래는 Linux에서 저장소 루트 기준으로 실행하는 예시다. 호스트 고정 설치와 Chrome, Playwright Chromium·Firefox, [선택기 비교용 복제본](select-cost.ko.md)을 준비한다. 최초 freeze 출력의 경로와 SHA-512를 사용한다. CI 후보를 선택했다면 해당 커밋의 candidate 폴더에 CI 아카이브와 candidate.json을 함께 놓고 같은 해시를 지정한다. 서로 다른 바이트의 결과는 합산하지 않는다.
+
+```sh
+read -r DSLYX_CANDIDATE DSLYX_INTEGRITY < <(npm run --silent freeze)
+export DSLYX_CANDIDATE DSLYX_INTEGRITY
+npm run typecheck && npm test
+npm run test:package
+npm run test:package -- fixtures/hosts/alpha/node_modules/.bin/dsh fixtures/hosts/rc/node_modules/.bin/dsh
+for check in chromium firefox visual consumer hosts-pinned currency desktop-kit select-cost; do
+  npm run evidence -- "$check" || break
+done
+npm run --silent study -- report "$form"
+```
+
+각 evidence 실행은 후보 해시와 저장소 커밋을 확인하고 실행 코드와 템플릿을 아카이브에 대조한다. 재실행할 때 해당 항목의 이전 성공 기록을 지운다. 생성한 Windows 예제의 해시를 확인하고 [Windows 실기표](windows-desktop.ko.md)에 따라 desktop-kit/blank.json을 **별도 경로에 복사**해 작성한다. Windows·DSH 빌드와 대비 테마 이름, 조건별 비식별 근거(evidence)를 적고 확인한 항목에만 true를 쓴다. 완료한 파일과 다른 OS의 패키지 영수증은 report 명령 뒤에 경로로 전달한다. 웹 통과로 실기 확인을 대신할 수 없다.
+
+technical은 세 운영체제, 두 호스트, 두 브라우저와 추가 검사, 실기 증거를 요구한다. 누락과 후보 불일치는 보류다. defaults는 기술 적합과 두 교차 실험을 모두 요구한다. 선택기 비용은 별도 비교하며 시간 기준에 합산하지 않는다. publication은 항상 별도 승인 전까지 보류한다. 미달이면 기존 기본값과 개별 선택 방식을 유지하고 이전 검증 커밋의 보관 후보로 돌아간다.

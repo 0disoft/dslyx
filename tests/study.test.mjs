@@ -128,3 +128,33 @@ test("five completions in a single order do not establish a crossover", () => {
   assert.deepEqual(result.surfaces.reasons, ["order-imbalance"]);
   assert.deepEqual(result.fields.reasons, ["order-imbalance"]);
 });
+
+test("desktop observation, browser matrix and matching archive are mandatory even with fast participants", () => {
+  const base = { ...pack, clean: true, frozen: true };
+  const cases = ["peak", "breeder"].flatMap(example => ["dark", "light"].flatMap(theme =>
+    ["normal", "slow"].map(scenario => ({ example, theme, scenario, locale: "ko", width: 661 }))));
+  const digest = "a".repeat(64);
+  const desktop = { ...base, mode: "windows-desktop", platform: "win32", windows: "11", dsh: "test",
+    contrastTheme: "test", removed: true, restored: true, disposed: true, pluginSha256: digest,
+    cases: [...Array.from({length:12}, (_, i) => "W" + String(i+1).padStart(2,"0")), "HC"].map(id =>
+      ({id, evidence: "observed", normal:true, selected:true, disabled:true, arrows:true,
+        enter:true, escape:true, save:true, restart:true})) };
+  const common = [
+    ...["linux", "darwin", "win32"].map(platform => ({...base, platform, mode:"package"})),
+    {...base, mode:"hosts", hosts:2, hostVersions:["0.4.0-alpha.1","0.4.0-rc.1"],
+      lifecycle:["save","conflict","rebase","reload","restart","constraint-change","inherit","remove"]},
+    ...["visual","consumer","currency","hosts-pinned","desktop-kit","select-cost","chromium","firefox"]
+      .map(mode => ({...base, mode, passed:true, pluginSha256:digest, browser:"test", cases})),
+  ];
+  const evaluate = (...extra) => assess(measured(), pack, [...common, ...extra]);
+  assert.deepEqual(evaluate().missingChecks, ["windows-desktop"]);
+  assert.equal(evaluate(desktop).defaults, "eligible");
+  assert.equal(evaluate(desktop).publication.decision, "hold");
+  assert.equal(assess(template(pack), pack, [...common, desktop]).defaults, "hold");
+  assert.equal(evaluate(desktop, {...desktop, integrity:"wrong"}).technical, "hold");
+  assert.equal(evaluate({...desktop, pluginSha256:"b".repeat(64)}).technical, "hold");
+  desktop.cases.at(-1).escape = false;
+  assert.equal(evaluate(desktop).technical, "hold");
+  cases[0] = cases[1];
+  assert.deepEqual(evaluate(desktop).missingChecks, ["chromium","firefox","windows-desktop"]);
+});

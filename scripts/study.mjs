@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync, readdirSync, existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { verifyCandidate } from "./candidate.mjs";
+import { checks, desktopPassed } from "./evidence.mjs";
 import inputs from "./study-inputs.json" with { type: "json" };
 
 const projects = Object.keys(inputs)
@@ -243,11 +244,28 @@ export function assess(study, pack, receipts = []) {
           lifecycle.every((stage) => r.lifecycle.includes(stage)),
       ),
   );
+  const missingChecks = checks.filter(id => !matching.some(r => {
+    if (r.mode !== id || r.passed !== true) return false;
+    if (id !== "chromium" && id !== "firefox") return true;
+    return typeof r.browser === "string" && r.browser.length > 0 &&
+      Array.isArray(r.cases) && r.cases.length === 8 &&
+      ["peak", "breeder"].every(example => ["light", "dark"].every(theme =>
+        ["normal", "slow"].every(scenario => r.cases.some(c => c?.example === example &&
+          c.theme === theme && c.scenario === scenario && c.locale === "ko" && c.width === 661))));
+  }));
+  const desktop = matching.some(kit => kit.mode === "desktop-kit" && kit.passed === true &&
+    matching.some(r => desktopPassed(r, kit.pluginSha256)));
+  if (!desktop) missingChecks.push("windows-desktop");
+  const technical = missingChecks.length || missingOS.length || missingHosts.length ||
+    matching.length !== receipts.length ? "hold" : "eligible";
+  const surfaces = score(participants, "tasks", ["reuse", "kit", "dslyx"]);
+  const fields = score(participants, "numeric", ["code", "editor"]);
   return {
     ...meta,
     developers: people.size,
-    surfaces: score(participants, "tasks", ["reuse", "kit", "dslyx"]),
-    fields: score(participants, "numeric", ["code", "editor"]),
+    surfaces, fields, technical, missingChecks,
+    defaults: [technical, surfaces.decision, fields.decision].every(d => d === "eligible")
+      ? "eligible" : "hold",
     verification: { missingOS, missingHosts, unmatchedReceipts: receipts.length - matching.length },
     publication: {
       decision: "hold",
@@ -283,12 +301,6 @@ if (import.meta.main) {
       .filter((p) => existsSync(p));
     const result = assess(read(file), pack, [...new Set([...paths, ...extra])].map(read));
     console.log(JSON.stringify(result, null, 2));
-    if (
-      result.surfaces.decision === "hold" ||
-      result.fields.decision === "hold" ||
-      result.verification.missingOS.length ||
-      result.verification.missingHosts.length
-    )
-      process.exitCode = 3;
+    if (result.defaults === "hold") process.exitCode = 3;
   }
 }

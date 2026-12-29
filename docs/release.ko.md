@@ -1,4 +1,6 @@
-# dslyx 1.32.0 공개 판단과 복구
+# dslyx 1.33.0 공개 판단과 복구
+
+[1.33.0 동일 후보 판정과 실험 절차](study.ko.md)
 
 [1.3 마지막 저장에서 한 항목 복원](restore.ko.md)
 
@@ -166,7 +168,7 @@ npm ci --ignore-scripts
 npm run typecheck
 npm test
 npm run freeze
-export DSLYX_CANDIDATE="$PWD/artifacts/release/1.32.0/$(git rev-parse --short=12 HEAD)/candidate"
+export DSLYX_CANDIDATE="$PWD/artifacts/release/1.33.0/$(git rev-parse --short=12 HEAD)/candidate"
 npm run test:package
 export DSLYX_PREVIOUS=/path/to/stage11/dslyx-0.1.0-rc.3.tgz
 npm run test:package -- /path/to/alpha/dsh /path/to/rc/dsh

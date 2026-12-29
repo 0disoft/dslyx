@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.33.0 · Private evaluation
+
+- Bind browser, adoption and desktop checks to one frozen candidate. Report technical readiness, default adoption and publication separately. Missing or mismatched evidence keeps the decision on hold.
+
 ## 1.32.0 · Private evaluation
 
 - Measure the cost of adopting, extending, translating, refreshing and removing one native select in two pinned plugins. Compare keyboard behavior, persisted settings and restored builds against hand edits. Keep the control opt-in.

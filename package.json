@@ -30,6 +30,7 @@
     "test:pilot:select": "node scripts/pilot/select.mjs",
     "bench:select": "node scripts/pilot/select-cost.mjs",
     "freeze": "node scripts/candidate.mjs",
+    "evidence": "node scripts/evidence.mjs",
     "study": "node scripts/study.mjs",
     "test:fields": "node scripts/fields.mjs",
     "test:verify": "node scripts/verify.mjs"
@@ -65,7 +66,7 @@
     "./integer": "./src/integer.mjs",
     "./tsdown": "./src/tsdown.mjs"
   },
-  "version": "1.32.0",
+  "version": "1.33.0",
   "license": "UNLICENSED",
   "description": "Multilingual settings and project tooling for DeepSeek Harness web plugins",
   "repository": {
