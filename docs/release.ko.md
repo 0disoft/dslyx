@@ -1,4 +1,4 @@
-# dslyx 1.20.0 공개 판단과 복구
+# dslyx 1.21.0 공개 판단과 복구
 
 [1.3 마지막 저장에서 한 항목 복원](restore.ko.md)
 
@@ -13,6 +13,10 @@
 - 검사 대상은 Node 26, Linux x64의 DSH 웹 0.4.0-alpha.1과 0.4.0-rc.1이다. 실제로 검증한 플랫폼과 버전은 해당 SHA-512의 receipt.json으로 확인한다. Windows·macOS는 같은 바이트의 검사 영수증이 있을 때만 패키지 검사 통과로 인정한다. 데스크톱 앱과 다른 DSH 버전에는 이 결과를 적용하지 않는다.
 - 공개 전에는 세 운영체제의 패키지 검사, 두 호스트의 상태 전이, npm 게시 계정 및 이름, 프레임워크와 생성물의 배포 조건, 소유자의 명시적 배포 승인을 확인한다. 조건이 남으면 private 및 UNLICENSED를 유지한다. 공개용 메타데이터가 달라지면 새 후보를 고정해 다시 검증한다.
 - 후보 준비 시 npm 공개 레지스트리의 dslyx 조회는 404였고 현재 계정 조회는 401이었다. 이름 점유 가능성과 게시 권한이 확인되지 않았다. 잠금 파일 기준 npm audit 결과는 알려진 취약점 0건이다. 생성된 제품이나 DSH 전체에 대한 검사 결과는 아니다.
+
+## 1.21.0 기존 저장 방식에 정수 설정 연결
+
+[선택적 정수 선언](integer.ko.md)을 적용한 복제본과 수동 구현을 DSH 웹 0.4.0-alpha.1과 0.4.0-rc.1에서 각각 확인했다. CI Diet는 상한 초과 저장을 거부하고 재시작 후 7 → 30 → 60을 확인했다. Natural Korean은 범위 밖 값과 소수를 차단하고 두 번의 저장과 재시작 후 수동 구현과 동일한 문서를 유지했다. 실제 사용자 설정과 원본 저장소는 변경하지 않았다.
 
 ## 1.20.0 반복 생성 측정
 
@@ -117,14 +121,14 @@ Natural Korean 1.72.0과 ChatGPT Connect 0.51.3 복제본에서 개요와 연결
 
 1.3.0의 1,000행 단일 입력 p95가 두 실행 모두 100ms 이하였으므로 당시 후보는 1.3 계열의 수정판이었다. 5,000행의 전체 화면 갱신 지연은 남아 있다. 저장소의 `scripts/rows-bench.ko.md`에서 실측 조건을 확인한다. 아래 두 제품 실험은 숫자 필드의 결과다. 반복 행의 실수요와 공식 도구 조합 대비 구현 비용 절감은 별도로 확인해야 한다.
 
-## 도입 결과
+## 1.21.0 도입 결과
 
 | 실제 설정 화면 | 최초 수정·추가 파일 | 상한 변경 파일 | 기존 방식 대비 클라이언트 증가 |
 |---|---:|---:|---:|
-| [Natural Korean 기본 문체](pilot.ko.md) | 9 → 7 | 1 → 1 | 205 B |
-| [CI Diet 저장소](pilot-ci-diet.ko.md) | 3 → 6 | 2 → 1 | 443 B |
+| [Natural Korean 기본 문체](pilot.ko.md) | 9 → 7 | 1 → 1 | 262 B |
+| [CI Diet 저장소](pilot-ci-diet.ko.md) | 3 → 4 | 2 → 1 | 52 B |
 
-두 실험 모두 정수 조건 정의가 두 곳에서 한 곳으로 줄었다. 자동 파일 추가 시간은 각각 5.69 → 37.20 ms, 0.81 → 27.08 ms였다. 자동 상한 변경은 0.81 → 0.26 ms, 0.44 → 0.17 ms였다. 자동 빌드 시간은 각 보고서에서 별도로 제시한다. 사람의 편집 시간은 측정하지 않았다. 단일 필드 실험으로 생산성 개선을 일반화하지 않는다. 기존 제품의 저장 어댑터 및 배포본은 유지한다.
+표는 수동 방식과 현재 공유 방식을 비교한다. CI Diet의 이전 공유 방식은 최초 6개 경로였다. 사람의 편집 시간은 측정하지 않았다. 단일 필드 실험으로 생산성 개선을 일반화하지 않는다. 기존 제품의 저장 어댑터 및 배포본은 유지한다.
 
 ## 한 아카이브로 검증하기
 
@@ -135,7 +139,7 @@ npm ci --ignore-scripts
 npm run typecheck
 npm test
 npm run freeze
-export DSLYX_CANDIDATE="$PWD/artifacts/release/1.20.0/$(git rev-parse --short=12 HEAD)/candidate"
+export DSLYX_CANDIDATE="$PWD/artifacts/release/1.21.0/$(git rev-parse --short=12 HEAD)/candidate"
 npm run test:package
 export DSLYX_PREVIOUS=/path/to/stage11/dslyx-0.1.0-rc.3.tgz
 npm run test:package -- /path/to/alpha/dsh /path/to/rc/dsh

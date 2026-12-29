@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { build } from "esbuild";
+import { planInteger } from "dslyx/integer";
 
 export const labels = {
   en: "Personal instruction rows",
@@ -28,6 +29,14 @@ export async function install(dir, shared) {
   const instructions = join(dir, "client/instructions.js");
   const definition = join(dir, "src/v1/personal.ts");
   const field = "personalRows";
+  function plan(max) {
+    const result = planInteger(
+      { id: field, type: "number", integer: true, min: 2, max, default: 2 },
+      "zod-optional",
+    );
+    assert.equal(result.status, "ready");
+    return result;
+  }
   if (shared) {
     await build({
       stdin: {
@@ -56,10 +65,8 @@ for (const {items} of validateCategories(categories)) {
     );
     writeFileSync(
       definition,
-      `export const personalRows = {
-  id: "personalRows", label: "personalRows", type: "number", integer: true, min: 2, max: 6, default: 2
-} as const;
-export const categories = [{id: "basic", label: "stepBasic", items: [{...personalRows, binding: {key: personalRows.id, path: [personalRows.id]}}]}];
+      plan(6).source +
+        `export const categories = [{id: "basic", label: "stepBasic", items: [{...field, binding: {key: field.id, path: [field.id]}}]}];
 export const messages = ${JSON.stringify(Object.fromEntries(Object.entries(labels).map(([k, v]) => [k, { personalRows: v }])), null, 2)};
 `,
     );
@@ -87,9 +94,9 @@ for (const [locale, text] of Object.entries(messages)) Object.assign(dictionarie
     schema,
     start,
     shared
-      ? `import {personalRows as rows} from "./personal.js";
+      ? `import {field} from "./personal.js";
 ${start}
-  [rows.id]: (rows.integer ? z.int() : z.number()).min(rows.min).max(rows.max).optional(),`
+  [field.id]: ${plan(6).schema},`
       : `export const rowRange = Object.freeze({min: 2, max: 6});
 ${start}
   personalRows: z.int().min(rowRange.min).max(rowRange.max).optional(),`,
@@ -99,7 +106,7 @@ ${start}
     panel,
     quick,
     (shared
-      ? 'import {personalRows as rows} from "../dist/v1/personal.js";'
+      ? 'import {field as rows} from "../dist/v1/personal.js";'
       : 'import {rowRange} from "../dist/v1/schema.js";') +
       "\n" +
       quick,
@@ -123,6 +130,13 @@ ${basic}
   replace(instructions, "function Body({ title,", "function Body({ rows, title,");
   replace(instructions, "rows: placeholder ? 2 : 3,", "rows: rows ?? 3,");
   replace(instructions, "  basic = false,", "  rows,\n  basic = false,");
-  replace(instructions, '        title: t("personal"),', '        rows,\n        title: t("personal"),');
-  return () => replace(shared ? definition : schema, "max: 6", "max: 8");
+  replace(
+    instructions,
+    '        title: t("personal"),',
+    '        rows,\n        title: t("personal"),',
+  );
+  return () =>
+    shared
+      ? replace(definition, plan(6).source, plan(8).source)
+      : replace(schema, "max: 6", "max: 8");
 }

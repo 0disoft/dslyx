@@ -4,10 +4,15 @@ import { mkdtempSync, cpSync, readFileSync, writeFileSync, rmSync, statSync } fr
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { runWeb } from "../host.mjs";
-import { featureFiles } from "../../src/scaffold.mjs";
+import Schema from "@deepseek-ai/schemastery";
+import { createConfig } from "../../src/schema.mjs";
+import { planInteger } from "dslyx/integer";
 
 const [cli, source] = process.argv.slice(2);
-assert.ok(cli && source, "Pass a DSH executable and a CI Diet checkout with installed dependencies");
+assert.ok(
+  cli && source,
+  "Pass a DSH executable and a CI Diet checkout with installed dependencies",
+);
 const pin = "7a3b57780f75f17e909c0667c81f72fb4d557f30";
 const root = mkdtempSync(join(homedir(), ".dslyx-diet-"));
 const host = "src/dsh/host/plugin.ts",
@@ -44,36 +49,43 @@ async function install(dir, common) {
   assert.equal(i, 6);
   const config = "export const Config = Schema.object({";
   const list = "export const SETTINGS_FIELDS: readonly SettingField[] = [";
+  function definition(max) {
+    const item = { id: "previewDays", type: "number", integer: true, min: 1, max, default: 7 };
+    const plan = planInteger(item, "schemastery-volatile");
+    assert.equal(plan.status, "ready");
+    const config = createConfig(Schema, [
+      {
+        id: "storage",
+        label: "storage",
+        items: [
+          {
+            ...item,
+            label: "field.previewDays",
+            binding: { key: item.id, path: [item.id] },
+          },
+        ],
+      },
+    ]);
+    assert.equal(config({}).previewDays.get(), item.default);
+    assert.throws(() => config({ previewDays: max + 1 }));
+    return plan;
+  }
   if (common) {
-    const vendor = await featureFiles("settings", true);
-    writeFileSync(file("scripts/schema.mjs"), vendor["dslyx/vendor/schema.mjs"]);
-    writeFileSync(
-      file(shared),
-      `export const field = {id:"previewDays",label:"field.previewDays",type:"number",integer:true,min:1,max:30,default:7} as const;\n`,
-    );
-    const build = file("scripts/build-client.mjs");
-    replace(
-      build,
-      "const moduleNames = [",
-      `import Schema from "@deepseek-ai/schemastery";
-import {createConfig} from "./schema.mjs";
-import {field} from "../src/shared/preview.ts";
-createConfig(Schema,[{id:"storage",label:"storage",items:[{...field,binding:{key:field.id,path:[field.id]}}]}]);
-const moduleNames = ["shared/preview",`,
-    );
+    const plan = definition(30);
+    writeFileSync(file(shared), plan.source);
     replace(
       file(host),
       config,
-      `import {field} from "../../shared/preview.ts";
+      `import {Setting, Limits} from "../../shared/preview.ts";
 ${config}
-  [field.id]: Schema.number().min(field.min).max(field.max).step(field.integer ? 1 : 0).default(field.default).volatile(),`,
+  [Setting.key]: ${plan.schema},`,
     );
     replace(
       file(fields),
       list,
-      `import {field} from "../shared/preview.ts";
+      `import {Setting, Limits} from "../shared/preview.ts";
 ${list}
-  { key: field.id, group:"storage", kind:field.type, min: field.min, max: field.max, integer: field.integer },`,
+  {key:Setting.key,group:"storage",kind:"number",min:Limits.min,max:Limits.max,integer:true},`,
     );
   } else {
     replace(
@@ -84,11 +96,12 @@ ${list}
     replace(
       file(fields),
       list,
-      list + '\n  { key:"previewDays", group:"storage", kind:"number", min:1, max:30, integer:true },',
+      list +
+        '\n  { key:"previewDays", group:"storage", kind:"number", min:1, max:30, integer:true },',
     );
   }
   return () => {
-    if (common) replace(file(shared), "max:30", "max:60");
+    if (common) replace(file(shared), definition(30).source, definition(60).source);
     else {
       replace(
         file(host),
@@ -154,6 +167,10 @@ async function measure(name) {
   const added = files(),
     before = added.map((f) => text(join(dir, f)));
   const initial = build();
+  if (name === "shared") {
+    assert.deepEqual([...added].sort(), [fields, host, shared, "src/client/i18n.ts"].sort());
+    assert.doesNotMatch(text(join(dir, "client/index.js")), /require\(["']\.\.\/shared\/preview/);
+  }
   console.log(name, { original, added, setupMs, initial });
   const one = await exercise(dir, 1);
   const change = performance.now();

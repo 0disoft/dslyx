@@ -35,7 +35,8 @@
     "@types/node": "26.6.12",
     "@types/react": "19.3.4",
     "create-dsh-kit": "0.1.4",
-    "playwright-core": "1.66.1"
+    "playwright-core": "1.66.1",
+    "zod": "4.6.7"
   },
   "dependencies": {
     "@deepseek-ai/schemastery": "3.20.2-alpha.3",
@@ -55,9 +56,10 @@
     "./settings": "./src/settings.mjs",
     "./host": "./src/host.mjs",
     "./generate": "./src/generator.mjs",
+    "./integer": "./src/integer.mjs",
     "./tsdown": "./src/tsdown.mjs"
   },
-  "version": "1.20.0",
+  "version": "1.21.0",
   "license": "UNLICENSED",
   "description": "Multilingual settings and project tooling for DeepSeek Harness web plugins",
   "repository": {

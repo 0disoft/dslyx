@@ -1,4 +1,4 @@
-# dslyx API · 1.20.0
+# dslyx API · 1.21.0
 
 [Repeatable settings](rows.ko.md) are opt-in. Add a category with `repeat: {rows: "rulesById", order: "ruleOrder"}` for staged editing with stable row keys. Existing 1.0 projects need no changes. Use `editor.target(columnId, rowKey)` for repeated cells. A row removal and a field reset have distinct storage operations.
 
@@ -33,6 +33,24 @@ The Playground [save diagnostics tab](playground.ko.md#save-trace) is opt-in. Th
 All commands except dev accept `--json`. Exit 0 means success with possible warnings, 1 indicates a conflict, a missing connection, a visual failure or a confirmed check error, and 2 indicates invalid input or an execution error.
 
 For a recognized mount import with a readable module, doctor JSON includes optional `template` evidence. `file` identifies the entry and `record` is `matched`, `absent` or `invalid`. When available, `generation` identifies a matching source layout and `kind` distinguishes demo and persistent templates. A `reason` explains an inconclusive match. Use the top-level `status` and `storage` for the wiring decision. A matching record alone cannot establish connectivity. See [diagnostic details](doctor.ko.md).
+
+## Existing integer settings
+
+```js
+import { planInteger } from "dslyx/integer";
+
+const plan = planInteger(
+  { id: "previewDays", type: "number", integer: true, min: 1, max: 30, default: 7 },
+  "schemastery-volatile",
+);
+```
+
+Pass exactly these six plain data properties. Use a simple field identifier and inclusive safe integer bounds containing the default. A ready plan provides TypeScript `source` and a host `schema` expression for review. The helper does not edit files or execute snippets. A review result includes only `status` and `reason`.
+
+- `schemastery-volatile` emits const enums `Setting` and `Limits` and uses the host's `Schema` binding. Check that your compiler inlines the constants before relying on a fixed client module list. Negative lower bounds require review because step validation subtracts the lower bound.
+- `zod-optional` emits `field` and uses Zod 4's `z.int()` with inclusive limits. The default belongs to the UI. Omitted document keys stay absent.
+
+These policies differ on missing and null inputs. Select the one already used by the project. Custom transforms, coercion and extra constraints require manual review. See the [worked examples](integer.ko.md).
 
 ## Incremental generation
 

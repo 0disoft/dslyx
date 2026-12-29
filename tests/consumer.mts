@@ -7,6 +7,13 @@ import { createFormUI, createLanguageUI, createSettingsUI } from "dslyx/react";
 import { registerSurfaces, type SlotContext } from "dslyx/host";
 import { clientDeps } from "dslyx/tsdown";
 import { createGenerator } from "dslyx/generate";
+import { planInteger } from "dslyx/integer";
+const integer = planInteger(
+  { id: "days", type: "number", integer: true, min: 1, max: 30, default: 7 },
+  "schemastery-volatile",
+);
+if (integer.status === "ready") integer.schema.trim();
+else integer.reason.trim();
 const generator = createGenerator(".");
 const plan = generator.run();
 const changed: number = plan.written;

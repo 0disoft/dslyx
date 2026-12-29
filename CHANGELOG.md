@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.21.0 · Private evaluation
+
+- Add `dslyx/integer` for a single bounded integer in an existing plugin. Choose an optional Zod document field or a volatile Schemastery setting. Unsupported inputs return a review reason without code.
+- The CI Diet example now shares limits through TypeScript constants without changing its browser module list.
+
 ## 1.20.0 · Private evaluation
 
 - Reuse source analysis, surface metadata and rendered files between builds with the Node-only `createGenerator` from `dslyx/generate`. Each run rechecks input contents, output ownership and registration conflicts.
