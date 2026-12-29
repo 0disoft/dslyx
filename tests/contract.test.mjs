@@ -118,17 +118,21 @@ editor.unset(editor.target("gone"));`,
   const declaration = readFileSync(join(dir, contract));
   writeFileSync(js, goodJS);
   writeFileSync(mts, goodTS);
-  writeFileSync(
-    path,
-    source.replace(/^.*id: "note".*\n/m, "").replace(/^.*"settings.note":.*\n/gm, ""),
-  );
-  compare([
-    ["example.mts", 3],
-    ["example.mts", 5],
-    ["example.mts", 6],
-    ["example.mts", 6],
-    ["example.mts", 7],
-  ]);
+  for (const eol of ["\n", "\r\n"]) {
+    const edited = source
+      .replace(/\r?\n/g, eol)
+      .replace(/^.*id: "note".*\r?\n/m, "")
+      .replace(/^.*"settings\.note":.*\r?\n/gm, "");
+    assert.doesNotMatch(edited, /id: "note"|"settings\.note":/);
+    writeFileSync(path, edited);
+    compare([
+      ["example.mts", 3],
+      ["example.mts", 5],
+      ["example.mts", 6],
+      ["example.mts", 6],
+      ["example.mts", 7],
+    ]);
+  }
   writeFileSync(path, source.replace('value: "manual"', 'value: "custom"'));
   compare([["example.mts", 4]]);
   writeFileSync(mts, goodTS.replace('"manual"', '"custom"'));
