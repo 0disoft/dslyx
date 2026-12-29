@@ -315,3 +315,36 @@ test("legacy whole-draft confirmation rechecks silent revision changes", (t) => 
   assert.equal(editor.getSnapshot().currentRevision, 3);
   assert.equal(editor.read(target), 42);
 });
+
+test("disposing after dispatch cannot turn a lost acknowledgement into a refusal", async () => {
+  const dispatched = Promise.withResolvers();
+  const response = Promise.withResolvers();
+  const stored = [];
+  const form = callbackForm("store", initial, async ({ operations }) => {
+    stored.push(operations[0].value);
+    dispatched.resolve();
+    return response.promise;
+  });
+  const editor = make(form);
+  editor.set(editor.target("dot"), 42);
+  const pending = editor.save();
+  await dispatched.promise;
+  editor.dispose();
+  response.reject(Error("response lost after commit"));
+  assert.equal(await pending, "unknown");
+  assert.deepEqual(stored, [42]);
+});
+
+test("disposing before dispatch refuses the save without calling the writer", async () => {
+  let writes = 0;
+  const form = callbackForm("store", initial, async () => {
+    writes++;
+    return { outcome: "refused" };
+  });
+  const editor = make(form);
+  editor.set(editor.target("dot"), 42);
+  const pending = editor.save();
+  editor.dispose();
+  assert.equal(await pending, "refused");
+  assert.equal(writes, 0);
+});

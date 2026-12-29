@@ -302,7 +302,7 @@ function makeEditor(form, fields, mode) {
           failure = { id: onlyField, code: uncertain ? "unknown" : "refused" };
         }
       } catch (error) {
-        if (disposed) return result(false);
+        if (disposed) return result(false, addressed);
         uncertain = addressed;
         history?.clear();
         try {
