@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import { createEditor, hostForm } from "./settings.mjs";
 import { digest } from "./ownership.mjs";
 import { visibleCategories } from "./pages.mjs";
-import { expandRows } from "./row-ui.mjs";
+import { cellId } from "./rows.mjs";
 import { loadCase } from "./replay-case.mjs";
 import { scenarioForm, settingsBase } from "../playground/scenario.mjs";
 import { editorState } from "../playground/diagnostics.mjs";
@@ -49,7 +49,6 @@ export async function replayCase(spec, observe = undefined) {
     label: "Settings",
     categories: categories.map((c) => c.repeat ? { ...c, items: [{ id: "@add:" + c.id, label: c.label }] } : c),
   };
-  const labels = { t: (key) => key, getSnapshot: () => ({ locale: "en" }) };
   function visible() {
     return visibleCategories(page, snapshot().values);
   }
@@ -122,10 +121,18 @@ export async function replayCase(spec, observe = undefined) {
       else {
         const id = editor.locate(target(s));
         const group = byGroup.get(selected);
-        const active = group
-          ? visibleCategories({ ...page, categories: [expandRows(group, editor, labels)] }, view.values)[0]
-          : category;
-        requireStep(active?.items.some((f) => f.id === id), "inactive-target");
+        if (group) {
+          const key = keys.get(s.row);
+          const field = group.items.find((item) => item.id === s.field);
+          requireStep(field && editor.rows(group.id).some((row) => row.key === key), "inactive-target");
+          if (field.when) {
+            const cell = { ...field, id, when: cellId(field.when, key) };
+            const scoped = { ...page, categories: [{ ...group, items: [cell] }] };
+            requireStep(visibleCategories(scoped, view.values).length, "inactive-target");
+          }
+        } else {
+          requireStep(category.items.some((f) => f.id === id), "inactive-target");
+        }
       }
     }
     switch (s.action) {

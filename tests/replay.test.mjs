@@ -263,3 +263,15 @@ test("replay keeps empty groups selectable and checks visibility for the targete
   assert.equal(report.reason, "inactive-target");
   assert.equal(report.requests, 0);
 });
+
+test("replay rejects input on a saved row pending removal before the next apply", async (t) => {
+  const { file, spec, save } = copy(t, 8);
+  spec.steps.splice(5, 0, { action: "input", field: "score", row: "r1", input: "score" });
+  save();
+  const report = await replay(file);
+  assert.equal(report.status, "failed");
+  assert.equal(report.step, 6);
+  assert.equal(report.reason, "inactive-target");
+  assert.equal(report.requests, 1);
+  assert.equal(report.operations, 3);
+});
