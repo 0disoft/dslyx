@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { createServer } from "node:net";
 import { setTimeout as sleep } from "node:timers/promises";
-import { snapshot } from "./compat.mjs";
+import { snapshot } from "./compat-artifact.mjs";
 import { loadWithProbe } from "./compat-probe.mjs";
 import { browserEngine } from "../playground/browser.mjs";
 
