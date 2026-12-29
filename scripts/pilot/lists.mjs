@@ -1,3 +1,4 @@
+import { profileForm, groups } from "./profile-form.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -17,48 +18,9 @@ function replace(file, from, to) {
 }
 
 // Runs only in the temporary plugin. Project two known parents onto 1.x groups.
-function install(ctx, React, name, mount) {
+function install(ctx, React, name, mount, adapt) {
   const raw = (window.listPilot = ctx.configForms.get(name));
-  const paths = new Map();
-  for (const parent of ["a", "b"]) {
-    for (const key of ["rules", "order"]) paths.set(parent + key, ["profiles", parent, key]);
-  }
-  const project = (layer) =>
-    Object.fromEntries(
-      [...paths].flatMap(([id, [, parent, key]]) => {
-        const value = layer?.profiles?.[parent]?.[key];
-        return value === undefined ? [] : [[id, value]];
-      }),
-    );
-  const batches = (window.batches = []);
-  const adapter = {
-    subscribe: (fn) => raw.subscribe(fn),
-    getSnapshot() {
-      const view = raw.getSnapshot();
-      if (view.status !== "ready") return view;
-      return {
-        ...view,
-        value: project(view.value),
-        user: project(view.user),
-        base: project(view.base),
-      };
-    },
-    mutate(ops, revision) {
-      const view = raw.getSnapshot();
-      if (view.revision !== revision || !view.writable) return false;
-      const mapped = [];
-      for (const {
-        path: [id, ...rest],
-        ...op
-      } of ops) {
-        const prefix = paths.get(id);
-        if (!prefix || !Object.hasOwn(view.value.profiles, prefix[1])) return false;
-        mapped.push({ ...op, path: [...prefix, ...rest] });
-      }
-      batches.push(mapped.map((op) => op.path));
-      return raw.mutate(mapped, revision);
-    },
-  };
+  const adapter = adapt(raw, (window.batches = []));
   const context = Object.create(ctx, { configForms: { value: { get: () => adapter } } });
   mount(context, React, name);
 }
@@ -72,32 +34,23 @@ async function prepare() {
     `
 const hostOnly = {
   profiles: z.dict(z.object({
+    generation: z.string(),
     rules: z.dict(z.object({ tag: z.string().default("keep"), limit: z.number().default(10) })).default({}),
     order: z.array(z.string()).default([]),
   })).default({}).volatile(),
 };`,
   );
-  const categories = ["a", "b"].map((id) => ({
-    id,
-    label: "pilot." + id,
-    repeat: { rows: id + "rules", order: id + "order" },
-    items: [
-      {
-        id: id + "limit",
-        label: "pilot.limit",
-        type: "number",
-        default: 10,
-        binding: { key: id + "limit", path: ["limit"] },
-      },
-    ],
-  }));
   writeFileSync(
     join(dir, "dslyx/definition.mjs"),
     `
-export const categories = ${JSON.stringify(categories)};
-export const messages = {en:{"pilot.a":"Profile A","pilot.b":"Profile B","pilot.limit":"Limit"}};`,
+export const categories = ${JSON.stringify(groups)};
+export const messages = {en:{"pilot.a":"Profile A","pilot.b":"Profile B","pilot.alimit":"Profile A Limit","pilot.blimit":"Profile B Limit"}};`,
   );
-  replace("client.mjs", "mount(ctx, React, name);", `(${install})(ctx, React, name, mount);`);
+  replace(
+    "client.mjs",
+    "mount(ctx, React, name);",
+    `(${install})(ctx, React, name, mount, ${profileForm});`,
+  );
   execFileSync(process.execPath, ["build.mjs"], { cwd: dir });
 }
 
@@ -105,7 +58,11 @@ const snapshot = (page) => page.evaluate(() => window.listPilot.getSnapshot());
 const commit = (page, operations, revision) =>
   page.evaluate(([ops, rev]) => window.listPilot.mutate(ops, rev), [operations, revision]);
 const set = (path, value) => ({ op: "set", path, value });
-const profile = (limit) => ({ rules: { r1: { tag: "keep", limit } }, order: ["r1"] });
+const profile = (limit) => ({
+  generation: "seed-" + limit,
+  rules: { r1: { tag: "keep", limit } },
+  order: ["r1"],
+});
 
 async function exercise(page, phase, expected) {
   await page.waitForFunction(() => window.listPilot?.getSnapshot().status === "ready");
@@ -114,7 +71,7 @@ async function exercise(page, phase, expected) {
   if (!phase) {
     assert.deepEqual(view.value.profiles, {});
     const ops = Object.entries(initial).flatMap(([id, data]) => [
-      set(["profiles", id], { rules: {}, order: [] }),
+      set(["profiles", id], { generation: data.generation, rules: {}, order: [] }),
       set(["profiles", id, "rules", "r1"], data.rules.r1),
       set(["profiles", id, "order"], ["r1"]),
     ]);
@@ -134,8 +91,8 @@ async function exercise(page, phase, expected) {
     return;
   }
   assert.deepEqual(view.value.profiles, expected);
-  if (phase === 4) {
-    assert.deepEqual(view.user.profiles, initial);
+  if (phase === 5) {
+    assert.deepEqual(view.user.profiles, expected);
     return;
   }
   await page.getByRole("button", { name: "Account menu", exact: true }).click();
@@ -162,6 +119,24 @@ async function exercise(page, phase, expected) {
     for (const { rules, order } of Object.values(saved.value.profiles))
       assert.deepEqual(Object.keys(rules).sort(), [...order].sort());
     assert.deepEqual(saved.value.profiles, expected);
+  }
+  if (phase === 4) {
+    assert.deepEqual(view.user.profiles, initial);
+    await cells.first().fill("51");
+    await tab("b");
+    await cells.first().fill("52");
+    assert.equal(await commit(page, [{ op: "unset", path: ["profiles", "a"] }], rev), true);
+    rev++;
+    const missing = panel.locator("fieldset").filter({ hasText: "Row unavailable" });
+    await missing.waitFor();
+    assert.match(await missing.innerText(), /Profile A Limit/);
+    assert.ok(await missing.getByRole("radio", { name: /Keep draft/ }).isDisabled());
+    await missing.getByRole("radio", { name: /Use latest/ }).check();
+    await button("Confirm selection").click();
+    delete expected.a;
+    expected.b.rules.r1.limit = 52;
+    await save(["b"]);
+    return;
   }
   const search = panel.getByRole("combobox", { name: "Search", exact: true });
   if (phase === 1) {
@@ -205,7 +180,7 @@ async function exercise(page, phase, expected) {
     }
     for (const id of ["a", "b"]) {
       await tab(id);
-      await button("Use inherited value · Limit · r1").click();
+      await button("Use inherited value · Profile " + id.toUpperCase() + " Limit · r1").click();
       expected[id].rules.r1.limit = 10;
     }
     await save(["a", "b"]);
@@ -227,7 +202,7 @@ try {
   for (const version of ["alpha", "rc"]) {
     const cli = resolve("fixtures/hosts", version, "node_modules/.bin/dsh");
     const expected = { a: profile(11), b: profile(22) };
-    for (const phase of [0, 1, 2, 3, 4]) {
+    for (const phase of [0, 1, 2, 3, 4, 5]) {
       const result = await runWeb(cli, join(root, version), {
         resume: phase > 0,
         prepare: () => (phase ? [] : [dir]),
