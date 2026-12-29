@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.36.0 · Private evaluation
+
+- Replay repeatable settings in the browser using the generated row buttons and controls. Compare row order, focus, values and ownership with the independent CLI run. Use standalone replay for insertion before an existing row.
+
 ## 1.35.0 · Private evaluation
 
 - Edit existing static select choices in the experimental field editor. Reordering preserves row source and stored values. Removing a default requires a new selection. Ambiguous comments lock structural changes.

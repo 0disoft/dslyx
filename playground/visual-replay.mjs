@@ -1,23 +1,26 @@
 import { join } from "node:path";
 import { definition, loadCase } from "../src/replay-case.mjs";
 import { replayCase } from "../src/replay.mjs";
+import { cellId, orderId } from "../src/rows.mjs";
 import { encode } from "./state.mjs";
 
-const actions = new Set(["select", "input", "unset", "cancel", "apply", "retry", "expect"]);
+const actions = new Set(["select", "input", "unset", "cancel", "apply", "retry", "expect", "add", "move", "remove"]);
 
 // Synthetic values stay in memory. Never put a locator, value or browser error in the report.
 export async function prepareReplay(dir, file) {
   const spec = loadCase(file);
   for (const [index, step] of spec.steps.entries()) {
-    if (!actions.has(step.action) || step.row || step.group || step.review)
-      throw Error("Step " + (index + 1) + ": unsupported visual replay action " + step.action);
+    if (step.action === "add" && step.before)
+      throw Error("Step " + (index + 1) + ": unsupported visual replay action add.before. Use dslyx replay instead.");
+    if (!actions.has(step.action) || step.review)
+      throw Error("Step " + (index + 1) + ": unsupported visual replay action " + step.action + ". Use dslyx replay instead.");
   }
-  if (spec.scenario === "conflict") throw Error("Visual replay does not support conflict review.");
+  if (spec.scenario === "conflict") throw Error("Visual replay does not support conflict review. Use dslyx replay instead.");
   if (definition(join(dir, "dslyx/definition.mjs")).fingerprint !== spec.fingerprint)
     throw Error("Visual replay requires the same project definition fingerprint.");
   const expected = [];
-  const cli = await replayCase(spec, (state, view) => {
-    expected.push({ ...state, values: view.values, overrides: view.overrides });
+  const cli = await replayCase(spec, (state, view, rows) => {
+    expected.push({ ...state, ...rows, values: view.values, overrides: view.overrides });
   });
   const state = { example: "custom", locale: "en", width: 760, theme: "light", scenario: spec.scenario };
   return {
@@ -26,23 +29,33 @@ export async function prepareReplay(dir, file) {
   };
 }
 
-function summary(view, fields) {
+function fieldId({field, row}, keys) {
+  return row ? cellId(field, keys.get(row)) : field;
+}
+function suffix(id) {
+  return "-item-" + id.length + "-" + id;
+}
+function summary(view, fields, keys = view?.keys) {
   if (!view || !Number.isSafeInteger(view.requests) || !Number.isSafeInteger(view.operations) ||
       !Array.isArray(view.overrides)) return null;
   return {
     requests: view.requests,
     operations: view.operations,
-    explicit: fields.map((id) => view.overrides.includes(id)),
+    explicit: fields.map((target) => view.overrides.includes(fieldId(target, keys))),
   };
 }
 
 async function compare(page, spec, expected, cli) {
-  const fields = [...new Set(spec.steps.map((s) => s.field).filter(Boolean))];
+  const fields = [...new Map(spec.steps.filter(s => s.field).map(s => [JSON.stringify([s.field, s.row]), s])).values()];
+  const groups = spec.categories.filter(c => c.repeat);
+  const keys = new Map();
+  const aliases = new Map();
+  const fixed = fields.filter(s => !s.row).map(s => s.field);
   let step = 0, actual;
   const report = (code = undefined) => ({
     id: "replay", ok: !code, step,
     cli: summary(expected[step - 1], fields),
-    screen: summary(actual, fields),
+    screen: summary(actual, fields, keys),
     ...(code ? { issue: { code, action: spec.steps[step - 1]?.action } } : {}),
   });
   try {
@@ -65,13 +78,42 @@ async function compare(page, spec, expected, cli) {
         return report(cliFailure);
       const reference = expected[step - 1];
       page.setDefaultTimeout(Math.min(4000, remaining()));
-      if (s.action === "select") {
+      let focus;
+      const tools = panel.locator("[data-row-key]");
+      if (s.action === "add") {
+        await panel.locator("[data-add-group=" + JSON.stringify(s.group) + "]").click();
+        const added = (await tools.evaluateAll(nodes => nodes.map(n => n.dataset.rowKey)))
+          .filter(k => !aliases.has(k));
+        if (added.length !== 1) return report("mismatch-order");
+        const alias = "r" + (keys.size + 1);
+        keys.set(alias, added[0]);
+        aliases.set(added[0], alias);
+        focus = alias;
+      } else if (s.action === "move" || s.action === "remove") {
+        const prior = (await tools.evaluateAll(nodes => nodes.map(n => n.dataset.rowKey)))
+          .map(key => aliases.get(key));
+        const start = prior.indexOf(s.row);
+        const toolbar = panel.locator("[data-row-key=" + JSON.stringify(keys.get(s.row)) + "]");
+        if (s.action === "remove") {
+          await toolbar.locator("button").nth(2).click();
+          focus = prior[start + 1] ?? prior[start - 1] ?? null;
+        } else {
+          const rest = prior.filter(alias => alias !== s.row);
+          const end = s.before ? rest.indexOf(s.before) : rest.length;
+          if (start < 0 || end < 0) return report("mismatch-order");
+          for (let i = start; i !== end; i += Math.sign(end - start)) {
+            page.setDefaultTimeout(Math.min(4000, remaining()));
+            await toolbar.locator("button").nth(start < end ? 1 : 0).click();
+            focus = s.row;
+          }
+        }
+      } else if (s.action === "select") {
         const tabs = panel.getByRole("tab");
         if (await tabs.count())
           await panel.locator('[role=tab][id$=' + JSON.stringify("-tab-" + s.category) + ']').click();
       } else if (s.action === "input" || s.action === "unset") {
-        const suffix = "-item-" + s.field.length + "-" + s.field;
-        const row = panel.locator(".dslyx-row[id$=" + JSON.stringify(suffix) + "]");
+        const targetSuffix = suffix(fieldId(s, keys));
+        const row = panel.locator(".dslyx-row[id$=" + JSON.stringify(targetSuffix) + "]");
         if (s.action === "unset") await row.locator(".dslyx-field > button").click();
         else {
           const control = row.locator("input,select");
@@ -86,6 +128,19 @@ async function compare(page, spec, expected, cli) {
 
       await frame.waitForFunction(() => window.__dslyxReplay().state !== "saving",
         undefined, { timeout: remaining() });
+      if (focus !== undefined)
+        await frame.evaluate(() => new Promise(resolve => requestAnimationFrame(() => resolve(true))));
+      const cells = fixed.map(id => ({id, source: id, shown: undefined, alias: undefined}));
+      for (const group of groups) {
+        for (const alias of reference.orders[group.id]) {
+          for (const field of group.items) {
+            const source = cellId(field.id, reference.keys.get(alias));
+            const shown = reference.category === group.id &&
+              (!field.when || !!reference.values[cellId(field.when, reference.keys.get(alias))]);
+            cells.push({id: cellId(field.id, keys.get(alias)), source, shown, alias});
+          }
+        }
+      }
       actual = await panel.evaluate((root, ids) => {
         const view = window.__dslyxReplay();
         const tabs = root.querySelectorAll('[role="tab"]');
@@ -98,24 +153,45 @@ async function compare(page, spec, expected, cli) {
         const displayed = ids.map((id) => {
           const suffix = CSS.escape("-item-" + id.length + "-" + id);
           const row = root.querySelector('.dslyx-row[id$="' + suffix + '"]');
-          if (!row) return null;
+          if (!row || !row.getClientRects().length) return null;
           const control = row.querySelector('[id$="' + suffix + '-control"]');
-          if (!control) return undefined;
+          if (!control || !control.getClientRects().length || getComputedStyle(control).visibility !== "visible") return undefined;
           return control.type === "checkbox" ? control.checked : control.value;
         });
-        return { ...view, displayed, category, aligned };
-      }, fields);
+        const rows = [...root.querySelectorAll("[data-row-key]")].filter(el => el.getClientRects().length)
+          .map(el => [el.dataset.rowGroup, el.dataset.rowKey]);
+        return { ...view, displayed, category, aligned, rows,
+          focused: document.activeElement?.id, addFocus: document.activeElement?.getAttribute("data-add-group") };
+      }, cells.map(c => c.id));
       for (const key of ["requests", "operations", "revision", "state", "changes"])
         if (reference[key] !== actual[key]) return report("mismatch-" + key);
       if (!actual.aligned || (reference.category === undefined ? actual.category !== undefined :
           !actual.category?.endsWith("-panel-" + reference.category)))
         return report("mismatch-category");
-      for (const [index, id] of fields.entries()) {
-        const value = reference.values[id];
-        if (reference.overrides.includes(id) !== actual.overrides.includes(id))
+      for (const group of groups) {
+        const order = reference.orders[group.id];
+        const screen = actual.orders[group.id].map(key => aliases.get(key));
+        if (JSON.stringify(order) !== JSON.stringify(screen)) return report("mismatch-order");
+        if (reference.overrides.includes(orderId(group)) !== actual.overrides.includes(orderId(group)))
+          return report("mismatch-ownership");
+        if (group.id === reference.category) {
+          if (actual.rows.some(([id]) => id !== group.id)) return report("mismatch-group");
+          if (JSON.stringify(actual.rows.map(([,key]) => aliases.get(key))) !== JSON.stringify(order))
+            return report("mismatch-order");
+        }
+      }
+      if (focus !== undefined) {
+        const first = focus && cells.find(c => c.alias === focus && c.shown);
+        if (first ? !actual.focused?.endsWith(suffix(first.id) + "-control") : actual.addFocus !== s.group)
+          return report("mismatch-focus");
+      }
+      for (const [index, {id, source, shown}] of cells.entries()) {
+        const value = reference.values[source];
+        if (reference.overrides.includes(source) !== actual.overrides.includes(id))
           return report("mismatch-ownership");
         if (!Object.is(value, actual.values[id])) return report("mismatch-value");
-        if (actual.displayed[index] === null && s.field === id && s.action === "input")
+        if (shown === false && actual.displayed[index] !== null) return report("mismatch-control");
+        if (actual.displayed[index] === null && (shown || (s.field === id && s.action === "input")))
           return report("mismatch-control");
         if (actual.displayed[index] !== null &&
             actual.displayed[index] !== (typeof value === "boolean" ? value : String(value ?? "")))

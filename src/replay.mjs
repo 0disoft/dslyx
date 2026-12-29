@@ -178,6 +178,12 @@ export async function replayCase(spec, observe = undefined) {
     const shown = visible();
     if (!shown.some((c) => c.id === selected)) selected = shown[0]?.id;
   }
+  function notify() {
+    observe?.(state(), snapshot(), {
+      keys: new Map(keys),
+      orders: Object.fromEntries(groups.map(({id}) => [id, order(id)])),
+    });
+  }
   const start = performance.now();
   const timer = setTimeout(() => controller.abort(), timeout);
   const report = { format: 1, fingerprint, surface: "settings", scenario };
@@ -195,10 +201,10 @@ export async function replayCase(spec, observe = undefined) {
           : error instanceof StepError
             ? error.message
             : "action-rejected";
-        observe?.(state(), snapshot());
+        notify();
         return { ...report, status: "failed", step: i + 1, action: s.action, reason, ...state() };
       }
-      observe?.(state(), snapshot());
+      notify();
     }
     return { ...report, status: "passed", steps: steps.length, ...final() };
   } finally {

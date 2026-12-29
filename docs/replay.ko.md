@@ -90,16 +90,20 @@ dslyx visual . --replay case.json --out ./reports
 |동작|화면에서 수행하는 일|
 |---|---|
 |select|카테고리 탭을 선택한다.|
-|input|고정 필드의 텍스트·숫자 입력, 체크박스 변경 또는 네이티브 선택지 지정을 수행한다.|
+|add / move / remove|실제 추가·위로·아래로·삭제 버튼을 누른다. 행 순서와 조작 후 포커스를 확인한다.|
+|input|고정 필드와 반복 행의 텍스트·숫자 입력, 체크박스 변경 또는 네이티브 선택지 지정을 수행한다.|
 |unset|명시적으로 저장한 값을 지우고 상속하는 버튼을 누른다.|
 |apply, retry|적용 또는 재시도 후 저장 완료나 거부를 기다린다.|
 |cancel|변경을 취소한다.|
 |expect|CLI의 기대 조건과 같은 시점의 화면 상태를 대조한다.|
 
-반복 행 조작, peer, restore, resolve, 충돌 검토와 순서·검토 기대식은 브라우저 실행 전에 거부한다. 이 경우 독립 replay 명령을 사용한다. --full 및 --case와 함께 지정할 수 없다.
+반복 그룹이 있는 동일 지문의 프로젝트에서 [이동 후 편집](replay/08-move-edit.json), [행 삭제](replay/09-remove.json), [빈 목록에서 취소](replay/10-empty.json)를 실행할 수 있다. CLI와 브라우저가 각각 생성 순서로 별칭을 붙인다. 이동 후에도 원래 별칭으로 입력한다. `expect.order`는 현재 그룹의 별칭 순서다. 삭제 후에는 다음 행, 없으면 이전 행, 마지막 행까지 삭제하면 추가 버튼으로 포커스가 이동해야 한다.
+
+`move.before`는 인접 이동 버튼을 필요한 만큼 누른다. 화면에 특정 위치 삽입 버튼이 없으므로 `add.before`는 지원하지 않는다. 이 동작과 peer, restore, resolve, 충돌 시나리오 및 검토 기대식은 브라우저 실행 전에 거부한다. 이 경우 `dslyx replay case.json`을 사용한다. --full 및 --case와 함께 지정할 수 없다.
 
 - 일치하면 종료 코드 0, 최초 불일치나 기대 조건 실패는 1, 잘못된 케이스나 미지원 동작은 2다. cases[0].step은 1부터 세며 화면 초기화 실패는 0이다. 성공 시 마지막 단계 번호를 기록한다.
-- cli와 screen의 requests는 저장 요청 수, operations는 요청에 포함된 연산의 누계다. explicit은 케이스에 필드가 처음 등장한 순서대로 중복을 빼고 명시적 저장 여부를 나열한다. 관찰하지 못한 경로는 null이다.
+- cli와 screen의 requests는 저장 요청 수, operations는 요청에 포함된 연산의 누계다. explicit은 케이스에 필드와 행 별칭의 조합이 처음 등장한 순서대로 중복을 빼고 명시적 저장 여부를 나열한다. 관찰하지 못한 경로는 null이다.
+- mismatch-group은 다른 그룹의 행이 표시된 경우, mismatch-order는 표시 순서나 편집기의 행 순서가 다른 경우, mismatch-focus는 조작 후 포커스가 빗나간 경우다. 실제 행 키는 결과에 포함하지 않는다.
 - mismatch-category는 선택한 탭과 실제로 보이는 패널이 다르거나 예상 패널이 숨겨진 경우다.
 - issue.code가 mismatch-control이면 실제 표시값, mismatch-value이면 편집기 값, mismatch-ownership이면 상속 여부에서 차이가 났다. cli-로 시작하면 독립 재생의 해당 단계도 확인한다.
 - 값을 비교하는 과정은 메모리에서 끝난다. 화면 URL에 입력을 넣지 않으며 --out에는 report.json만 저장한다. 일반 visual 검사와 달리 실패해도 스크린샷을 저장하지 않는다.

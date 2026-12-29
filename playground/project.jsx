@@ -24,6 +24,8 @@ function ObservedActions({ monitor, diagnostic, children }) {
         const view = editor.getSnapshot();
         return {
           state: editorState(view), revision: view.currentRevision, changes: view.changes.length,
+          orders: Object.fromEntries(categories.filter(c => c.repeat).map(({ id }) =>
+            [id, editor.rows(id).map(row => row.key)])),
           requests, operations, values: view.values, overrides: view.overrides,
         };
       };

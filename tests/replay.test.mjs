@@ -184,14 +184,17 @@ test("replay accepts exactly 1 MiB and rejects one byte more for both JSON input
   }
 });
 
-test("visual replay rejects unsupported steps before opening a project or browser", () => {
+test("visual replay rejects unsupported steps before opening a project or browser", (t) => {
+  const { spec, save, file } = copy(t, 7);
+  spec.steps[2].before = "r1";
+  save();
   for (const [name, reason] of [
-    ["08-move-edit.json", /Step 2: unsupported visual replay action add/],
+    [file, /Step 3: unsupported visual replay action add\.before.*dslyx replay/],
     ["05-peer.json", /Step 4: unsupported visual replay action peer/],
     ["07-restore.json", /unsupported visual replay action restore/],
   ]) {
     const result = spawnSync(process.execPath,
-      ["bin/dslyx.mjs", "visual", "--replay", join(folder, name), "--json"],
+      ["bin/dslyx.mjs", "visual", "--replay", name === file ? file : join(folder, name), "--json"],
       { encoding: "utf8" });
     assert.equal(result.status, 2);
     assert.match(JSON.parse(result.stdout).error, reason);

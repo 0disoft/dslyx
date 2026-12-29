@@ -1,6 +1,6 @@
 # Windows 데스크톱 드롭다운 실기 검증
 
-**1.35.0 · 미검증** — Windows에서 실제로 펼친 목록을 확인한 조건은 0/12다. 고대비 검사도 남아 있다. 아래 표는 복사해서 사용한다. 이 예제는 dslyx가 생성한 설정 UI만 다룬다. CI Diet의 자체 드롭다운에는 적용되지 않는다.
+**1.36.0 · 미검증** — Windows에서 실제로 펼친 목록을 확인한 조건은 0/12다. 고대비 검사도 남아 있다. 아래 표는 복사해서 사용한다. 이 예제는 dslyx가 생성한 설정 UI만 다룬다. CI Diet의 자체 드롭다운에는 적용되지 않는다.
 
 ## 준비와 격리
 
@@ -9,7 +9,7 @@
 3. 전달받은 tgz와 sha256 파일을 같은 폴더에 넣는다. PowerShell에서 아래를 실행한다. 해시가 다르면 설치하지 않는다. 동봉 파일 외에 전달자가 기록한 해시와도 비교한다.
 
 ```powershell
-$file = Get-Item .\dsh-dslyx-options-1.35.0.tgz
+$file = Get-Item .\dsh-dslyx-options-1.36.0.tgz
 $expected = ((Get-Content "$($file.FullName).sha256" -Raw) -split '\s+')[0]
 $actual = (Get-FileHash $file.FullName -Algorithm SHA256).Hash
 if ($actual -ne $expected) { throw 'Plugin SHA-256 mismatch' }
@@ -25,7 +25,7 @@ dsh plugin --profile $profileName add $file.FullName
 if ($LASTEXITCODE -ne 0) { throw 'Install failed' }
 ```
 
-5. 앱을 다시 시작하고 플러그인 목록에서 dsh-dslyx-options 1.35.0이 활성화됐는지 확인한다. **Settings → dsh-dslyx-options**에 언어, 표시 통화, 이전 통화가 모두 있어야 한다. 패키지 의존성 설치에는 네트워크가 필요할 수 있다. 모델 요청은 필요 없다.
+5. 앱을 다시 시작하고 플러그인 목록에서 dsh-dslyx-options 1.36.0이 활성화됐는지 확인한다. **Settings → dsh-dslyx-options**에 언어, 표시 통화, 이전 통화가 모두 있어야 한다. 패키지 의존성 설치에는 네트워크가 필요할 수 있다. 모델 요청은 필요 없다.
 
 ## 각 조건의 실행 순서
 

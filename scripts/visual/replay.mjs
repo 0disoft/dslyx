@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { readFileSync, writeFileSync, readdirSync } from "node:fs";
 
 export function checkReplay(dir, fingerprint, visual) {
@@ -36,6 +36,8 @@ export function checkReplay(dir, fingerprint, visual) {
     console.log("Visual replay passed", name);
   }
 
+  checkRows(dir, visual);
+
   // Preserve the editor state, but display an incorrect draft in the real number input.
   const entry = join(dir, "dslyx/settings.mjs");
   const original = readFileSync(entry, "utf8");
@@ -71,5 +73,76 @@ document.addEventListener("input", e => {
     assert.ok(!JSON.stringify(failure).includes(secret));
   } finally {
     writeFileSync(entry, original);
+  }
+}
+
+function checkRows(dir, visual) {
+  const definition = join(dir, "dslyx/definition.mjs");
+  const entry = join(dir, "dslyx/settings.mjs");
+  const original = readFileSync(definition, "utf8");
+  const settings = readFileSync(entry, "utf8");
+  const source = new URL("../../docs/replay/", import.meta.url);
+  const run = (status, name, ...args) => {
+    const report = visual(status, "--replay", resolve("docs/replay", name), ...args);
+    assert.doesNotMatch(JSON.stringify(report), /r-[\da-f]{8}-/);
+    return report;
+  };
+  try {
+    writeFileSync(definition, readFileSync(new URL("definition.mjs", source), "utf8") +
+      "\nexport const messages = { en: {} };\n");
+    for (const [name, step, requests, operations, explicit] of [
+      ["08-move-edit.json", 8, 2, 5, [true]],
+      ["09-remove.json", 7, 2, 5, []],
+      ["10-empty.json", 5, 0, 0, []],
+    ]) {
+      const [row] = run(0, name).cases;
+      assert.equal(row.step, step);
+      assert.deepEqual(row.cli, { requests, operations, explicit });
+      assert.deepEqual(row.screen, row.cli);
+      console.log("Visual replay passed", name);
+    }
+    // Two downward clicks, then delete through the last row and refocus Add.
+    const group = "rules";
+    const multi = JSON.parse(readFileSync(new URL("08-move-edit.json", source), "utf8"));
+    multi.definition = "dslyx/definition.mjs";
+    multi.fixture = "row-inputs.json";
+    multi.steps = [
+      ...multi.steps.slice(0, 3),
+      { action: "add", group },
+      { action: "move", group, row: "r1" },
+      { action: "expect", group, order: ["r2", "r3", "r1"] },
+      { action: "input", row: "r3", field: "score", input: "score" },
+      { action: "apply" },
+      { action: "expect", field: "score", row: "r3", value: "score", explicit: true },
+      ...["r1", "r2", "r3"].map(row => ({ action: "remove", row, group })),
+      { action: "expect", group, order: [], state: "draft", operations: 5 },
+    ];
+    writeFileSync(join(dir, multi.fixture), JSON.stringify({ score: 7 }));
+    const path = join(dir, "row-case.json");
+    writeFileSync(path, JSON.stringify(multi));
+    const [last] = visual(0, "--replay", path).cases;
+    assert.equal(last.step, multi.steps.length);
+    assert.deepEqual(last.screen, last.cli);
+    for (const [code, step, mutation] of [
+      ["mismatch-group", 2, 'rows[0].dataset.rowGroup = "wrong"'],
+      ["mismatch-order", 3, "if (rows.length === 2) rows[0].closest('.dslyx-row').before(rows[1].closest('.dslyx-row'))"],
+      ["mismatch-focus", 2, "document.activeElement.blur()"],
+    ]) {
+      writeFileSync(entry, settings + `
+document.addEventListener("click", event => {
+  if (!event.target.closest("[data-add-group]")) return;
+  requestAnimationFrame(() => {
+    const rows = document.querySelectorAll("[data-row-key]");
+    ${mutation};
+  });
+});`);
+      const report = run(1, "08-move-edit.json", "--out", dir);
+      assert.equal(report.cases[0].step, step);
+      assert.equal(report.cases[0].issue.code, code);
+      assert.deepEqual(readdirSync(report.output), ["report.json"]);
+    }
+  } finally {
+    writeFileSync(definition, original);
+    writeFileSync(entry, settings);
   }
 }
