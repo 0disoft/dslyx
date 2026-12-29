@@ -42,11 +42,16 @@ export async function replayCase(spec, observe = undefined) {
   const snapshot = editor.getSnapshot;
   const target = (s, actor = editor) => actor.target(s.field, keys.get(s.row));
   const order = (group) => editor.rows(group).map((row) => aliases.get(row.key));
-  const page = { id: "settings", label: "Settings" };
+  const byGroup = new Map(groups.map((group) => [group.id, group]));
+  // The add control keeps a visible repeat group selectable even with no visible cells.
+  const page = {
+    id: "settings",
+    label: "Settings",
+    categories: categories.map((c) => c.repeat ? { ...c, items: [{ id: "@add:" + c.id, label: c.label }] } : c),
+  };
   const labels = { t: (key) => key, getSnapshot: () => ({ locale: "en" }) };
   function visible() {
-    const expanded = categories.map((c) => expandRows(c, editor, labels));
-    return visibleCategories({ ...page, categories: expanded }, snapshot().values);
+    return visibleCategories(page, snapshot().values);
   }
   function state() {
     const view = snapshot();
@@ -116,7 +121,11 @@ export async function replayCase(spec, observe = undefined) {
       if (s.group) requireStep(s.group === selected, "inactive-target");
       else {
         const id = editor.locate(target(s));
-        requireStep(category.items.some((f) => f.id === id), "inactive-target");
+        const group = byGroup.get(selected);
+        const active = group
+          ? visibleCategories({ ...page, categories: [expandRows(group, editor, labels)] }, view.values)[0]
+          : category;
+        requireStep(active?.items.some((f) => f.id === id), "inactive-target");
       }
     }
     switch (s.action) {

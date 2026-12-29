@@ -237,3 +237,29 @@ test("replay updates visible targets after toggling a field and cancelling the d
   assert.equal(report.reason, "inactive-target");
   assert.equal(report.requests, 0);
 });
+
+test("replay keeps empty groups selectable and checks visibility for the targeted row", async (t) => {
+  const { dir, file, spec, save } = copy(t, 7);
+  const path = join(dir, spec.definition);
+  writeFileSync(path, readFileSync(path, "utf8").replace(
+    'id: "score",',
+    `id: "active", label: "Active", type: "toggle", default: false,
+        binding: { key: "active", path: ["active"] },
+      },
+      {
+        id: "score", when: { key: "active" },`,
+  ));
+  spec.fingerprint = definition(path).fingerprint;
+  const score = spec.steps[5];
+  spec.steps.splice(3, 4,
+    { action: "input", field: "active", row: "r1", input: "on" },
+    score,
+    { ...score, row: "r2" },
+  );
+  save();
+  const report = await replay(file);
+  assert.equal(report.status, "failed");
+  assert.equal(report.step, 6);
+  assert.equal(report.reason, "inactive-target");
+  assert.equal(report.requests, 0);
+});
