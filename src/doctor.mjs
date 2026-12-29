@@ -1,3 +1,4 @@
+import { layouts } from "./features.mjs";
 import { lstatSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import ts from "typescript";
@@ -6,6 +7,7 @@ import { traceSlots } from "./slot-trace.mjs";
 import { digest, recordPath, validateRecord } from "./ownership.mjs";
 import { parseProjectJson, readOptionalFile } from "./check-file.mjs";
 
+const layoutFiles = new Set(layouts.map((name) => "dslyx/" + name + ".mjs"));
 const surfaceHost = readFileSync(new URL("./host.mjs", import.meta.url), "utf8");
 const plugin = "@deepseek-ai/dsh-client-ui-settings";
 const literal = (n) => (n && ts.isStringLiteralLike(n) ? n.text : undefined);
@@ -57,7 +59,7 @@ function inspect(ast, path, graph) {
     for (const b of bindings.elements) {
       const key = (b.propertyName ?? b.name).text;
       if (b.isTypeOnly || !spec.startsWith(".")) continue;
-      if (key === "mount" && /^dslyx\/(settings|list|custom)\.mjs$/.test(file))
+      if (key === "mount" && layoutFiles.has(file))
         mounts.set(b.name.text, file);
     }
   }

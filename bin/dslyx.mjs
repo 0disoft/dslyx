@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { layouts, featureHelp } from "../src/features.mjs";
 import { parseArgs } from "node:util";
 import { resolve } from "node:path";
 
@@ -15,8 +16,8 @@ const usage =
   "  dslyx generate [directory] [--write | --connect [--apply sha256]] [--rollback] [--json]\n" +
   "  dslyx inspect [directory] [--json]\n" +
   "  dslyx doctor [directory] [--json]\n" +
-  "  dslyx create dsh-name --template settings|list|custom [--dry-run] [--json]\n" +
-  "  dslyx add [directory] --feature check|language|settings|list|custom [--write] [--json]";
+  "  dslyx create dsh-name --template " + layouts.join("|") + " [--dry-run] [--json]\n" +
+  "  dslyx add [directory] --feature " + featureHelp + " [--write] [--json]";
 try {
   if (args.includes("--help") || args.includes("-h")) console.log(usage);
   else if (args[0] === "verify") {

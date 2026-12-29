@@ -1,3 +1,4 @@
+import { features } from "./features.mjs";
 import { parseProjectJson } from "./check-file.mjs";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -6,7 +7,6 @@ import { featureFiles } from "./scaffold.mjs";
 import { stat, safePath, writeChanges } from "./project-files.mjs";
 import { version, digest, owner, recordPath, isDigest, validateRecord } from "./ownership.mjs";
 
-const features = ["settings", "list", "custom", "language", "check"];
 const json = (data) => JSON.stringify(data, null, 2) + "\n";
 function load(dir, file) {
   const path = safePath(dir, file);

@@ -1,3 +1,4 @@
+import { layouts, features } from "./features.mjs";
 import { recordPath, record } from "./ownership.mjs";
 import { common } from "./messages.mjs";
 import { clientSource } from "../templates/client.mjs";
@@ -11,7 +12,6 @@ export { safePath, writeChanges };
 const root = fileURLToPath(new URL("../", import.meta.url));
 const template = (name) => readFileSync(join(root, "templates", name + ".mjs"), "utf8");
 const json = (value) => JSON.stringify(value, null, 2) + "\n";
-const layouts = ["settings", "list", "custom"];
 
 function project(name, feature, persistent) {
   if (!/^dsh-[a-z0-9][a-z0-9-]*$/.test(name) || name.length > 100)
@@ -135,13 +135,9 @@ function classify(dir, file, content) {
 export async function scaffold(command, directory, feature, write = false) {
   if (!["create", "add"].includes(command)) throw Error("Unknown scaffold command");
   const fresh = command === "create";
-  if (!(fresh ? layouts : [...layouts, "language", "check"]).includes(feature))
-    throw Error(
-      "Invalid feature: " +
-        feature +
-        ". Choose " +
-        (fresh ? layouts : [...layouts, "language", "check"]).join(", "),
-    );
+  const allowed = fresh ? layouts : features;
+  if (!allowed.includes(feature))
+    throw Error("Invalid feature: " + feature + ". Choose " + allowed.join(", "));
   const dir = resolve(directory);
   const existing = stat(dir);
   if (existing && !existing.isDirectory()) throw Error("Expected a project directory");
