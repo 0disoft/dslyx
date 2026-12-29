@@ -28,6 +28,11 @@ function limits(f) {
     max = f.max ?? Infinity;
   return f.integer ? [Math.ceil(min), Math.floor(max)] : [min, max];
 }
+function admitsFraction(lo, hi) {
+  if (lo === hi) return !Number.isInteger(lo);
+  // Binary64 spacing reaches one at magnitude 2^52.
+  return lo < 2 ** 52 && hi > -(2 ** 52);
+}
 function constraints(a, b, emit) {
   if (a.type !== b.type) {
     emit("high", "type-changed", { from: a.type, to: b.type });
@@ -46,8 +51,8 @@ function constraints(a, b, emit) {
   if (a.type === "number") {
     const [lo, hi] = limits(a),
       [nextLo, nextHi] = limits(b);
-    const losesDecimals = !a.integer && b.integer && lo !== hi;
-    const gainsDecimals = a.integer && !b.integer && nextLo !== nextHi;
+    const losesDecimals = !a.integer && b.integer && admitsFraction(lo, hi);
+    const gainsDecimals = a.integer && !b.integer && admitsFraction(nextLo, nextHi);
     const bounds = (f) => ({ min: f.min, max: f.max, integer: !!f.integer });
     const detail = { from: bounds(a), to: bounds(b) };
     if (nextLo > lo || nextHi < hi || losesDecimals) emit("high", "range-narrowed", detail);
