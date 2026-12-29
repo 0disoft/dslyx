@@ -1,8 +1,6 @@
 .trace-toggle {
   display: flex;
-  background: var(--quiet);
-  padding: 3px;
-  border-radius: 9px;
+  gap: 4px;
   white-space: nowrap;
 }
 .trace-toggle button {
@@ -14,8 +12,7 @@
 .trace-toggle [aria-selected="true"],
 .trace-toggle [aria-selected="true"]:hover:not(:disabled) {
   color: var(--accent);
-  background: white;
-  box-shadow: 0 1px 3px #192b2926;
+  background: var(--tint);
 }
 .workspace {
   height: 100%;
@@ -38,15 +35,47 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 4px 14px;
-  padding: 6px 16px;
+  padding: 10px 18px;
 }
 .trace-tools strong {
   white-space: nowrap;
-  font-size: 15px;
+  font-size: 16px;
 }
 .trace-tools [role="status"] {
   color: var(--accent);
   font-weight: 600;
+}
+.trace-tools
+  [data-editor]:is(
+    [data-editor="conflict"],
+    [data-editor="uncertain"],
+    [data-editor="failed"],
+    [data-editor="invalid"]
+  ) {
+  color: #96380f;
+}
+.latest {
+  font-variant-numeric: tabular-nums;
+  color: var(--secondary);
+}
+.trace-buttons [aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--tint);
+}
+.trace-log tr[data-state="conflict"],
+.trace-log tr[data-state="failed"] {
+  background: #fff2e6;
+}
+.trace-log tr[data-kind="result"] {
+  background: var(--canvas);
+}
+.trace-log tr[data-kind="request"] td:nth-child(3),
+.trace-log tr[data-kind="result"] td:nth-child(3) {
+  color: var(--accent);
+  font-weight: 650;
+}
+.trace-log tr:hover {
+  background: var(--tint);
 }
 .trace-count {
   margin-right: auto;
@@ -55,11 +84,11 @@
 .trace-tools button {
   min-height: 32px;
   padding: 0 8px;
-  background: var(--quiet);
+  background: transparent;
 }
 .trace-log {
   overflow: auto;
-  height: clamp(132px, 22vh, 265px);
+  height: clamp(154px, 24vh, 290px);
   overscroll-behavior: contain;
 }
 .trace-log table {
@@ -147,16 +176,24 @@
 .trace-buttons {
   display: flex;
   gap: 6px;
+  flex-wrap: wrap;
 }
 @container (max-width: 550px) {
   .trace-tools {
     gap: 6px 10px;
   }
   .trace-buttons {
+    order: 2;
+    border-top: 1px solid var(--line);
+    padding-top: 4px;
     width: 100%;
   }
   .trace-buttons button {
     flex: 1;
+  }
+  .latest {
+    order: 1;
+    flex-basis: 100%;
   }
   .trace-count {
     margin-left: auto;

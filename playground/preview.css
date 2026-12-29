@@ -12,16 +12,16 @@ html:has(.sample) body,
 }
 
 body:has(.dslyx-page, .dslyx-starter) {
-  background: light-dark(white, #162422);
-  color: light-dark(#182e2a, #f1f8f5);
+  background: light-dark(white, #172237);
+  color: light-dark(#182537, #eff4ff);
 }
 .paired {
   display: grid;
-  grid-template-columns: minmax(100px, 25%) minmax(0, 1fr);
+  grid-template-columns: minmax(120px, 28%) minmax(0, 1fr);
   min-height: 100vh;
 }
 .paired nav {
-  padding: 12px 8px;
+  padding: 16px 10px;
   border-inline-end: 1px solid color-mix(in srgb, CanvasText 16%, transparent);
 }
 .paired button {
@@ -32,7 +32,7 @@ body:has(.dslyx-page, .dslyx-starter) {
   padding: 9px;
   border: 0;
   border-radius: 7px;
-  background: light-dark(#dbefe9, #21423a);
+  background: light-dark(#e6eeff, #233d6a);
   color: inherit;
   font: inherit;
   text-align: start;
@@ -47,15 +47,15 @@ body:has(.dslyx-page, .dslyx-starter) {
 .paired main,
 .composer,
 .missing {
-  padding: 16px;
+  padding: clamp(14px, 3vw, 26px);
   min-width: 0;
 }
 .composer > div {
   display: flex;
   align-items: end;
   gap: 10px;
-  border-radius: 16px;
-  background: light-dark(#f0f3f4, #262b2e);
+  border-radius: 10px;
+  background: light-dark(#eff3f8, #222f46);
   padding: 12px;
 }
 .composer textarea {

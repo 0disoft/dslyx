@@ -1,3 +1,4 @@
+import { Brand } from "./brand.jsx";
 import { Timeline } from "./timeline.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -7,8 +8,6 @@ import catalog from "dslyx-preview-catalog";
 import "./shell.css";
 
 const icons = {
-  peak: "M2 12h5l3-9 4 18 3-9h5",
-  breeder: "M12 21V10M12 16Q3 16 3 7Q12 7 12 16M12 12Q12 3 21 3Q21 12 12 12",
   resize: "M2 12h20M7 7l-5 5 5 5m10-10 5 5-5 5",
   reset: "M4 5v6h6M4 11a8 8 0 1 1 2 7",
   link: "M10 14l4-4M8 11l-2 2a4 4 0 1 0 6 6l2-2M16 13l2-2a4 4 0 1 0-6-6l-2 2",
@@ -16,7 +15,6 @@ const icons = {
   moon: "M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12",
   save: "M6 3h12v18l-6-4-6 4z",
   remove: "M6 6l12 12M6 18L18 6",
-  custom: "M7 6l-6 6 6 6M17 6l6 6-6 6M14 3l-4 18",
 };
 function Icon({ id }) {
   return (
@@ -226,18 +224,7 @@ function App() {
   return (
     <div className="layout">
       <header>
-        <div className="brand">
-          <svg aria-hidden="true" viewBox="0 0 32 32">
-            <path
-              fill="currentColor"
-              stroke="none"
-              d="M0 16 10 4h9L9 16l10 12h-9zm13 0L23 4h9L22 16l10 12h-9z"
-            />
-          </svg>
-          dslyx
-        </div>
-
-        <b>Playground</b>
+        <Brand />
         <span className="tag">로컬 모의 환경 · 외부 연결 차단</span>
         {supported && (
           <div
@@ -296,7 +283,7 @@ function App() {
       </header>
       <aside aria-label="미리보기 설정">
         <section className="example" aria-label="미리보기">
-          <h2>미리보기</h2>
+          <h2>화면 선택</h2>
           {Object.entries(presets).map(([value, label]) => (
             <button
               key={value}
@@ -306,7 +293,6 @@ function App() {
                 reset();
               }}
             >
-              <Icon id={value} />
               {label}
             </button>
           ))}
@@ -332,63 +318,8 @@ function App() {
             </label>
           )}
         </section>
-        <section className="conditions" aria-label="화면 조건">
-          <h2>화면 조건</h2>
-          <label>
-            <span>언어</span>
-            <select
-              aria-label="언어"
-              value={s.locale}
-              onChange={(e) => update({ locale: e.target.value })}
-            >
-              {languages.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            <span>너비</span>
-            <select
-              aria-label="너비"
-              value={s.width}
-              onChange={(e) => update({ width: +e.target.value })}
-            >
-              {widths.map((n) => (
-                <option value={n} key={n}>
-                  {n} px
-                </option>
-              ))}
-            </select>
-          </label>
-          <input
-            type="range"
-            min="320"
-            max="1200"
-            step="1"
-            aria-label="패널 너비"
-            aria-valuetext={s.width + " px"}
-            value={s.width}
-            onChange={(e) => update({ width: +e.target.value })}
-          />
-          <div className="theme" role="group" aria-label="테마">
-            {["light", "dark"].map((t, i) => (
-              <button
-                key={t}
-                title={i ? "다크 테마" : "라이트 테마"}
-                aria-label={i ? "다크 테마" : "라이트 테마"}
-                aria-pressed={s.theme === t}
-                onClick={() => update({ theme: t })}
-              >
-                <Icon id={i ? "moon" : "sun"} />
-                <span>{i ? "다크" : "라이트"}</span>
-              </button>
-            ))}
-          </div>
-        </section>
         <section className="scenario" aria-label="시나리오">
-          <h2>시나리오</h2>
+          <h2>테스트 시나리오</h2>
           {Object.entries(scenarios).map(([value, label]) => (
             <button
               key={value}
@@ -443,6 +374,60 @@ function App() {
           })}
         </section>
       </aside>
+      <section className="conditions" aria-label="화면 조건">
+        <label>
+          <span>언어</span>
+          <select
+            aria-label="언어"
+            value={s.locale}
+            onChange={(e) => update({ locale: e.target.value })}
+          >
+            {languages.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          <span>너비</span>
+          <select
+            aria-label="너비"
+            value={s.width}
+            onChange={(e) => update({ width: +e.target.value })}
+          >
+            {widths.map((n) => (
+              <option value={n} key={n}>
+                {n} px
+              </option>
+            ))}
+          </select>
+        </label>
+        <input
+          type="range"
+          min="320"
+          max="1200"
+          step="1"
+          aria-label="패널 너비"
+          aria-valuetext={s.width + " px"}
+          value={s.width}
+          onChange={(e) => update({ width: +e.target.value })}
+        />
+        <div className="theme" role="group" aria-label="테마">
+          {["light", "dark"].map((t, i) => (
+            <button
+              key={t}
+              title={i ? "다크 테마" : "라이트 테마"}
+              aria-label={i ? "다크 테마" : "라이트 테마"}
+              aria-pressed={s.theme === t}
+              onClick={() => update({ theme: t })}
+            >
+              <Icon id={i ? "moon" : "sun"} />
+              <span>{i ? "다크" : "라이트"}</span>
+            </button>
+          ))}
+        </div>
+      </section>
       <main>
         <div
           className="workspace"

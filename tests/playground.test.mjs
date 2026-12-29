@@ -52,6 +52,15 @@ test("local preview serves built assets only and denies frame network access", a
     403,
   );
   assert.equal((await get("preview.js")).status, 200);
+  for (const [file, dest] of [["preview.js", "script"], ["preview.css", "style"]]) {
+    const headers = { Origin: "null", "Sec-Fetch-Dest": dest };
+    const asset = await get(file, { mode: "no-cors", headers });
+    assert.equal(asset.status, 200);
+    assert.equal(asset.headers.get("access-control-allow-origin"), null);
+    assert.equal((await get(file, { headers })).status, 403);
+    for (const other of ["shell.js", "events", "fields.json", "preview"])
+      assert.equal((await get(other, { mode: "no-cors", headers })).status, 403);
+  }
 });
 
 async function events(t, server, cleanup) {

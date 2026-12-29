@@ -55,13 +55,14 @@ const styles = /* @__PURE__ */ withPanelStyles(`
 .dslyx-page :is(button:not(:disabled),select):hover{background:var(--rule)}
 .dslyx-tabs,.dslyx-page .dslyx-actions,.dslyx-row{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px}
 .dslyx-head small,.dslyx-row small{font-size:.88em;opacity:.8;font-weight:400}
-.dslyx-navigation{display:flex;flex-wrap:wrap;align-items:start;gap:10px 20px;margin:0 0 6px}
+.dslyx-navigation{display:flex;flex-wrap:wrap;align-items:start;gap:12px 20px;margin:0 0 8px;padding-bottom:12px;border-bottom:1px solid var(--rule)}
 .dslyx-search{flex:1 1 13em;min-width:0}
 .dslyx-search [role=status]{font-size:.85em;margin-top:6px}
 .dslyx-tabs{flex:2 1 16em;gap:4px 6px}
-.dslyx-tabs button{background:transparent;padding:9px 13px;opacity:.85}
+.dslyx-tabs button{background:transparent;padding:9px 14px;opacity:.88}
 .dslyx-tabs button[aria-selected=true]{font-weight:650;color:var(--dslyx-accent);background:var(--dslyx-active);opacity:1}
-.dslyx-tabs button[data-changed]::after,.dslyx-row[data-changed]>div:first-child label::after{content:"";display:inline-block;margin-inline-start:.5em;width:.45em;height:.45em;border-radius:50%;background:var(--dslyx-accent);vertical-align:middle}
+.dslyx-tabs button[data-changed]::after{content:attr(data-count);margin-inline-start:.5em;font-size:.87em;color:var(--dslyx-accent);font-weight:700;font-variant-numeric:tabular-nums}
+.dslyx-row[data-changed]>div:first-child label::after{content:"";display:inline-block;margin-inline-start:.5em;width:.45em;height:.45em;border-radius:50%;background:var(--dslyx-accent);vertical-align:middle}
 .dslyx-page .dslyx-actions:has(.dslyx-change){border-top:2px solid var(--dslyx-accent);padding-block-start:10px}
 .dslyx-page input[role=combobox]{width:100%;padding:9px 12px}
 .dslyx-page [role=listbox]{max-height:14em;overflow:auto;overscroll-behavior:contain}
@@ -73,8 +74,8 @@ const styles = /* @__PURE__ */ withPanelStyles(`
 .dslyx-row label{font-weight:550}
 .dslyx-row small{display:block;margin-top:3px}
 .dslyx-page .dslyx-actions{margin-top:16px;justify-content:flex-end;gap:8px}
-.dslyx-page .dslyx-actions>button:last-child:not(:only-child){background:#006b56;color:white}
-.dslyx-page .dslyx-actions>button:last-child:not(:only-child):hover:not(:disabled){background:#005342}
+.dslyx-page .dslyx-actions>button:last-child:not(:only-child){background:var(--dslyx-accent);color:light-dark(white,#162237)}
+.dslyx-page .dslyx-actions>button:last-child:not(:only-child):hover:not(:disabled){background:color-mix(in srgb,var(--dslyx-accent) 88%,black)}
 .dslyx-page .dslyx-change button{background:none;text-decoration:underline;text-underline-offset:3px;padding:0;color:var(--dslyx-accent)}
 .dslyx-page .dslyx-actions legend{padding:0 0 4px;font-weight:500}
 .dslyx-page .dslyx-actions small{display:block;margin-bottom:3px;font-size:.88em;opacity:.84}
@@ -273,6 +274,12 @@ export function createSettingsUI(React) {
       select(next.id);
       document.getElementById(tabId(next.id))?.focus();
     }
+    const changes = (category) =>
+      changed &&
+      category.items.reduce(
+        (total, item) => total + Number(changed.has(item.id)),
+        Number(changed.has(orderId(category))),
+      );
     const title = store.t(page.label);
     return h(
       "section",
@@ -291,28 +298,29 @@ export function createSettingsUI(React) {
           h(
             "div",
             { className: "dslyx-tabs", role: "tablist", "aria-label": title },
-            categories.map((category, index) =>
-              h(
+            categories.map((category, index) => {
+              const count = changes(category);
+              const label = store.t(category.label);
+              return h(
                 "button",
                 {
                   type: "button",
                   role: "tab",
+                  "aria-label": label,
+                  "aria-description": count ? "+" + count : undefined,
                   id: tabId(category.id),
                   key: category.id,
                   "aria-controls": panelId(category.id),
                   "aria-selected": current.id === category.id,
-                  "data-changed":
-                    (changed &&
-                      (changed.has(orderId(category)) ||
-                        category.items.some((item) => changed.has(item.id)))) ||
-                    undefined,
+                  "data-changed": count ? true : undefined,
+                  "data-count": count || undefined,
                   tabIndex: current.id === category.id ? 0 : -1,
                   onClick: () => select(category.id),
                   onKeyDown: (e) => onTab(e, index),
                 },
-                store.t(category.label),
-              ),
-            ),
+                label,
+              );
+            }),
           ),
         current && h(Search, { categories, store, jump, prefix }),
       ),

@@ -114,6 +114,13 @@ export async function serve({
   }
   const server = createServer((req, res) => {
     const host = address();
+    // Firefox sends an opaque origin for subresources of the sandboxed preview.
+    const previewAsset =
+      req.method === "GET" &&
+      req.headers.origin === "null" &&
+      req.headers["sec-fetch-mode"] === "no-cors" &&
+      ((req.url === "/preview.js" && req.headers["sec-fetch-dest"] === "script") ||
+        (req.url === "/preview.css" && req.headers["sec-fetch-dest"] === "style"));
     const edit = editor && req.url === "/fields.json";
     const patch =
       edit &&
@@ -123,7 +130,7 @@ export async function serve({
     if (
       req.headers.host !== host ||
       (req.method !== "GET" && !patch) ||
-      (req.headers.origin && req.headers.origin !== "http://" + host)
+      (req.headers.origin && req.headers.origin !== "http://" + host && !previewAsset)
     ) {
       res.writeHead(403).end();
       return;

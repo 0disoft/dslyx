@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, useRef } from "react";
+import { memo, useLayoutEffect, useState, useRef } from "react";
 import { appendEvent, limit } from "./diagnostics.mjs";
 import "./timeline.css";
 
@@ -42,8 +42,23 @@ function download(rows) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+const EventRow = memo(function EventRow({ row }) {
+  return (
+    <tr data-kind={row.kind} data-state={row.state ?? row.result}>
+      <td>{row.seq}</td>
+      <td>+{row.ms} ms</td>
+      <td>{row.request ?? "—"}</td>
+      <td>{row.kind === "editor" ? "편집기" : "폼"}</td>
+      <td>{describe(row)}</td>
+      <td>
+        {row.requested ?? "—"} → {row.observed ?? "—"}
+      </td>
+    </tr>
+  );
+});
 export function Timeline({ frame, session, close }) {
   const [rows, setRows] = useState([]);
+  const [onlyRequests, filter] = useState(false);
   const body = useRef(null);
   const follows = useRef(true);
   useLayoutEffect(() => {
@@ -61,17 +76,36 @@ export function Timeline({ frame, session, close }) {
   }, [frame, session]);
   useLayoutEffect(() => {
     if (follows.current) body.current.scrollTop = body.current.scrollHeight;
-  }, [rows]);
+  }, [rows, onlyRequests]);
+  const latest = rows.findLast((row) => row.request !== undefined);
+  const visible = onlyRequests ? rows.filter((row) => row.request !== undefined) : rows;
   const editor = rows.findLast((r) => r.kind === "editor");
   return (
     <div className="timeline" role="region" aria-label="저장 진단" id="settings-trace">
       <div className="trace-tools">
         <strong>저장 진단</strong>
-        <span role="status">편집기 · {editor ? states[editor.state] : "연결 중"}</span>
+        <span role="status" data-editor={editor?.state}>
+          편집기 · {editor ? states[editor.state] : "연결 중"}
+        </span>
+        {latest && (
+          <span className="latest">
+            요청 {latest.request} · {describe(latest)} · 버전 {latest.requested ?? "—"} →{" "}
+            {latest.observed ?? "—"}
+          </span>
+        )}
         <span className="trace-count">
           {rows.length} / {limit}건
         </span>
         <div className="trace-buttons">
+          <button
+            aria-pressed={onlyRequests}
+            onClick={() => {
+              follows.current = true;
+              filter(!onlyRequests);
+            }}
+          >
+            요청·결과만
+          </button>
           <button disabled={!rows.length} onClick={() => download(rows)}>
             JSON 내보내기
           </button>
@@ -102,23 +136,20 @@ export function Timeline({ frame, session, close }) {
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
-              <tr key={row.seq} data-kind={row.kind} data-state={row.state ?? row.result}>
-                <td>{row.seq}</td>
-                <td>+{row.ms} ms</td>
-                <td>{row.request ?? "—"}</td>
-                <td>{row.kind === "editor" ? "편집기" : "폼"}</td>
-                <td>{describe(row)}</td>
-                <td>
-                  {row.requested ?? "—"} → {row.observed ?? "—"}
-                </td>
+            {onlyRequests && !visible.length && (
+              <tr>
+                <td colSpan={6}>아직 저장 요청이 없습니다.</td>
               </tr>
+            )}
+            {visible.map((row) => (
+              <EventRow key={row.seq} row={row} />
             ))}
           </tbody>
         </table>
       </div>
       <p>
-        최근 500건만 보관하며 값과 경로는 기록하지 않습니다. 충돌 여부는 편집기 상태에서 확인하세요.
+        {onlyRequests && "JSON은 전체 기록을 포함합니다. "}최근 500건만 보관하며 값과 경로는
+        기록하지 않습니다. 충돌 여부는 편집기 상태에서 확인하세요.
       </p>
     </div>
   );

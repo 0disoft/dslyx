@@ -28,7 +28,19 @@ try {
   const button = (name) => page.getByRole("button", { name, exact: true });
   const input = (name) => page.getByLabel(name, { exact: true });
   await page.getByText("변경 없음 · 0 B").waitFor();
+  await input("필드 검색").fill("limit");
+  await page.locator(".row").click();
+  await input("기본값").fill("35");
+  await page.locator("pre").waitFor();
+  assert.equal(await page.locator(".delta strong").textContent(), "35");
+  await button("이 필드 복원").click();
+  await page.getByText("변경 없음 · 0 B").waitFor();
+  assert.equal(await input("기본값").inputValue(), "10");
+  await page.locator(".group").first().click();
   await button("+ number").click();
+  await page.locator(".group").last().click();
+  await page.locator('[role="alert"] button').click();
+  assert.equal(await input("필드 ID").inputValue(), "");
   for (const [key, value] of [
     ["필드 ID", "count"],
     ["바인딩 키", "count"],

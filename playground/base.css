@@ -2,12 +2,13 @@
   box-sizing: border-box;
 }
 :root {
-  --ink: #192b29;
-  --secondary: #546661;
-  --line: #dfe6e3;
-  --accent: #006b56;
-  --tint: #daf2e9;
-  --quiet: #f1f4f3;
+  --ink: #182537;
+  --canvas: #f4f6fa;
+  --secondary: #53657a;
+  --line: #d8e0ea;
+  --accent: #204fbd;
+  --tint: #e6eeff;
+  --quiet: #eff3f8;
   color: var(--ink);
   font:
     14px/1.48 system-ui,
@@ -46,7 +47,7 @@ button {
 }
 button:hover:not(:disabled),
 select:hover {
-  background: #e9efec;
+  background: #e9eff8;
 }
 button:disabled {
   color: var(--secondary);
@@ -55,4 +56,35 @@ button:disabled {
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  button {
+    transition: none;
+  }
+}
+::selection {
+  background: var(--accent);
+  color: white;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.brand {
+  font-size: 23px;
+  font-weight: 760;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+.brand svg {
+  flex: none;
+  color: var(--accent);
+  width: 27px;
+  height: 27px;
+}
+header b {
+  font-weight: 500;
+  color: var(--secondary);
+  letter-spacing: -0.015em;
 }

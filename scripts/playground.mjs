@@ -182,6 +182,12 @@ async function mock(root) {
     await toggle.click();
     await preview.getByRole("button", { name: "적용", exact: true }).click();
     await diagnostics.locator('[data-state="accepted"]').waitFor();
+    const filterTrace = diagnostics.getByRole("button", { name: "요청·결과만" });
+    await filterTrace.click();
+    assert.equal(await diagnostics.locator('[data-kind="editor"]').count(), 0);
+    await diagnostics.locator('[data-state="accepted"]').waitFor();
+    await filterTrace.click();
+    await diagnostics.locator('[data-kind="snapshot"]').first().waitFor();
     await click("읽기 전용");
     await visible("읽기 전용");
     assert.ok(await toggle.isDisabled());
