@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.0 · Private evaluation
+
+- Add a read-only schema diff for settings projects and definition files. Distinguish storage and validation risks from changes to inherited defaults and presentation.
+- Flag dynamic definitions and host-only schemas for manual review. Exercise rollback of the definition, package manifest and lockfile in an installed CLI test.
+
 ## 1.8.0 · Private evaluation
 
 - Add static compatibility reports for two pinned DSH web profiles. Separate inferred service and slot requirements from runtime evidence.

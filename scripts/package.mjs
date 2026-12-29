@@ -6,6 +6,7 @@ import {
   symlinkSync,
   mkdirSync,
   copyFileSync,
+  cpSync,
   existsSync,
   mkdtempSync,
   readFileSync,
@@ -26,6 +27,33 @@ const npm = (cwd, ...args) =>
 const cli = join(root, "node_modules/dslyx/bin/dslyx.mjs");
 const plugin = join(root, "dsh-persistence");
 const name = "dsh-persistence";
+function verifySchemaRollback(dir) {
+  const clone = join(root, "schema-candidate");
+  cpSync(dir, clone, { recursive: true, filter: (path) => !path.endsWith("node_modules") });
+  const files = ["dslyx/definition.mjs", "package.json", "package-lock.json"];
+  const [definition, manifest, lock] = files.map((file) => join(clone, file));
+  writeFileSync(definition, readFileSync(definition, "utf8").replace("max: 100", "max: 20"));
+  for (const path of [manifest, lock]) {
+    const data = JSON.parse(readFileSync(path, "utf8"));
+    data.version = "0.2.0";
+    if (data.packages) data.packages[""].version = data.version;
+    writeFileSync(path, JSON.stringify(data));
+  }
+  assert.throws(
+    () => node(root, cli, "schema", "diff", dir, clone, "--json"),
+    (error) => error.status === 1 && JSON.parse(error.stdout).changes[0].code === "range-narrowed",
+  );
+  for (const file of files) copyFileSync(join(dir, file), join(clone, file));
+  npm(clone, "ci");
+  npm(clone, "run", "typecheck");
+  npm(clone, "run", "build");
+  for (const file of files)
+    assert.deepEqual(readFileSync(join(clone, file)), readFileSync(join(dir, file)));
+  const restored = JSON.parse(node(root, cli, "schema", "diff", dir, clone, "--json"));
+  assert.equal(restored.status, "unchanged");
+  console.log("Schema narrowing and three-file rollback passed");
+}
+
 async function preview(entry = "") {
   const child = spawn(process.execPath, [cli, "dev", ...(entry ? [entry] : []), "--port", "0"], {
     cwd: root,
@@ -427,6 +455,7 @@ try {
     assert.equal(result.errors + result.warnings, 0);
     npm(dir, "install");
     if (layout === "settings") {
+      verifySchemaRollback(dir);
       await preview(dir);
       npm(dir, "run", "typecheck");
       const path = definition;

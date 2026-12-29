@@ -8,6 +8,7 @@ const usage =
   "Usage: dslyx check [directory] [--json] [--playground [--locale en]] | dslyx dev [entry.jsx|project-directory] [--port 5173]\n" +
   "  dslyx visual [directory] [--full | --case ID] [--out directory] [--json]\n" +
   "  dslyx update [directory] [--restore ID] [--write] [--json]\n" +
+  "  dslyx schema diff <old> <new> [--json]\n" +
   "  dslyx compat <directory> [--host executable] [--run --trust-build] [--timeout ms] [--json]\n" +
   "  dslyx generate [directory] [--write] [--rollback] [--json]\n" +
   "  dslyx inspect [directory] [--json]\n" +
@@ -91,6 +92,24 @@ try {
       );
     }
     if (result.blocked) process.exitCode = 1;
+  } else if (args[0] === "schema" && args[1] === "diff") {
+    const { positionals } = parseArgs({
+      args: args.slice(2),
+      allowPositionals: true,
+      options: { json: { type: "boolean" } },
+    });
+    if (positionals.length !== 2) throw Error(usage);
+    const { schemaDiff } = await import("../src/schema-diff.mjs");
+    const report = schemaDiff(positionals[0], positionals[1]);
+    if (json) console.log(JSON.stringify(report, null, 2));
+    else {
+      console.log("Schema diff", report.status);
+      for (const { risk, code, ...detail } of report.changes)
+        console.log(risk, code, JSON.stringify(detail));
+      for (const { code, ...detail } of report.review)
+        console.log("review", code, JSON.stringify(detail));
+    }
+    if (report.counts.high) process.exitCode = 1;
   } else if (args[0] === "compat") {
     const { values, positionals } = parseArgs({
       args: args.slice(1),
