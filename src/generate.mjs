@@ -1,8 +1,9 @@
 import { lstatSync, readFileSync, readdirSync, mkdtempSync, unlinkSync, rmdirSync } from "node:fs";
-import { resolve, join, posix, basename } from "node:path";
+import { resolve, join, basename } from "node:path";
 import ts from "typescript";
 import { safePath, writeChanges } from "./scaffold.mjs";
 import { digest, isDigest, version } from "./ownership.mjs";
+import { connectionGuide } from "./generate-guide.mjs";
 import { wiring } from "./doctor.mjs";
 
 const names = new Map([
@@ -238,9 +239,11 @@ export function generate(directory, { write = false, rollback = false } = {}) {
       !outputs.every((f) => isDigest(data.files[f])))
   )
     throw Error("Invalid surface ownership record: " + record);
-  const { entry, info, kit, pkg } = rollback
-    ? { entry: null, info: null, kit: false, pkg: null }
-    : wiring(dir);
+  const project = rollback ? null : wiring(dir);
+  const { entry, info, pkg } = project ?? { entry: null, info: null, pkg: null };
+  const next = project
+    ? connectionGuide(project)
+    : ["Remove the mountSurfaces call and import from your client."];
   const surfaces = rollback ? [] : discover(dir, info?.registrations ?? []);
   const files = rollback ? {} : render(surfaces);
   const changes = [...outputs, record].map((file) => {
@@ -265,17 +268,6 @@ export function generate(directory, { write = false, rollback = false } = {}) {
   const pending = changes.filter((c) => ["create", "replace", "remove"].includes(c.status));
   const written = write && !blocked ? pending.length : 0;
   if (written) commit(dir, pending, files);
-  const path = posix.relative(posix.dirname(entry ?? "client.mjs"), moduleFile);
-  const next = rollback
-    ? ["Remove the mountSurfaces call and import from your client."]
-    : [
-        "Client entry: " + (entry ?? "choose the client entry manually"),
-        'import { mountSurfaces } from "' + (path.startsWith(".") ? path : "./" + path) + '";',
-        kit
-          ? 'Use import * as React from "react" with the shell runtime.'
-          : 'Use the host React instance from factory(require) via require("react").',
-        "Inject slots and call mountSurfaces(ctx, React) once inside apply(ctx).",
-      ];
   if (
     surfaces.some((row) => row.kind === "settings") &&
     !pkg?.dsh?.client?.inject?.includes("@deepseek-ai/dsh-client-ui-settings")

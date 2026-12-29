@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.15.0 · Private evaluation
+
+- Guide surface registration from the resolved apply location. Reuse React and mount aliases, flag raw loaders and explicit module lists, and request manual review when bindings are ambiguous.
+- Keep client source and build scripts untouched.
+
 ## 1.14.0 · Private evaluation
 
 - Infer the generated slot callback result from the host React runtime. Direct registration accepts an optional result type on `SlotContext`. These declarations use TypeScript 5.4 or later.

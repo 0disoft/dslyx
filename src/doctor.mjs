@@ -85,6 +85,7 @@ function inspect(ast, path, graph) {
       }
     }
   }
+  let factoryCount = 0;
   // Standalone bundles return a plugin object from the loader factory.
   if (!apply && !graph.index(ast).exports.has("apply"))
     walk(ast, (n) => {
@@ -95,6 +96,7 @@ function inspect(ast, path, graph) {
         ts.isMethodDeclaration(n.parent.parent) &&
         n.parent.parent.name.getText() === "factory"
       ) {
+        factoryCount++;
         apply = prop(n.expression, "apply");
         inject = prop(n.expression, "inject")?.initializer;
       }
@@ -298,6 +300,13 @@ function inspect(ast, path, graph) {
   if (apply?.body && ctx && ts.isIdentifier(apply.parameters[0].name))
     follow(apply, ctx, [...root.via, location(apply)]);
   return {
+    applySite: () =>
+      !apply || factoryCount > 1
+        ? undefined
+        : {
+            apply,
+            scopes: graph.index(apply.getSourceFile()).bindings,
+          },
     registrations,
     directServices: [...directServices],
     services,

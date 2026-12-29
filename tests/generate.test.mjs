@@ -216,3 +216,110 @@ test("ownership records cannot redirect rollback to another file", (t) => {
   assert.throws(() => generate(dir, rollback), /Invalid surface ownership/);
   assert.deepEqual(snapshot(dir), before);
 });
+
+test("guidance uses the apply module, context and existing runtime across re-exports", (t) => {
+  const dir = project(t);
+  put(dir, "client.mjs", 'export {apply,inject} from "./views/setup.mjs"');
+  put(
+    dir,
+    "views/setup.mjs",
+    'import UI from "react";\nexport const inject=["slots"];\nexport function apply(host){}',
+  );
+  const next = generate(dir).next;
+  assert.match(next[0], /views\/setup.mjs:3/);
+  assert.equal(next[1], 'import { mountSurfaces } from "../dslyx/surfaces.mjs";');
+  assert.match(next.join("\n"), /mountSurfaces\(host, UI\)/);
+  assert.doesNotMatch(next.join("\n"), /require\(|from "react"/);
+});
+test("named React imports get one replacement and existing mount aliases are retained", (t) => {
+  const dir = project(t);
+  const entry = "src/client/index.tsx";
+  put(
+    dir,
+    entry,
+    'import {useId, type ComponentType} from "react";\nexport function apply(ctx: Context) {}',
+  );
+  const plan = generate(dir);
+  assert.equal(plan.next[1], 'import { mountSurfaces } from "../../dslyx/surfaces.mjs";');
+  assert.match(
+    plan.next[2],
+    /index.tsx:1.*import React, \{useId, type ComponentType\} from "react"/,
+  );
+  const linked =
+    'import * as UI from "react";import {mountSurfaces as attach} from "../../dslyx/surfaces.mjs";';
+  put(dir, entry, linked + "export function apply(ctx: Context) {}");
+  const guide = generate(dir).next.join("\n");
+  assert.match(guide, /attach\(ctx, UI\)/);
+  assert.doesNotMatch(guide, /import \{|require\(|from "react"/);
+  put(dir, entry, linked + "export function apply(ctx: Context) {attach(ctx,UI)}");
+  assert.match(generate(dir).next.join("\n"), /Existing attach call/);
+});
+test("unbundled factory clients receive bundling steps instead of ESM imports", (t) => {
+  const dir = project(t);
+  for (const declaration of [
+    'const R = require("react");',
+    'const {createElement:h}=require("react");',
+  ]) {
+    put(
+      dir,
+      "client.js",
+      "window.__ModuleLoader__.load({factory(require){" +
+        declaration +
+        'return {inject:["slots"],apply(ctx){}}}})',
+    );
+    const before = snapshot(dir);
+    const guide = generate(dir).next.join("\n");
+    assert.match(guide, /Bundle dslyx\/surfaces.mjs/);
+    assert.match(guide, declaration.startsWith("const R") ? /binding R\./ : /before destructuring/);
+    assert.doesNotMatch(guide, /import \{|from "react"|require\(/);
+    assert.deepEqual(snapshot(dir), before);
+  }
+});
+test("explicit client module lists require a separate bundle step even after wiring", (t) => {
+  const dir = project(t);
+  put(
+    dir,
+    "package.json",
+    JSON.stringify({
+      ...JSON.parse(pkg),
+      scripts: { build: "tsc && node scripts/build-client.mjs" },
+    }),
+  );
+  put(
+    dir,
+    "scripts/build-client.mjs",
+    'throw Error("do not execute");\nconst moduleNames=["index"];moduleNames.map(load);',
+  );
+  put(
+    dir,
+    "src/client/index.ts",
+    'import * as React from "react";const plugin={apply(ctx:Host){}};export default plugin;',
+  );
+  const before = snapshot(dir);
+  const guide = generate(dir).next.join("\n");
+  assert.match(guide, /scripts\/build-client.mjs:2 \(moduleNames\).*TSX/);
+  assert.doesNotMatch(guide, /from "react"|require\(/);
+  assert.deepEqual(snapshot(dir), before);
+  put(
+    dir,
+    "src/client/index.ts",
+    'import {mountSurfaces} from "../../dslyx/surfaces.mjs";import * as React from "react";export function apply(ctx:Host){mountSurfaces(ctx,React)}',
+  );
+  assert.match(generate(dir).next.join("\n"), /moduleNames/);
+});
+test("ambiguous entries, invalid syntax, shadowed names and dynamic contexts get manual review", (t) => {
+  const dir = project(t);
+  for (const text of [
+    "export function apply({slots}){}",
+    "export function apply(ctx){",
+    'import React from "react";export function apply(ctx){const React=other;}',
+    "export const apply=getApply();",
+  ]) {
+    put(dir, "client.mjs", text);
+    const guide = generate(dir).next.join("\n");
+    assert.match(guide, /Review manually.*\nCheck client.mjs/);
+    assert.doesNotMatch(guide, /import \{|mountSurfaces\(|require\(/);
+  }
+  put(dir, "client.js", "export function apply(ctx){}");
+  assert.match(generate(dir).next.join("\n"), /client.mjs, client.js/);
+});
