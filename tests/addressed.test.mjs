@@ -522,3 +522,25 @@ test("an unset queued on the field being saved must review a changed default", a
   ]);
   assert.equal(editor.read(target), 27);
 });
+
+test("snapshot projection reads nested own values without copying each path", async () => {
+  const { project } = await import("../src/bindings.mjs");
+  let copies = 0;
+  const paths = ["limit", "missing", "empty"].map((key) => {
+    const path = ["rules", "A", key];
+    path.slice = (...args) => {
+      copies++;
+      return Array.prototype.slice.call(path, ...args);
+    };
+    return path;
+  });
+  const record = Object.assign(Object.create({ missing: 99 }), { limit: 10, empty: undefined });
+  const columns = ["__proto__", "missing", "empty"].map((id, i) => ({
+    id, binding: { path: paths[i] },
+  }));
+  const result = project({ rules: { A: record } }, columns);
+  assert.deepEqual(result, { ["__proto__"]: 10, empty: undefined });
+  assert.equal(Object.getPrototypeOf(result), Object.prototype);
+  assert.deepEqual(project({}, columns), {});
+  assert.equal(copies, 0);
+});

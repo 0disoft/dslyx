@@ -59,8 +59,9 @@ export function bindings(fields) {
   return { byId, resolve };
 }
 
-export function at(object, path) {
-  for (const part of path) {
+export function at(object, path, end = path.length) {
+  for (let i = 0; i < end; i++) {
+    const part = path[i];
     if (object == null || !Object.hasOwn(object, part)) return undefined;
     object = object[part];
   }
@@ -69,21 +70,22 @@ export function at(object, path) {
 
 export function rowPresent(values, { row, path }) {
   if (row === undefined) return true;
-  const parent = at(values, path.slice(0, -1));
+  const parent = at(values, path, path.length - 1);
   return parent != null && typeof parent === "object" && !Array.isArray(parent);
 }
 
 export function project(object, fields) {
-  const pairs = [];
+  // Build without inherited setters, then expose the same plain object as Object.fromEntries.
+  const result = Object.create(null);
   for (const {
     id,
     binding: { path },
   } of fields) {
-    const parent = at(object, path.slice(0, -1));
-    const key = path.at(-1);
-    if (parent != null && Object.hasOwn(parent, key)) pairs.push([id, parent[key]]);
+    const parent = at(object, path, path.length - 1);
+    const key = path[path.length - 1];
+    if (parent != null && Object.hasOwn(parent, key)) result[id] = parent[key];
   }
-  return Object.fromEntries(pairs);
+  return Object.setPrototypeOf(result, Object.prototype);
 }
 
 export function put(object, path, value, remove = false) {
