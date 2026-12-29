@@ -39,6 +39,30 @@ export function checkReplay(dir, fingerprint, visual) {
 
   checkRows(dir, visual);
 
+  const definition = join(dir, "dslyx/definition.mjs");
+  const source = readFileSync(definition, "utf8");
+  const priorCase = readFileSync(file, "utf8");
+  try {
+    writeFileSync(definition, source
+      .replace('id: "general"', 'id: "prefix-tab-advanced"')
+      .replace('id: "enabled"', 'id: "prefix-item-5-limit"'));
+    const collision = readDefinition(definition).fingerprint;
+    assert.notEqual(collision, fingerprint);
+    const spec = JSON.parse(priorCase);
+    writeFileSync(file, JSON.stringify({
+      ...spec, fingerprint: collision,
+      steps: [advanced, input("limit", "n"), save,
+        { action: "expect", field: "limit", value: "n", explicit: true, state: "ready", operations: 1 }],
+    }));
+    const [result] = visual(0, "--replay", file).cases;
+    assert.equal(result.step, 4);
+    assert.deepEqual(result.screen, { requests: 1, operations: 1, explicit: [true] });
+    assert.deepEqual(result.screen, result.cli);
+  } finally {
+    writeFileSync(definition, source);
+    writeFileSync(file, priorCase);
+  }
+
   // Preserve the editor state, but display an incorrect draft in the real number input.
   const entry = join(dir, "dslyx/settings.mjs");
   const original = readFileSync(entry, "utf8");

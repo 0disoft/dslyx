@@ -62,6 +62,11 @@ async function compare(page, spec, expected, cli) {
     const frame = await iframe.contentFrame();
     await frame.waitForFunction(() => typeof window.__dslyxReplay === "function");
     const panel = frame.locator(".dslyx-page");
+    // User IDs may themselves end in a generated tab, panel or row suffix.
+    const prefix = await panel.evaluate(root => {
+      const section = [...root.children].find(el => el.id.includes("-panel-"));
+      return section?.id.split("-panel-")[0] ?? "";
+    });
     const buttons = panel.locator(".dslyx-actions > button");
     const deadline = performance.now() + spec.timeout;
     const remaining = () => {
@@ -131,10 +136,10 @@ async function compare(page, spec, expected, cli) {
       } else if (s.action === "select") {
         const tabs = panel.getByRole("tab");
         if (await tabs.count())
-          await panel.locator('[role=tab][id$=' + JSON.stringify("-tab-" + s.category) + ']').click();
+          await panel.locator('[role=tab][id=' + JSON.stringify(prefix + "-tab-" + s.category) + ']').click();
       } else if (s.action === "input" || s.action === "unset") {
         const targetSuffix = suffix(fieldId(s, keys));
-        const row = panel.locator(".dslyx-row[id$=" + JSON.stringify(targetSuffix) + "]");
+        const row = panel.locator(".dslyx-row[id=" + JSON.stringify(prefix + targetSuffix) + "]");
         if (s.action === "unset") await row.locator(".dslyx-field > button").click();
         else {
           const control = row.locator("input,select");
@@ -162,20 +167,20 @@ async function compare(page, spec, expected, cli) {
           }
         }
       }
-      actual = await panel.evaluate((root, ids) => {
+      actual = await panel.evaluate((root, { ids, prefix }) => {
         const view = window.__dslyxReplay();
         const tabs = root.querySelectorAll('[role="tab"]');
         const selected = root.querySelectorAll('[role="tab"][aria-selected=true]');
         const visible = [...root.children].filter(el =>
-          el.id.includes("-panel-") && el.getClientRects().length && getComputedStyle(el).visibility === "visible");
+          el.id.startsWith(prefix + "-panel-") && el.getClientRects().length && getComputedStyle(el).visibility === "visible");
         const category = visible.length === 1 ? visible[0].id : undefined;
         const aligned = !tabs.length || (selected.length === 1 &&
           selected[0].getAttribute("aria-controls") === category);
         const displayed = ids.map((id) => {
-          const suffix = CSS.escape("-item-" + id.length + "-" + id);
-          const row = root.querySelector('.dslyx-row[id$="' + suffix + '"]');
+          const rowId = CSS.escape(id);
+          const row = root.querySelector(".dslyx-row#" + rowId);
           if (!row || !row.getClientRects().length) return null;
-          const control = row.querySelector('[id$="' + suffix + '-control"]');
+          const control = row.querySelector("#" + rowId + "-control");
           if (!control || !control.getClientRects().length || getComputedStyle(control).visibility !== "visible") return undefined;
           return control.type === "checkbox" ? control.checked : control.value;
         });
@@ -186,7 +191,7 @@ async function compare(page, spec, expected, cli) {
           .map(el => el.getAttribute("data-review-kind"));
         return { ...view, displayed, category, aligned, rows, reviews,
           focused: document.activeElement?.id, addFocus: document.activeElement?.getAttribute("data-add-group") };
-      }, cells.map(c => c.id));
+      }, { prefix, ids: cells.map(c => prefix + suffix(c.id)) });
       for (const key of ["requests", "operations", "revision", "state", "changes"])
         if (reference[key] !== actual[key]) return report("mismatch-" + key);
       if (s.action === "restore" && (actual.staged.length !== 1 || actual.staged[0] !== fieldId(s, keys)))
@@ -195,7 +200,7 @@ async function compare(page, spec, expected, cli) {
           JSON.stringify(reference.review) !== JSON.stringify(actual.reviews))
         return report("mismatch-review");
       if (!actual.aligned || (reference.category === undefined ? actual.category !== undefined :
-          !actual.category?.endsWith("-panel-" + reference.category)))
+          actual.category !== prefix + "-panel-" + reference.category))
         return report("mismatch-category");
       for (const group of groups) {
         const order = reference.orders[group.id];
@@ -211,7 +216,7 @@ async function compare(page, spec, expected, cli) {
       }
       if (focus !== undefined) {
         const first = focus && cells.find(c => c.alias === focus && c.shown);
-        if (first ? !actual.focused?.endsWith(suffix(first.id) + "-control") : actual.addFocus !== s.group)
+        if (first ? actual.focused !== prefix + suffix(first.id) + "-control" : actual.addFocus !== s.group)
           return report("mismatch-focus");
       }
       for (const [index, {id, source, shown}] of cells.entries()) {
