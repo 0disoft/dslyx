@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.17.0 · Private evaluation
+
+- Compare planned surfaces with reachable source registrations and per-host lifecycle evidence in verify. Use `--strict-surfaces` to require the comparison.
+- Retain partial registration counts when a host never registers all expected slots.
+
 ## 1.16.0 · Private evaluation
 
 - Trace slot aliases, literal registration tables, local wrappers and DSH lifecycle callbacks. Include wrapper calls and table rows in the registration path.

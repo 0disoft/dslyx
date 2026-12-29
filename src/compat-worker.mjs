@@ -147,8 +147,8 @@ async function run({ dir, binary, version, analysis, timeout }) {
     await page.keyboard.press("Escape");
     const expected = analysis.slots.map(({ slot, id }) => ({ slot, id }));
     const registrations = (generation) =>
-      wait(() =>
-        page.evaluate(
+      wait(async () => {
+        const observed = await page.evaluate(
           ({ expected, generation }) => {
             const log = window.__dslyxCompat;
             if (!log || log.loads < generation) return;
@@ -165,11 +165,14 @@ async function run({ dir, binary, version, analysis, timeout }) {
                 attempts: items.length,
               };
             });
-            return rows.every((r) => r.count > 0) ? rows : null;
+            return rows;
           },
           { expected, generation },
-        ),
-      );
+        );
+        if (!observed) return;
+        if (generation === 1) report.slots = observed;
+        return observed.every((r) => r.count > 0) ? observed : null;
+      });
     step("register");
     report.slots = await registrations(1);
     if (report.slots.some((r) => r.count !== 1 || r.attempts !== 1))

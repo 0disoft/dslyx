@@ -6,7 +6,8 @@ import { readOptionalFile } from "./check-file.mjs";
 import { doctor } from "./doctor.mjs";
 import { check } from "./check.mjs";
 import { inspectProject } from "./inspect.mjs";
-import { generate } from "./generate.mjs";
+import { compat, surfaceObservations } from "./compat.mjs";
+import { DuplicateSlot, generate, surfaceSource } from "./generate.mjs";
 
 function report(stages) {
   const required = stages.filter((s) => s.required);
@@ -45,6 +46,7 @@ export async function verify(args) {
     args,
     allowPositionals: true,
     options: {
+      "strict-surfaces": { type: "boolean" },
       json: { type: "boolean" },
       previous: { type: "string", multiple: true },
       replay: { type: "string", multiple: true },
@@ -78,6 +80,7 @@ export async function verify(args) {
   const manifest = readOptionalFile(join(dir, "package.json"));
   if (!manifest) throw Error("Expected a regular package.json in " + dir);
   const surfaces = JSON.parse(manifest)?.dslyx?.surfaces === true;
+  const strict = !!values["strict-surfaces"];
   const stages = [];
   function skip(id, reason) {
     stages.push({
@@ -151,7 +154,13 @@ export async function verify(args) {
   });
   if (surfaces)
     await stage("generate", ["generate", dir], ["package.json"], () => {
-      const evidence = generate(dir);
+      let evidence;
+      try {
+        evidence = generate(dir);
+      } catch (error) {
+        if (!strict || !(error instanceof DuplicateSlot)) throw error;
+        return { status: "fail", summary: error.message, evidence: { conflict: error.message } };
+      }
       return {
         evidence,
         summary: evidence.blocked
@@ -212,7 +221,6 @@ export async function verify(args) {
       async () => {
         for (const binary of binaries)
           if (!statSync(binary)?.isFile()) throw Error("Expected a host executable: " + binary);
-        const { compat } = await import("./compat.mjs");
         const evidence = await compat(dir, {
           host: binaries,
           run: true,
@@ -220,7 +228,22 @@ export async function verify(args) {
           timeout: timeout[0],
         });
         const { analysis, cells } = evidence;
-        const failed = analysis.issues.length || cells.some((c) => c.status === "failed");
+        const planned = stages.find((s) => s.id === "generate")?.evidence?.surfaces;
+        const incomplete = (c) =>
+          strict &&
+          planned?.length &&
+          c.stage === "register" &&
+          c.reason === "not-observed" &&
+          (!c.slots ||
+            c.slots.every(
+              (r) =>
+                (r.count === 1 && r.attempts === 1) ||
+                (r.count === 0 &&
+                  r.attempts === 0 &&
+                  planned.some((p) => p.slot === r.slot && p.id === r.id)),
+            ));
+        const failed =
+          analysis.issues.length || cells.some((c) => c.status === "failed" && !incomplete(c));
         const missing = cells.filter((c) => c.status === "unverified");
         const errors = missing.filter(
           (c) => c.stage !== "preflight" && c.reason !== "unsupported-label",
@@ -230,12 +253,75 @@ export async function verify(args) {
           summary: cells
             .map((c) => [c.version ?? "unknown host", c.status, c.reason].filter(Boolean).join(" "))
             .join(", "),
-          status: failed ? "fail" : missing.length ? "unknown" : "pass",
+          status: failed ? "fail" : missing.length || cells.some(incomplete) ? "unknown" : "pass",
           rows: analysis.slots,
           error: errors.map((c) => c.reason).join(", "),
         };
       },
     );
   }
+  if (surfaces || strict) {
+    stages.push(connectionStage(stages, strict, host, surfaces, args));
+  }
   return report(stages);
+}
+
+function connectionStage(stages, strict, host, surfaces, args) {
+  const evidenceFor = (id) => stages.find((s) => s.id === id)?.evidence;
+  const plan = evidenceFor("generate");
+  const source = evidenceFor("inspect")?.registrations ?? [];
+  const cells = evidenceFor("compat")?.cells ?? [];
+  const slots = (plan?.surfaces ?? []).map(({ file, slot, id }) => {
+    const { matches, current, linked } = surfaceSource(plan, source, slot, id);
+    const hosts = surfaceObservations(cells, slot, id);
+    const conflict = matches.length > 1 || hosts.some((h) => h.status === "fail");
+    const confirmed =
+      !host.length || (hosts.length === host.length && hosts.every((h) => h.status === "pass"));
+    return {
+      file,
+      slot,
+      id,
+      current,
+      source: matches,
+      hosts,
+      status: conflict ? "fail" : linked && confirmed ? "pass" : "unknown",
+      reason: conflict
+        ? "duplicate-registration"
+        : !current
+          ? "regenerate-required"
+          : !linked
+            ? "mount-unverified"
+            : !confirmed
+              ? "runtime-unverified"
+              : null,
+    };
+  });
+  const failed = plan?.blocked || plan?.conflict || slots.some((s) => s.status === "fail");
+  const passed = slots.filter((s) => s.status === "pass").length;
+  const reason = !surfaces
+    ? "surfaces-disabled"
+    : !plan
+      ? "plan-unavailable"
+      : (plan.conflict ??
+        (plan.blocked ? "output-conflict" : !slots.length ? "no-surfaces" : null));
+  return {
+    id: "connections",
+    required: strict,
+    status: failed ? "fail" : slots.length && passed === slots.length ? "pass" : "unknown",
+    summary:
+      reason ??
+      [
+        passed +
+          "/" +
+          slots.length +
+          (host.length ? " source and host checks" : " source checks, runtime not requested"),
+        ...slots.filter((s) => s.reason).map((s) => s.slot + ":" + s.id + " " + s.reason),
+      ].join(" · "),
+    evidence: { reason, requestedHosts: host.length, slots },
+    locations: locations(
+      slots.map((s) => s.file),
+      slots.flatMap((s) => s.source),
+    ),
+    command: ["dslyx", "verify", ...args.filter((arg) => arg !== "--json"), "--json"],
+  };
 }

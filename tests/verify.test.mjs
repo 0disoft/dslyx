@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
   mkdtempSync,
+  mkdirSync,
   writeFileSync,
   readFileSync,
   rmSync,
@@ -16,6 +17,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { scaffold } from "../src/scaffold.mjs";
 import { verify } from "../src/verify.mjs";
+import { generate } from "../src/generate.mjs";
+import { surfaceObservations } from "../src/compat.mjs";
 
 const stage = (result, id) => result.stages.find((s) => s.id === id);
 function cli(expected, ...args) {
@@ -149,4 +152,141 @@ test("file comparison cannot follow a linked settings directory or drop later re
   assert.match(stage(result, "schema").error, /Unsafe directory/);
   assert.equal(stage(result, "schema").evidence, null);
   assert.equal(stage(result, "replay").status, "pass");
+});
+
+async function surfaceProject(t) {
+  const { dir, manifest, pkg, root } = await setup(t);
+  writeFileSync(manifest, JSON.stringify({ ...pkg, dslyx: { surfaces: true } }));
+  const addPair = (id) => {
+    const path = join(dir, "surfaces", id);
+    mkdirSync(path, { recursive: true });
+    const view = "export default function View(){return null}";
+    writeFileSync(join(path, "sidebar.tsx"), "export const meta={};" + view);
+    writeFileSync(join(path, "main.tsx"), view);
+  };
+  addPair("alpha");
+  const file = join(dir, "client.mjs");
+  const original = readFileSync(file, "utf8");
+  const mount = (code) =>
+    writeFileSync(
+      file,
+      'import {mountSurfaces} from "./dslyx/surfaces.mjs";\n' +
+        original.replace("mount(ctx", code + "\nmount(ctx"),
+    );
+  return { dir, root, addPair, mount };
+}
+const strict = "--strict-surfaces";
+const call = "mountSurfaces(ctx, React);";
+
+test("a plan, generated files and unused imports do not prove a connection", async (t) => {
+  const { dir, root, mount } = await surfaceProject(t);
+  const file = join(dir, "dslyx/surfaces.mjs");
+  const plan = await verify([dir, strict]);
+  assert.equal(plan.exitCode, 3);
+  assert.equal(existsSync(file), false);
+  generate(dir, { write: true });
+  const marker = join(root, "executed");
+  mount("if (enabled) " + call);
+  appendFileSync(
+    join(dir, "client.mjs"),
+    '\nimport {writeFileSync} from "node:fs"; writeFileSync(' +
+      JSON.stringify(marker) +
+      ',"oops");',
+  );
+  const result = cli(3, dir, strict);
+  assert.equal(existsSync(marker), false);
+  assert.equal(stage(result, "connections").status, "unknown");
+  mount("");
+  const normal = cli(0, dir);
+  assert.equal(stage(normal, "generate").status, "pass");
+  assert.equal(stage(normal, "connections").required, false);
+  const incomplete = stage(cli(3, dir, strict), "connections");
+  assert.equal(incomplete.required, true);
+  assert.deepEqual(
+    incomplete.evidence.slots.map((s) => s.reason),
+    ["mount-unverified", "mount-unverified"],
+  );
+  assert.deepEqual(incomplete.command, ["dslyx", "verify", dir, strict, "--json"]);
+});
+
+test("one old pair cannot confirm a second pair, even with the same slot names", async (t) => {
+  const { dir, addPair, mount } = await surfaceProject(t);
+  generate(dir, { write: true });
+  mount(call);
+  addPair("beta");
+  const partial = await verify([dir, strict]);
+  assert.equal(partial.exitCode, 3);
+  const rows = stage(partial, "connections").evidence.slots;
+  assert.deepEqual(
+    rows.map((s) => [s.id, s.source.length]),
+    [
+      ["alpha", 1],
+      ["alpha", 1],
+      ["beta", 0],
+      ["beta", 0],
+    ],
+  );
+  assert.equal(
+    rows.some((s) => s.id === "beta" && s.status === "pass"),
+    false,
+  );
+  generate(dir, { write: true });
+  const linked = cli(0, dir, strict);
+  const step = stage(linked, "connections");
+  assert.equal(step.status, "pass");
+  assert.equal(step.evidence.slots.length, 4);
+  for (const row of step.evidence.slots) {
+    assert.equal(row.source[0].file, "dslyx/surfaces.mjs");
+    assert.ok(row.source[0].line > 0);
+    assert.deepEqual(row.hosts, []);
+  }
+  const unsupported = await verify([
+    dir,
+    strict,
+    "--host",
+    join(dir, "client.mjs"),
+    "--run",
+    "--trust-build",
+  ]);
+  assert.equal(unsupported.exitCode, 3);
+  assert.equal(stage(unsupported, "connections").evidence.slots[0].reason, "runtime-unverified");
+  mount(call + call);
+  assert.equal(cli(1, dir, strict).stages.find((s) => s.id === "connections").status, "fail");
+  mount(call);
+  appendFileSync(join(dir, "dslyx/surfaces.mjs"), "// edited");
+  assert.equal(stage(cli(1, dir, strict), "connections").status, "fail");
+});
+
+test("runtime evidence must match both keys and complete every lifecycle per host", () => {
+  const row = {
+    slot: "main",
+    id: "a",
+    count: 1,
+    attempts: 1,
+    visible: true,
+    afterDispose: 0,
+    afterReregister: 1,
+  };
+  const cell = { status: "passed", slots: [row] };
+  const results = surfaceObservations(
+    [
+      cell,
+      {
+        ...cell,
+        slots: [
+          { ...row, slot: "sidebar.panellist" },
+          { ...row, id: "b" },
+        ],
+      },
+      { ...cell, status: "unverified" },
+      { ...cell, slots: [{ ...row, afterDispose: 1 }] },
+      { ...cell, slots: [{ ...row, attempts: 2 }] },
+    ],
+    "main",
+    "a",
+  );
+  assert.deepEqual(
+    results.map((r) => r.status),
+    ["pass", "unknown", "unknown", "unknown", "fail"],
+  );
 });

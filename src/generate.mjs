@@ -101,6 +101,20 @@ function metadata(file, text, kind, folder) {
   };
 }
 
+export function surfaceSource(plan, registrations, slot, id) {
+  const matches = registrations.filter((row) => row.slot === slot && row.id === id);
+  const current = plan.changes.every(
+    ({ file, status }) => (file !== moduleFile && file !== hostFile) || status === "unchanged",
+  );
+  return {
+    matches,
+    current,
+    linked: current && matches.length === 1 && matches[0].file === moduleFile,
+  };
+}
+
+export class DuplicateSlot extends Error {}
+
 function discover(dir, existing) {
   const root = join(dir, "surfaces");
   if (!stat(root)) return [];
@@ -112,7 +126,7 @@ function discover(dir, existing) {
     const key = slot + ":" + id;
     if (file === moduleFile) {
       if (generated.has(key))
-        throw Error("Duplicate slot " + key + ". Call mountSurfaces only once.");
+        throw new DuplicateSlot("Duplicate slot " + key + ". Call mountSurfaces only once.");
       generated.add(key);
     } else seen.add(key);
   }
@@ -134,7 +148,7 @@ function discover(dir, existing) {
     for (const row of group.values()) {
       if (row.kind === "main") row.id = group.get("sidebar").id;
       const key = row.slot + ":" + row.id;
-      if (seen.has(key)) throw Error("Duplicate slot " + key + " at " + row.file);
+      if (seen.has(key)) throw new DuplicateSlot("Duplicate slot " + key + " at " + row.file);
       seen.add(key);
       rows.push(row);
     }

@@ -8,7 +8,7 @@
 
 A toolkit in development for multilingual settings pages in DeepSeek Harness plugins.
 
-Version 1.16.0 is a private evaluation candidate. See the [changelog](CHANGELOG.md) and check the receipt for the exact archive and environment tested. No public license has been granted for the framework or generated files.
+Version 1.17.0 is a private evaluation candidate. See the [changelog](CHANGELOG.md) and check the receipt for the exact archive and environment tested. No public license has been granted for the framework or generated files.
 
 [API reference](docs/api.md) · [Agent examples](docs/agent-examples.md) · [Support matrix and recovery guide](docs/release.ko.md) · [License review](NOTICE.md)
 
@@ -20,7 +20,7 @@ In an empty project with the trusted archive and Node 26, run the following comm
 
 ```sh
 npm init -y
-npm install --save-dev --ignore-scripts ./dslyx-1.16.0.tgz
+npm install --save-dev --ignore-scripts ./dslyx-1.17.0.tgz
 npm exec --offline -- dslyx create dsh-demo --template settings
 npm exec --offline -- dslyx check dsh-demo
 cd dsh-demo
@@ -66,6 +66,8 @@ Choose `check`, `language`, `settings`, `list` or `custom`. Conflicts block all 
 [Integration steps and measurements](docs/starters.ko.md) · [Executable create-dsh-kit example](scripts/starters.mjs) · [Natural Korean pilot](docs/pilot.ko.md)
 
 ## Verify a project
+
+For generated surfaces, `dslyx verify ../dsh-example --strict-surfaces` checks that the client actually reaches the generated registrations. Without a host this is a source check only. A successful generation plan alone does not establish a connection.
 
 Run `dslyx verify ../dsh-example --json` for a [versioned report](docs/verify.ko.md) with individual command arguments, evidence and locations. The default checks source only. Add `--previous ../old` for schema comparison or `--replay ./case.json` for a mock scenario. Host execution requires an explicit trusted build and executable. Exit codes in priority order are 2 for errors, 1 for failures, 3 for insufficient required evidence and 0 for success.
 

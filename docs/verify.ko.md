@@ -1,4 +1,4 @@
-# 1.13.0 · 프로젝트 검증
+# 1.17.0 · 프로젝트 검증
 
 저장소에서는 `dslyx` 대신 `node bin/dslyx.mjs`를 사용한다. 프로젝트 디렉터리와 일반 파일인 package.json이 필요하다.
 
@@ -9,6 +9,26 @@ dslyx verify ../dsh-example --json > report.json
 
 기본 검사는 대상 코드, npm 스크립트, 브라우저, 호스트를 실행하지 않는다. 프로젝트 파일을 변경하지 않으며 Playground 편집기를 켤 필요도 없다. 보고서는 검사 대상 디렉터리 밖에 두는 편이 좋다. 경로, 코드 위치와 진단 정보가 포함되므로 공유 전에 내용을 확인한다.
 
+## 생성한 화면의 연결 확인
+
+```sh
+dslyx verify ../dsh-example --strict-surfaces --json
+dslyx verify ../dsh-example --strict-surfaces --host "$RC" --run --trust-build --json
+```
+
+`dslyx.surfaces: true`이면 기본 보고서에 선택 단계 `connections`가 추가된다. 생성 계획 통과와 실제 등록을 구분하며 기본 종료 코드는 유지한다. `--strict-surfaces`는 이 단계를 필수로 바꾼다. 호스트 없이 실행하면 소스만 검사한다. 호스트를 지정하면 모든 호스트에서 등록 1회, 표시, 해제 후 0개, 재등록 후 1개를 확인해야 한다. 플래그만으로 빌드나 프로젝트 코드가 실행되지는 않는다.
+
+`connections.evidence.slots`에서 계획 파일과 슬롯 이름·ID를 확인한다. `source`는 진입점에서 추적한 등록 위치, `hosts`는 각 호스트의 관찰 결과다. 빈 호스트 목록은 실행을 확인했다는 뜻이 아니다. 등록 대기 중 일부만 확인되면 `observation.count`와 `attempts`를 비교한다. 표시와 해제까지 검사하지 못한 슬롯은 최종 통과로 세지 않는다.
+
+| 결과 | 확인할 내용 |
+|---|---|
+| surfaces-disabled / no-surfaces | 생성 옵션과 surfaces/ 아래의 화면 선언을 확인한다. |
+| regenerate-required | generate 계획을 검토한 뒤 등록 모듈과 호스트 도우미를 다시 생성한다. |
+| mount-unverified | 진입점에서 mountSurfaces(ctx, React)를 한 번 호출하는지 확인한다. 조건부 호출은 확정하지 않는다. |
+| runtime-unverified | 소스와 빌드가 일치하는지, 서버 진입점의 의존성이 임시 호스트에도 포함되는지 확인한다. |
+
+엄격 검사에서 위 증거 부족은 3이다. 등록을 관찰하지 못한 경우 원래 compat 결과는 evidence에 유지한다. 중복 등록과 생성 파일 소유권 충돌은 1이며 잘못된 입력이나 실행 오류는 2가 우선한다. 기본 검사로 돌아가려면 `--strict-surfaces`를 뺀다.
+
 ## 단계별 판정
 
 | ID | 실행 조건 | 근거 |
@@ -17,6 +37,7 @@ dslyx verify ../dsh-example --json > report.json
 | check | 항상 | 번역 오류가 있으면 fail. 경고는 결과에 남긴다. |
 | inspect | 항상 | 등록과 참조를 추적한다. 진입점을 정하지 못하면 unknown. 미해결 참조는 별도로 표시한다. |
 | generate | package.json의 dslyx.surfaces가 true | 등록 파일 생성 계획만 확인한다. 출력 충돌은 fail. |
+| connections | 생성 옵션 활성화 또는 --strict-surfaces | 생성 계획과 소스 등록, 요청된 호스트의 관찰을 대조한다. 엄격 검사에서만 필수다. |
 | schema | --previous | 높은 위험은 fail, 추가 검토가 필요하면 unknown |
 | replay, replay-2, … | --replay마다 한 번 | 지정한 사례 자체의 정의와 입력으로 모의 저장을 재생한다. 기대 불일치는 fail. |
 | compat | --host와 --run, --trust-build를 함께 지정 | 지정한 호스트에서 슬롯 수명 주기를 확인한다. 미지원 버전이나 빌드 부재는 unknown. 실제 저장이나 권한은 검증하지 않는다. |

@@ -207,3 +207,25 @@ export async function compat(
   }
   return { platform: process.platform + "-" + process.arch, analysis, cells };
 }
+
+// Keep per-host evidence separate: a matched contract is not a browser observation.
+export function surfaceObservations(cells, slot, id) {
+  return cells.map((cell) => {
+    const row = cell.slots?.find((r) => r.slot === slot && r.id === id);
+    const conflict = row && (row.count > 1 || row.attempts > 1 || row.afterReregister > 1);
+    const complete =
+      cell.status === "passed" &&
+      row?.count === 1 &&
+      row.attempts === 1 &&
+      row.visible === true &&
+      row.afterDispose === 0 &&
+      row.afterReregister === 1;
+    return {
+      host: cell.host,
+      version: cell.version,
+      status: conflict ? "fail" : complete ? "pass" : "unknown",
+      reason: cell.reason ?? null,
+      observation: row ?? null,
+    };
+  });
+}
