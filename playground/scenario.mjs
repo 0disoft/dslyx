@@ -1,4 +1,4 @@
-import { bindings, put } from "../src/bindings.mjs";
+import { bindings, put, putKey } from "../src/bindings.mjs";
 export function settingsBase(categories) {
   const base = {};
   for (const { repeat } of categories)
@@ -54,12 +54,13 @@ export function scenarioForm(scenario, base, signal = undefined) {
     next.value = structuredClone(base);
     for (const op of operations) put(next.user, op.path, op.value, op.op === "unset");
     function overlay(target, user) {
-      for (const [key, value] of Object.entries(user)) {
+      for (const key of Object.keys(user)) {
+        const value = user[key];
         if (value && typeof value === "object" && !Array.isArray(value)) {
           const child = Object.hasOwn(target, key) ? target[key] : undefined;
-          if (child == null) put(target, [key], {});
+          if (child == null) putKey(target, key, {});
           overlay(target[key], value);
-        } else put(target, [key], value);
+        } else putKey(target, key, value);
       }
     }
     overlay(next.value, next.user);

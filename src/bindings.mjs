@@ -88,6 +88,11 @@ export function project(object, fields) {
   return Object.setPrototypeOf(result, Object.prototype);
 }
 
+export function putKey(object, key, value) {
+  if (!safe(key)) throw Error("Invalid storage path");
+  object[key] = value;
+}
+
 export function put(object, path, value, remove = false) {
   if (!Array.isArray(path) || !path.length || !Array.from(path).every(safe))
     throw Error("Invalid storage path");
