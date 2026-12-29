@@ -112,3 +112,5 @@ dslyx visual . --replay case.json --out ./reports
 - mismatch-category는 선택한 탭과 실제로 보이는 패널이 다르거나 예상 패널이 숨겨진 경우다.
 - issue.code가 mismatch-control이면 실제 표시값, mismatch-value이면 편집기 값, mismatch-ownership이면 상속 여부에서 차이가 났다. cli-로 시작하면 독립 재생의 해당 단계도 확인한다.
 - 값을 비교하는 과정은 메모리에서 끝난다. 화면 URL에 입력을 넣지 않으며 --out에는 report.json만 저장한다. 일반 visual 검사와 달리 실패해도 스크린샷을 저장하지 않는다.
+
+반복 그룹이 여러 개면 `select`로 대상 탭을 먼저 연다. 브라우저는 해당 그룹에 표시된 행만 기준으로 이동 횟수와 삭제 후 포커스를 계산한다. 행 별칭은 탭을 전환해도 재생 전체의 추가 순서를 유지한다.

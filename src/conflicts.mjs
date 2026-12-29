@@ -147,10 +147,11 @@ export function planReview(
   uncertain,
   restoreId = undefined,
   previous = undefined,
+  verifyOnly = false,
 ) {
   const continuity = new Map();
   const byId = new Map(changes.map((change) => [change.id, change]));
-  const reusable = !uncertain && view.writable && previous?.revision === view.revision;
+  const reusable = verifyOnly || (!uncertain && view.writable && previous?.revision === view.revision);
   const items = [],
     layouts = new Map(),
     fields = new Map();

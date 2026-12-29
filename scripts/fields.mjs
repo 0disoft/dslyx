@@ -47,6 +47,10 @@ try {
   await button("+ 선택지").click();
   await input("선택값 2").fill("third");
   await input("선택지 번역 키 2").selectOption("common.auto");
+  await input("선택값 2").fill("manual");
+  await page.getByRole("alert").filter({ hasText: /선택값은 중복 없이/ }).waitFor();
+  assert.ok(await button("패치 다운로드").isDisabled());
+  await input("선택값 2").fill("third");
   await page
     .locator(".comparison")
     .getByText(/사라진 선택값/)

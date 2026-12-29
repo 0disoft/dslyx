@@ -1,3 +1,4 @@
+import { definition as readDefinition } from "../../src/replay-case.mjs";
 import assert from "node:assert/strict";
 import { join, resolve } from "node:path";
 import { readFileSync, writeFileSync, readdirSync } from "node:fs";
@@ -182,6 +183,31 @@ document.addEventListener("click", event => {
       assert.equal(report.cases[0].issue.code, code);
       assert.deepEqual(readdirSync(report.output), ["report.json"]);
     }
+    writeFileSync(entry, settings);
+    const categories = ["a", "b"].map(id => ({
+      id, label: id, repeat: { rows: id + "Data", order: id + "Order" },
+      items: [{ type: "number", id: id + "Val", label: "Num", default: 1,
+        binding: { key: id + "Amount", path: ["amount"] } }],
+    }));
+    writeFileSync(definition, `export const categories = ${JSON.stringify(categories)};
+export const messages = { en: {} };`);
+    multi.fingerprint = readDefinition(definition).fingerprint;
+    multi.steps = [
+      { action: "add", group: "a" }, { action: "add", group: "a" },
+      { action: "select", category: "b" }, { action: "add", group: "b" },
+      { action: "apply" }, { action: "select", category: "a" },
+      { action: "move", group: "a", row: "r1" }, { action: "apply" },
+      { action: "expect", group: "a", order: ["r2", "r1"], operations: 6 },
+      { action: "remove", group: "a", row: "r1" },
+      { action: "remove", group: "a", row: "r2" },
+      { action: "expect", group: "a", order: [] },
+      { action: "select", category: "b" },
+      { action: "expect", group: "b", order: ["r3"], state: "draft", operations: 6 },
+    ];
+    writeFileSync(path, JSON.stringify(multi));
+    const [groups] = visual(0, "--replay", path).cases;
+    assert.equal(groups.step, multi.steps.length);
+    assert.deepEqual(groups.screen, groups.cli);
   } finally {
     writeFileSync(definition, original);
     writeFileSync(entry, settings);

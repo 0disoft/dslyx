@@ -445,7 +445,7 @@ function Editor({ model }) {
               편집
             </button>
           )}{" "}
-          {result.error}
+          {error.replace(/^Expected unique string choices for (.+)$/, "$1 · 선택값은 중복 없이 문자열로 입력하고 각 항목의 라벨을 선택하세요.")}
         </div>
       )}
       <fieldset disabled={busy}>

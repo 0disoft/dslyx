@@ -78,7 +78,7 @@ async function compare(page, spec, expected, cli) {
       const reference = expected[step - 1];
       page.setDefaultTimeout(Math.min(4000, remaining()));
       let focus;
-      const tools = panel.locator("[data-row-key]");
+      const tools = panel.locator("[data-row-key]:visible");
       if (s.action === "peer") {
         const saved = await frame.evaluate(input => window.__dslyxPeer(input), {
           field: s.field, row: keys.get(s.row), value: spec.inputs[s.input],
@@ -109,17 +109,19 @@ async function compare(page, spec, expected, cli) {
         aliases.set(added[0], alias);
         focus = alias;
       } else if (s.action === "move" || s.action === "remove") {
-        const prior = (await tools.evaluateAll(nodes => nodes.map(n => n.dataset.rowKey)))
+        const group = panel.locator("[data-row-key][data-row-group=" + JSON.stringify(s.group) + "]:visible");
+        const prior = (await group.evaluateAll(nodes => nodes.map(n => n.dataset.rowKey)))
           .map(key => aliases.get(key));
         const start = prior.indexOf(s.row);
-        const toolbar = panel.locator("[data-row-key=" + JSON.stringify(keys.get(s.row)) + "]");
+        if (start < 0) return report("mismatch-order");
+        const toolbar = group.and(panel.locator("[data-row-key=" + JSON.stringify(keys.get(s.row)) + "]"));
         if (s.action === "remove") {
           await toolbar.locator("button").nth(2).click();
           focus = prior[start + 1] ?? prior[start - 1] ?? null;
         } else {
           const rest = prior.filter(alias => alias !== s.row);
           const end = s.before ? rest.indexOf(s.before) : rest.length;
-          if (start < 0 || end < 0) return report("mismatch-order");
+          if (end < 0) return report("mismatch-order");
           for (let i = start; i !== end; i += Math.sign(end - start)) {
             page.setDefaultTimeout(Math.min(4000, remaining()));
             await toolbar.locator("button").nth(start < end ? 1 : 0).click();

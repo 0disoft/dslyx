@@ -375,6 +375,7 @@ function echoHost(t, initial, outcome = "refused") {
   return {
     editor,
     writes: () => writes,
+    silent(patch) { current = { ...current, ...patch }; },
     publish(patch = {}) {
       current = { ...current, ...patch };
       notify();
@@ -459,4 +460,23 @@ test("lost response never carries a decision or triggers automatic resend", asyn
   assert.equal(editor.resolveReview(after, decide(before)), false);
   assert.equal(after.canSave, false);
   assert.equal(writes(), 1);
+});
+
+test("silent same-revision changes invalidate approval before resolving or rebasing", t => {
+  for (const legacy of [false, true]) {
+    const { editor, publish, silent, writes } = echoHost(t, initialHost);
+    const target = editor.target("limit");
+    editor.set(target, 11);
+    const patch = limit => ({ value: { ...initialHost.value, limit }, user: { limit } });
+    const first = publish({ revision: 2, ...patch(20) });
+    silent(patch(30));
+    const accept = state => legacy
+      ? editor.rebase(state, [{ target, action: "keep" }])
+      : editor.resolveReview(state, decide(state));
+    assert.equal(accept(first), false);
+    const next = editor.getSnapshot();
+    assert.equal(next.review[0].latest.value, 30);
+    assert.equal(accept(next), true);
+    assert.equal(writes(), 0);
+  }
 });

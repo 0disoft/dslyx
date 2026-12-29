@@ -1,7 +1,7 @@
 import { callbackState } from "./callback-state.mjs";
 import { rowPresent } from "./bindings.mjs";
 import { lastSave } from "./restore.mjs";
-import { planReview } from "./conflicts.mjs";
+import { choiceToken, planReview } from "./conflicts.mjs";
 import { cellId } from "./rows.mjs";
 import { defineFields, validate } from "./fields.mjs";
 
@@ -214,6 +214,21 @@ function makeEditor(form, fields, mode) {
     if (mode === "immediate" && !restoring && snapshot.canSave) return save();
   }
 
+  function matchesReview(current) {
+    if (!reviewPlan) return true;
+    // Recheck even a silent same-revision update. Never publish this verification plan.
+    const changes = snapshot.changes.map(change => ({
+      ...change,
+      before: current.value[change.id],
+      after: change.inherit ? current.base[change.id] : change.after,
+    }));
+    const { items } = planReview(
+      form, current, changes, origins, uncertain, restoring?.path[0], reviewPlan, true,
+    );
+    return items.length === reviewPlan.items.length &&
+      items.every((item, i) => choiceToken(item) === choiceToken(reviewPlan.items[i]));
+  }
+
   function liveReview(review) {
     if (review !== snapshot || !snapshot.writable || review.currentRevision !== view.revision)
       return;
@@ -222,6 +237,7 @@ function makeEditor(form, fields, mode) {
       ready(current) &&
       current.writable &&
       current.revision === view.revision &&
+      matchesReview(current) &&
       review === snapshot
     )
       return current;
