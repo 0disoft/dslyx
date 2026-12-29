@@ -55,9 +55,11 @@ export function scenarioForm(scenario, base, signal = undefined) {
     for (const op of operations) put(next.user, op.path, op.value, op.op === "unset");
     function overlay(target, user) {
       for (const [key, value] of Object.entries(user)) {
-        if (value && typeof value === "object" && !Array.isArray(value))
-          overlay((target[key] ??= {}), value);
-        else target[key] = value;
+        if (value && typeof value === "object" && !Array.isArray(value)) {
+          const child = Object.hasOwn(target, key) ? target[key] : undefined;
+          if (child == null) put(target, [key], {});
+          overlay(target[key], value);
+        } else put(target, [key], value);
       }
     }
     overlay(next.value, next.user);

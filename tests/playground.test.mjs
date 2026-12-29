@@ -241,3 +241,29 @@ test("opt-in generation watches directories, reports conflicts and recovers with
   write("surfaces/new/composer.tsx", view);
   await next((e) => !e.issue && read().includes("surfaces/new"));
 });
+
+test("scenario writes keep inherited names local to each settings snapshot", async () => {
+  const form = scenarioForm("normal", { rows: { existing: { score: 3 } } });
+  const path = ["rows", "toString", "score"];
+  assert.equal(await form.mutate([{ op: "set", path, value: 7 }], 1), true);
+  const { value, user, base } = form.getSnapshot();
+  assert.deepEqual(value.rows, { existing: { score: 3 }, toString: { score: 7 } });
+  assert.deepEqual(user.rows, { toString: { score: 7 } });
+  assert.equal(Object.hasOwn(base.rows, "toString"), false);
+});
+
+test("nested objects cannot bypass storage key checks or publish a partial batch", async () => {
+  const form = scenarioForm("normal", { enabled: false, rows: {} });
+  const initial = form.getSnapshot();
+  let notifications = 0;
+  const stop = form.subscribe(() => notifications++);
+  for (const key of ["__proto__", "constructor", "prototype"]) {
+    await assert.rejects(form.mutate([
+      { op: "set", path: ["enabled"], value: true },
+      { op: "set", path: ["rows"], value: { A: { [key]: {} } } },
+    ], 1), /Invalid storage path/);
+    assert.equal(form.getSnapshot(), initial);
+    assert.equal(notifications, 0);
+  }
+  stop();
+});
