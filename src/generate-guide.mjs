@@ -214,6 +214,6 @@ function analyzeConnection(project) {
       apply.asteriskToken ||
       (factory && !runtime)
         ? null
-        : { ast, body: apply.body, runtime, binding, path, mount, ctx, call },
+        : { ast, body: apply.body, runtime, named, binding, path, mount, ctx, call },
   };
 }

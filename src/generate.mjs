@@ -327,18 +327,25 @@ export function generate(
     return { file, status, expected };
   });
   const blocked = changes.some((c) => c.status === "conflict");
+  const inject = pkg?.dsh?.client?.inject;
+  const needsSettings =
+    surfaces.some((row) => row.kind === "settings") &&
+    !(Array.isArray(inject) && inject.includes("@deepseek-ai/dsh-client-ui-settings"));
   if (connect) {
     const created = changes.every((c) => c.status === "create");
     const ready = !!saved || created || changes.every((c) => c.status === "unchanged");
     const plan =
       !blocked &&
+      !(saved && needsSettings) &&
       ready &&
       connectionChanges(project, guide.site, surfaces, saved, rollback, created);
     if (!plan) {
       if (apply) throw Error("No matching connection plan. Preview again.");
       const reason = rollback
         ? "No removable connection."
-        : "Manual review required. Check the build, slots, entry and generated outputs.";
+        : saved && needsSettings
+          ? "Settings now require @deepseek-ai/dsh-client-ui-settings in dsh.client.inject. Review --connect --rollback, then reconnect with the settings file present."
+          : "Manual review required. Check the build, slots, entry and generated outputs.";
       return {
         dir,
         entry,
@@ -393,10 +400,7 @@ export function generate(
   const pending = changes.filter((c) => ["create", "replace", "remove"].includes(c.status));
   const written = write && !blocked ? pending.length : 0;
   if (written) commit(dir, pending, files);
-  if (
-    surfaces.some((row) => row.kind === "settings") &&
-    !pkg?.dsh?.client?.inject?.includes("@deepseek-ai/dsh-client-ui-settings")
-  )
+  if (needsSettings)
     next.push("Append @deepseek-ai/dsh-client-ui-settings to package.json dsh.client.inject.");
   return { dir, entry, surfaces, changes, blocked, written, next };
 }

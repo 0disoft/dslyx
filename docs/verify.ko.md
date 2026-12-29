@@ -1,4 +1,4 @@
-# 1.18.0 · 프로젝트 검증
+# 프로젝트 검증
 
 저장소에서는 `dslyx` 대신 `node bin/dslyx.mjs`를 사용한다. 프로젝트 디렉터리와 일반 파일인 package.json이 필요하다.
 
@@ -41,7 +41,7 @@ dslyx verify ../dsh-example --strict-surfaces --host "$RC" --run --trust-build -
 |---|---|
 | surfaces-disabled / no-surfaces | 생성 옵션과 surfaces/ 아래의 화면 선언을 확인한다. |
 | regenerate-required | generate 계획을 검토한 뒤 등록 모듈과 호스트 도우미를 다시 생성한다. |
-| mount-unverified | 진입점에서 mountSurfaces(ctx, React)를 한 번 호출하는지 확인한다. 조건부 호출은 확정하지 않는다. |
+| mount-unverified | 진입점에서 mountSurfaces(ctx, React)를 한 번 호출하는지 확인한다. 조건부 호출과 switch·반복문·try 블록 등에서 먼저 반환하거나 예외를 던질 수 있는 경로는 확정하지 않는다. React 인수가 누락되거나 null이면 inspect의 missing-react-runtime 진단을 확인한다. |
 | runtime-unverified | 소스와 빌드가 일치하는지, 서버 진입점의 의존성이 임시 호스트에도 포함되는지 확인한다. |
 
 엄격 검사에서 위 증거 부족은 3이다. 등록을 관찰하지 못한 경우 원래 compat 결과는 evidence에 유지한다. 중복 등록과 생성 파일 소유권 충돌은 1이며 잘못된 입력이나 실행 오류는 2가 우선한다. 기본 검사로 돌아가려면 `--strict-surfaces`를 뺀다.

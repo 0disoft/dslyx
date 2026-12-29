@@ -412,3 +412,30 @@ test("new warnings are reported separately and do not fail checks", async (t) =>
   assert.equal(stage(invalid, "check").status, "pass");
   assert.ok(stage(invalid, "comparison").error);
 });
+
+test("strict verification cannot confirm mounts after a conditional exit", async (t) => {
+  const { dir, mount } = await surfaceProject(t);
+  generate(dir, { write: true });
+  for (const guard of [
+    "switch (mode) { case 1: return; }",
+    "for (const item of items) { if (item) return; }",
+    "try { if (disabled) return; } finally { cleanup(); }",
+    "{ if (disabled) return; }",
+  ]) {
+    mount(guard + call);
+    const result = await verify([dir, strict]);
+    assert.equal(stage(result, "connections").status, "unknown", guard);
+    assert.equal(result.exitCode, 3);
+  }
+});
+
+test("a missing React argument does not establish generated component wiring", async (t) => {
+  const { dir, mount } = await surfaceProject(t);
+  generate(dir, { write: true });
+  for (const invocation of ["mountSurfaces(ctx);", "mountSurfaces(ctx, null);"]) {
+    mount(invocation);
+    const result = await verify([dir, strict]);
+    assert.equal(stage(result, "connections").status, "unknown", invocation);
+    assert.equal(result.exitCode, 3);
+  }
+});

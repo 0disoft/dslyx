@@ -18,10 +18,9 @@ export const integrity = (bytes) => "sha512-" + createHash("sha512").update(byte
 export function verifyCandidate(directory, commit, expected) {
   const pack = JSON.parse(readFileSync(join(directory, "candidate.json"), "utf8"));
   assert.equal(pack.commit, commit, "Candidate source revision differs");
-  assert.equal(
-    pack.filename,
-    "dslyx-" + JSON.parse(readFileSync("package.json", "utf8")).version + ".tgz",
-  );
+  const { version } = JSON.parse(readFileSync("package.json", "utf8"));
+  assert.equal(pack.version, version, "Candidate package version differs");
+  assert.equal(pack.filename, "dslyx-" + version + ".tgz");
   const bytes = readFileSync(join(directory, pack.filename));
   assert.equal(bytes.length, pack.size);
   assert.equal(integrity(bytes), pack.integrity);

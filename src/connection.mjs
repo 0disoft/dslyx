@@ -130,13 +130,15 @@ function manifestEdits(text, needsSettings) {
   return edits;
 }
 
-function clientEdits({ ast, body, runtime, binding, path, mount, ctx, call }) {
+function clientEdits({ ast, body, runtime, named, binding, path, mount, ctx, call }) {
   const text = ast.text;
   const nl = text.includes("\r\n") ? "\r\n" : "\n";
   const edits = [];
   const imports = [];
   if (!mount) imports.push("import { mountSurfaces } from " + JSON.stringify(path) + ";");
-  if (!runtime) imports.push('import * as React from "react";');
+  if (!runtime && named)
+    edits.push({ at: named.importClause.namedBindings.getStart(), text: binding + ", " });
+  else if (!runtime) imports.push('import * as React from "react";');
   if (imports.length) {
     const first = ast.statements.find(
       (s) => !ts.isExpressionStatement(s) || !ts.isStringLiteral(s.expression),
@@ -193,7 +195,8 @@ function edit(text, inserts, reverse) {
 export function connectionChanges(project, site, surfaces, saved, rollback, created) {
   const { entry, read } = project;
   const build = entry && buildSource(project);
-  if (!entry || (!saved && (!build || !site || !surfaces.length || rollback))) return;
+  if (!entry || (!rollback && !build) || (!saved && (!site || !surfaces.length || rollback)))
+    return;
   const files = {},
     changes = [],
     patches = [];

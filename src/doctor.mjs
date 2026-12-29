@@ -221,6 +221,19 @@ function inspect(ast, path, graph) {
           ts.isArrowFunction(helper) ||
           ts.isFunctionExpression(helper))
       ) {
+        if (
+          origin === "dslyx/surfaces.mjs" &&
+          helper.name?.text === "mountSurfaces" &&
+          (!args[1] ||
+            ts.isSpreadElement(args[1]) ||
+            args[1].kind === ts.SyntaxKind.NullKeyword ||
+            ts.isVoidExpression(args[1]) ||
+            args[1].getText() === "undefined")
+        ) {
+          uncertain = true;
+          graph.report(n, "missing-react-runtime");
+          return;
+        }
         const param = helper.parameters[0]?.name;
         if (
           !direct ||

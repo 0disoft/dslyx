@@ -58,9 +58,12 @@ async function events(t, server, cleanup) {
   const stream = await fetch(server.url + "events", { signal: AbortSignal.timeout(12000) });
   const reader = stream.body.pipeThrough(new TextDecoderStream()).getReader();
   t.after(async () => {
-    await reader.cancel();
-    await server.close();
-    cleanup();
+    try {
+      await reader.cancel();
+    } finally {
+      await server.close();
+      cleanup();
+    }
   });
   let buffer = "";
   async function next(matches) {

@@ -647,3 +647,48 @@ test("generated registrations stay traceable across the per-function analysis li
     },
   );
 });
+
+test("reviewed connection extends a named React import and rolls it back intact", async (t) => {
+  const dir = await connectionProject(t);
+  const source =
+    'import /* keep */ {useId} from "react";\nexport const inject=["slots"];\nexport function apply(ctx) {}';
+  put(dir, "client.mjs", source);
+  const plan = generate(dir, connect);
+  assert.ok(plan.token);
+  generate(dir, { ...connect, apply: plan.token });
+  const text = get(dir, "client.mjs");
+  assert.match(text, /import \/\* keep \*\/ React, \{useId\} from "react"/);
+  assert.equal(text.match(/from "react"/g).length, 1);
+  generate(dir, { ...removeConnection, apply: generate(dir, removeConnection).token });
+  assert.equal(get(dir, "client.mjs"), source);
+});
+
+test("an existing receipt cannot authorize regeneration under an unsupported build", async (t) => {
+  const dir = await connectionProject(t);
+  generate(dir, { ...connect, apply: generate(dir, connect).token });
+  put(dir, "build.mjs", get(dir, "build.mjs").replace("bundle: true", "bundle: false"));
+  put(dir, "surfaces/tools/composer.tsx", page());
+  const before = snapshot(dir);
+  const plan = generate(dir, connect);
+  assert.equal(plan.blocked, true);
+  assert.equal(plan.token, undefined);
+  assert.deepEqual(snapshot(dir), before);
+  assert.ok(generate(dir, removeConnection).token);
+});
+
+test("adding settings after a managed connection cannot silently skip required injection", async (t) => {
+  const dir = await connectionProject(t);
+  const pkg = JSON.parse(get(dir, "package.json"));
+  pkg.dsh.client.inject = ["@deepseek-ai/dsh-client-ui-slots"];
+  put(dir, "package.json", JSON.stringify(pkg));
+  generate(dir, { ...connect, apply: generate(dir, connect).token });
+  put(dir, "surfaces/tools/settings.tsx", page('namespace:"prefs"'));
+  const before = snapshot(dir);
+  const plan = generate(dir, connect);
+  assert.equal(plan.blocked, true);
+  assert.match(plan.next.join(" "), /dsh.client.inject/);
+  assert.deepEqual(snapshot(dir), before);
+  generate(dir, { ...removeConnection, apply: generate(dir, removeConnection).token });
+  const updated = generate(dir, connect);
+  assert.match(updated.patches.join(" "), /dsh-client-ui-settings/);
+});

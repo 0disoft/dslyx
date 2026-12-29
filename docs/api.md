@@ -30,7 +30,7 @@ ES modules, Node 26 for the CLI. Browser modules use the React instance supplied
 
 The Playground [save diagnostics tab](playground.ko.md#save-trace) is opt-in. The exported JSON array contains `seq`, `ms`, `kind` and `observed`. Request rows add `request`, `requested`, `target` and `op`. Result rows include the request number, requested revision and `result`. Editor rows add `state`. Targets are numeric aliases local to the recording. No public editor or adapter API changes are required.
 
-All commands except dev accept `--json`. Exit 0 means success with possible warnings, 1 indicates a conflict, a missing connection, a visual failure or a confirmed check error, and 2 indicates invalid input or an execution error.
+All commands except dev accept `--json`. Exit 0 means success with possible warnings, 1 indicates a conflict, a missing connection, a visual failure or a confirmed check error. Exit 2 indicates invalid input or an execution error. In verify, exit 3 means required evidence remains inconclusive.
 
 For a recognized mount import with a readable module, doctor JSON includes optional `template` evidence. `file` identifies the entry and `record` is `matched`, `absent` or `invalid`. When available, `generation` identifies a matching source layout and `kind` distinguishes demo and persistent templates. A `reason` explains an inconclusive match. Use the top-level `status` and `storage` for the wiring decision. A matching record alone cannot establish connectivity. See [diagnostic details](doctor.ko.md).
 
@@ -90,7 +90,7 @@ Static registration paths may include multiple wrapper calls and literal table r
 
 ## TypeScript consumers
 
-All six public entry points include ESM declarations. Use NodeNext or Bundler resolution. Supply React 19 types when consuming the React adapter. Run `npm run typecheck` in the checkout to check the JavaScript implementation and a strict [consumer](../tests/consumer.mts). The archive test compiles that consumer again against the installed package.
+All eight public entry points include ESM declarations. Use NodeNext or Bundler resolution. Supply React 19 types when consuming the React adapter. Run `npm run typecheck` in the checkout to check the JavaScript implementation and a strict [consumer](../tests/consumer.mts). The archive test compiles that consumer again against the installed package.
 
 Use TypeScript 5.4 or later for `dslyx/host` and generated surface declarations. `mountSurfaces(ctx, React)` infers the slot component result from `React.createElement`. For direct registration, `SlotContext<Result>` lets a host specify its accepted callback result, such as `React.ReactNode`. The unparameterized context still accepts `unknown`. See [regeneration instructions](generate.ko.md).
 

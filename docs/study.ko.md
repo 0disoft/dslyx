@@ -8,9 +8,11 @@ Node 26과 깨끗한 후보 커밋을 사용한다. 조사 담당자는 최초 �
 
 ```sh
 npm run freeze
-form="$HOME/Downloads/dslyx-v1.23.0-study.json"
+form="$HOME/Downloads/dslyx-v1.23.0-$(git rev-parse --short=12 HEAD)-study.json"
 npm run study -- init "$form" artifacts/ui/bench-9a3f0af1a99a-20261229 6
 ```
+
+같은 버전이어도 커밋이나 패키지 해시가 바뀌면 이전 기록을 합산하지 않는다. 후속 셸에서 보고서를 만들 때는 form 변수를 해당 후보의 경로로 다시 설정한다.
 
 최소 5명, 권장 6명의 서로 다른 개발자에게 순서대로 한 자리씩 배정한다. 개인 정보 대신 고유한 소문자 익명 코드만 developer에 쓴다. 진행자는 실제 참여와 결과를 확인한다. 배정 순서와 프로젝트를 바꾸거나 도중 이탈한 행을 지우지 않는다. 여섯 자리는 세 방식의 모든 순열을 한 번씩 사용한다.
 

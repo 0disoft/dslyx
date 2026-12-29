@@ -10,12 +10,15 @@ test("rejects a different source commit, pin or same-sized archive before instal
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const { version } = JSON.parse(readFileSync("package.json", "utf8"));
   const filename = "dslyx-" + version + ".tgz";
-  const record = { commit: "first", filename, size: 4, integrity: integrity("good") };
+  const record = { version, commit: "first", filename, size: 4, integrity: integrity("good") };
   writeFileSync(join(dir, "candidate.json"), JSON.stringify(record));
   writeFileSync(join(dir, filename), "good");
   assert.deepEqual(verifyCandidate(dir, "first", record.integrity), record);
   assert.throws(() => verifyCandidate(dir, "second"));
   assert.throws(() => verifyCandidate(dir, "first", integrity("else")));
+  writeFileSync(join(dir, "candidate.json"), JSON.stringify({ ...record, version: "0.0.0" }));
+  assert.throws(() => verifyCandidate(dir, "first"), /version differs/);
+  writeFileSync(join(dir, "candidate.json"), JSON.stringify(record));
   writeFileSync(join(dir, filename), "edit");
   assert.throws(() => verifyCandidate(dir, "first"));
 });

@@ -194,16 +194,15 @@ export function traceSlots(fn, graph, path, services, argsAtCall) {
       visit(n.statement, mapped, [...route, location(row)], injected);
     }
   }
-  function mayExit(node) {
+  function mayExit(node, jumps = true) {
     if (ts.isFunctionLike(node)) return false;
     if (
       ts.isReturnStatement(node) ||
       ts.isThrowStatement(node) ||
-      ts.isBreakStatement(node) ||
-      ts.isContinueStatement(node)
+      (jumps && (ts.isBreakStatement(node) || ts.isContinueStatement(node)))
     )
       return true;
-    return !!ts.forEachChild(node, mayExit);
+    return !!ts.forEachChild(node, (child) => mayExit(child, jumps));
   }
   function visit(node, env, route, injected) {
     const n = unwrap(node);
@@ -226,6 +225,7 @@ export function traceSlots(fn, graph, path, services, argsAtCall) {
           if (!serviceGuard && mayExit(statement)) break;
         }
         visit(statement, env, route, injected);
+        if (!ts.isIfStatement(statement) && mayExit(statement, false)) break;
       }
       return;
     }

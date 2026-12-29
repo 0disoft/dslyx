@@ -2,6 +2,10 @@
 
 ## 1.23.0 · Private evaluation
 
+- Leave conditional exits and missing React arguments unconfirmed in surface verification.
+- Extend a named React import in place. Recheck bundling and settings injection on managed connections before issuing another plan.
+- Reject mismatched candidate versions before installing or scoring an archive.
+
 - Pin the five project snapshots and counterbalance reuse, kit and dslyx trials. Report incomplete work and evaluate numeric editing independently.
 - Check package and host receipts against one frozen archive. Keep adoption and publication on hold pending evidence and approval.
 
