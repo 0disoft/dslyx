@@ -348,3 +348,58 @@ test("disposing before dispatch refuses the save without calling the writer", as
   assert.equal(await pending, "refused");
   assert.equal(writes, 0);
 });
+
+test("lost acknowledgement and failed reload require review after reconnect", async (t) => {
+  const raw = scenarioForm("normal", base);
+  let offline = false;
+  let reconnect;
+  let writes = 0;
+  const form = hostForm("store", {
+    subscribe(notify) {
+      reconnect = notify;
+      return raw.subscribe(() => {
+        if (!offline) notify();
+      });
+    },
+    getSnapshot() {
+      if (offline) throw Error("host unreachable");
+      return raw.getSnapshot();
+    },
+    async mutate(ops, revision) {
+      writes++;
+      offline = true;
+      await raw.mutate(ops, revision);
+      throw Error("response lost");
+    },
+  });
+  const editor = createEditor({ fields, form, mode: "immediate" });
+  t.after(editor.dispose);
+  const target = editor.target("dot");
+  assert.equal(await editor.set(target, 42), "unknown");
+  assert.equal(raw.getSnapshot().user["a.b"], 42);
+  const failed = editor.getSnapshot();
+  assert.equal(failed.status, "unavailable");
+  assert.equal(failed.writable, false);
+  assert.equal(failed.pending, false);
+  assert.equal(failed.uncertain, true);
+  assert.equal(failed.changes.length, 1);
+  assert.equal(failed.changes[0].after, 42);
+  assert.equal(await editor.save(), "unknown");
+
+  offline = false;
+  reconnect();
+  const review = editor.getSnapshot();
+  assert.equal(review.currentRevision, 2);
+  assert.equal(review.conflict, true);
+  assert.equal(review.canSave, false);
+  assert.equal(review.review.length, 1);
+  const [item] = review.review;
+  assert.equal(item.required, true);
+  assert.deepEqual(item.latest, { value: 42, explicit: true });
+  assert.equal(await editor.save(), "unknown");
+  assert.equal(editor.resolveReview(review, [{ item, action: "discard" }]), true);
+  assert.equal(editor.getSnapshot().uncertain, false);
+  assert.equal(editor.getSnapshot().changes.length, 0);
+  assert.equal(editor.read(target), 42);
+  assert.equal(writes, 1);
+});
