@@ -437,3 +437,39 @@ for (const flat of [false, true]) {
     assert.equal(writes, 1);
   });
 }
+
+test("late success after disposal updates the form without flushing queued immediate edits", async () => {
+  const dispatched = Promise.withResolvers();
+  const response = Promise.withResolvers();
+  const writes = [];
+  const form = callbackForm("store", initial, ({ revision, operations }) => {
+    writes.push([revision, operations.map((op) => op.value)]);
+    dispatched.resolve();
+    return response.promise;
+  });
+  const editor = createEditor({ form, fields, mode: "immediate" });
+  const target = editor.target("dot");
+  const pending = editor.set(target, 42);
+  await dispatched.promise;
+  editor.set(target, 43);
+  assert.equal(editor.read(target), 43);
+  assert.equal(editor.getSnapshot().pending, true);
+  editor.dispose();
+
+  const user = { "a.b": 42 };
+  response.resolve({
+    outcome: "applied",
+    snapshot: { ...initial, revision: 2, user, value: { ...base, ...user } },
+  });
+  assert.equal(await pending, "unknown");
+  assert.deepEqual(writes, [[1, [42]]]);
+  assert.equal(form.getSnapshot().revision, 2);
+  assert.deepEqual(form.getSnapshot().user, user);
+  const reopened = make(form);
+  try {
+    assert.equal(reopened.read(reopened.target("dot")), 42);
+    assert.deepEqual(reopened.getSnapshot().changes, []);
+  } finally {
+    reopened.dispose();
+  }
+});
