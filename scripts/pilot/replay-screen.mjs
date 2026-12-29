@@ -1,3 +1,4 @@
+import { projection } from "./projection.mjs";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { persistent } from "../../src/starter.mjs";
@@ -7,6 +8,8 @@ import { session } from "./replay-model.mjs";
 async function start() {
   const model = await session();
   let editor;
+  const cache = projection(window.partial, groups);
+  model.form.subscribe(cache.invalidate);
   const ctx = {
     configForms: { get: () => model.form },
     locale: { getLocale: () => ({ active: "en" }), subscribe: () => () => {} },
@@ -18,14 +21,8 @@ async function start() {
       register(slot, view) {
         function Panel() {
           const element = view();
-          const actions = element.props.actions;
-          return React.cloneElement(element, {
-            actions: (props) => {
-              const review = actions(props);
-              editor = review.props.editor;
-              return review;
-            },
-          });
+          editor = element.props.actions({}).props.editor;
+          return React.cloneElement(element, cache.wrap(element.props, editor));
         }
         createRoot(document.body.appendChild(document.createElement("main"))).render(
           React.createElement(Panel),

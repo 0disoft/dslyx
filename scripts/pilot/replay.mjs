@@ -226,7 +226,7 @@ async function perform(page, [action, id, n, value], before) {
   }
 }
 
-async function compare(browser, code, states, fault) {
+async function compare(browser, code, states, fault, partial) {
   const page = await browser.newPage();
   page.setDefaultTimeout(3000);
   let step = 0;
@@ -237,6 +237,7 @@ async function compare(browser, code, states, fault) {
         : route.abort(),
     );
     await page.goto("http://localhost/");
+    await page.evaluate((mode) => (window.partial = mode), partial);
     await page.addScriptTag({ content: code });
     await page.waitForFunction(() => window.pilot?.ready());
     for (const [i, s] of steps.entries()) {
@@ -293,26 +294,28 @@ try {
     logLevel: "silent",
   });
   browser = await chromium.launch({ channel: "chromium" });
-  for (const expected of [
-    { step: steps.length, code: "passed" },
-    { step: 5, code: "parent" },
-    { step: 13, code: "order" },
-    { step: 18, code: "panel" },
-  ]) {
-    const report = await compare(
-      browser,
-      outputFiles[0].text,
-      states,
-      expected.code === "passed" ? undefined : expected,
-    );
-    const diagnostic = JSON.stringify(report);
-    if (!/^\{"step":\d+,"code":"[a-z]+"\}$/.test(diagnostic)) throw Error();
-    console.log(diagnostic);
-    if (!same(report, expected)) {
-      process.exitCode = 1;
-      break;
+  modes: for (const partial of [false, true])
+    for (const expected of [
+      { step: steps.length, code: "passed" },
+      { step: 5, code: "parent" },
+      { step: 13, code: "order" },
+      { step: 18, code: "panel" },
+    ]) {
+      const report = await compare(
+        browser,
+        outputFiles[0].text,
+        states,
+        expected.code === "passed" ? undefined : expected,
+        partial,
+      );
+      const diagnostic = JSON.stringify(report);
+      if (!/^\{"step":\d+,"code":"[a-z]+"\}$/.test(diagnostic)) throw Error();
+      console.log(diagnostic);
+      if (!same(report, expected)) {
+        process.exitCode = 1;
+        break modes;
+      }
     }
-  }
 } catch {
   console.error(
     JSON.stringify({ step: referenceStep, code: referenceStep ? "reference" : "unavailable" }),

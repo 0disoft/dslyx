@@ -18,6 +18,7 @@
     "test:preview": "node scripts/preview-engines.mjs",
     "test:visual": "node scripts/visual/run.mjs",
     "test:visual:profiles": "node scripts/pilot/replay.mjs",
+    "bench:profiles": "node --test tests/profile-projection.test.mjs && npm run test:visual:profiles && node scripts/pilot/profile-bench.mjs",
     "test:starters": "node scripts/starters.mjs",
     "bench:adoption": "node scripts/adoption.mjs",
     "test:package": "node scripts/package.mjs",

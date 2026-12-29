@@ -1,15 +1,15 @@
 // The generated test plugin embeds this function without module dependencies.
-export function profileForm(raw, batches = []) {
+export function profileForm(raw, batches = [], parents = ["a", "b"]) {
   const paths = new Map();
   const identities = new Map();
   let unconfirmed = -1;
   const retired = new Set();
-  for (const parent of ["a", "b"]) {
+  for (const parent of parents) {
     for (const key of ["rules", "order"]) paths.set(parent + key, ["profiles", parent, key]);
   }
 
   function inspect(view) {
-    for (const parent of ["a", "b"]) {
+    for (const parent of parents) {
       const profile = view.value.profiles[parent];
       if (!profile) {
         if (identities.has(parent)) retired.add(parent);
@@ -85,19 +85,21 @@ export function profileForm(raw, batches = []) {
   };
 }
 
-export const groups = ["a", "b"].map((id) => ({
-  id,
-  label: "pilot." + id,
-  restorable: true,
-  repeat: { rows: id + "rules", order: id + "order" },
-  items: [
-    {
-      id: id + "limit",
-      label: "pilot." + id + "limit",
-      type: "number",
-      default: 10,
-      restorable: true,
-      binding: { key: id + "limit", path: ["limit"] },
-    },
-  ],
-}));
+export const makeGroups = (parents) =>
+  parents.map((id) => ({
+    id,
+    label: "pilot." + id,
+    restorable: true,
+    repeat: { rows: id + "rules", order: id + "order" },
+    items: [
+      {
+        id: id + "limit",
+        label: "pilot." + id + "limit",
+        type: "number",
+        default: 10,
+        restorable: true,
+        binding: { key: id + "limit", path: ["limit"] },
+      },
+    ],
+  }));
+export const groups = makeGroups(["a", "b"]);
