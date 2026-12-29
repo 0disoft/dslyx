@@ -95,6 +95,9 @@ export function rowBindings(groups, register, unregister) {
       known: new Set(),
       retired: new Set(),
       sequence: [],
+      members: new Set(),
+      orderText: "[]",
+      draftOrder: undefined,
       owned: new Set(),
     };
     indexes.set(group.id, index);
@@ -129,11 +132,13 @@ export function rowBindings(groups, register, unregister) {
   }
   function prune(view, draft) {
     for (const index of indexes.values()) {
-      const retained = new Set(index.sequence);
       const layout = draft.get(index.id);
-      if (layout) for (const key of JSON.parse(layout.value)) retained.add(key);
+      if (!layout) index.draftOrder = undefined;
+      // sync registers every live key, so only extra keys can need pruning.
+      if (index.known.size === index.members.size) continue;
+      const retained = layout && current(index, layout.value).members;
       for (const key of index.known) {
-        if (retained.has(key)) continue;
+        if (index.members.has(key) || retained?.has(key)) continue;
         const ids = index.group.items.map((f) => cellId(f.id, key));
         if (ids.some((id) => draft.has(id))) continue;
         for (const id of ids) {
@@ -160,6 +165,8 @@ export function rowBindings(groups, register, unregister) {
       const live = new Set(state.sequence);
       for (const key of index.sequence) if (!live.has(key)) index.retired.add(key);
       index.sequence = state.sequence.slice();
+      index.members = live;
+      index.orderText = JSON.stringify(index.sequence);
       index.owned = state.owned;
       for (const key of state.sequence) ensure(index, key);
     }
@@ -169,7 +176,7 @@ export function rowBindings(groups, register, unregister) {
     for (const index of indexes.values()) {
       // Hosts can retain raw arrays during reload. Only expose the last validated order.
       if (view.value && Object.hasOwn(view.value, index.id))
-        view.value[index.id] = JSON.stringify(index.sequence);
+        view.value[index.id] = index.orderText;
       if (Object.hasOwn(view.base, index.id))
         view.base[index.id] = JSON.stringify(view.base[index.id]);
       if (Object.hasOwn(view.user, index.id))
@@ -181,16 +188,21 @@ export function rowBindings(groups, register, unregister) {
       if (!Object.hasOwn(view.value, id)) view.value[id] = view.base[id];
     }
   }
-  function current(index, values) {
-    return JSON.parse(values[index.id] ?? "[]");
+  function current(index, text) {
+    text ??= "[]";
+    if (text === index.orderText) return index;
+    if (index.draftOrder?.text !== text) {
+      const sequence = JSON.parse(text);
+      index.draftOrder = { text, sequence, members: new Set(sequence) };
+    }
+    return index.draftOrder;
   }
   function list(groupId, values) {
     const index = indexes.get(groupId);
     if (!index) throw Error("Unknown repeat group: " + groupId);
-    const stored = new Set(index.sequence);
-    return current(index, values).map((key) => ({
+    return current(index, values[index.id]).sequence.map((key) => ({
       key,
-      removable: index.owned.has(key) || (!stored.has(key) && index.issued.has(key)),
+      removable: index.owned.has(key) || (!index.members.has(key) && index.issued.has(key)),
     }));
   }
   function change(groupId, values, action, key, before) {
@@ -280,7 +292,7 @@ export function rowBindings(groups, register, unregister) {
     },
     active(id, values) {
       const cell = cells.get(id);
-      return !cell || current(cell.index, values).includes(cell.key);
+      return !cell || current(cell.index, values[cell.index.id]).members.has(cell.key);
     },
     order(id) {
       return [...indexes.values()].some((i) => i.id === id);

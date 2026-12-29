@@ -320,3 +320,32 @@ test("retained host arrays stay readable while repeated settings reload", (t) =>
   assert.equal(editor.getSnapshot().writable, true);
   assert.deepEqual(value.order, ["A", "B"]);
 });
+
+test("cell edits reuse the current order until a structural change", (t) => {
+  const value = { byId: { A: { amount: 10 }, B: { amount: 11 } }, order: ["A", "B"] };
+  const editor = setup(hostForm("plugin", scenarioForm("normal", value)));
+  t.after(editor.dispose);
+  const target = editor.target("weight", "A");
+  const parse = JSON.parse;
+  let reads = 0;
+  const spy = t.mock.method(JSON, "parse", (text, reviver) => {
+    if (text === '["A","B"]' || text === '["B","A"]') reads++;
+    return parse(text, reviver);
+  });
+  try {
+    function edit(order) {
+      for (let i = 1; i <= 20; i++) {
+        editor.set(target, i);
+        assert.deepEqual(editor.rows("rules").map((r) => r.key), order);
+      }
+    }
+    edit(["A", "B"]);
+    editor.moveRow("rules", "B", "A");
+    edit(["B", "A"]);
+    editor.discard();
+    edit(["A", "B"]);
+    assert.ok(reads <= 2, "unchanged orders were parsed repeatedly");
+  } finally {
+    spy.mock.restore();
+  }
+});
