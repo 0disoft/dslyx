@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.32.0 · Private evaluation
+
+- Measure the cost of adopting, extending, translating, refreshing and removing one native select in two pinned plugins. Compare keyboard behavior, persisted settings and restored builds against hand edits. Keep the control opt-in.
+
 ## 1.31.0 · Private evaluation
 
 - Compare synthetic editor cases against the rendered settings project with visual --replay. Report the first divergent step, write counts and explicit ownership without recording input values or screenshots. Unsupported actions fail before launch.

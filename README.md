@@ -10,7 +10,7 @@
 
 A toolkit in development for multilingual settings pages in DeepSeek Harness plugins.
 
-Version 1.31.0 is a private evaluation candidate. See the [changelog](CHANGELOG.md) and check the receipt for the exact archive and environment tested. No public license has been granted for the framework or generated files.
+Version 1.32.0 is a private evaluation candidate. See the [changelog](CHANGELOG.md) and check the receipt for the exact archive and environment tested. No public license has been granted for the framework or generated files.
 
 [API reference](docs/api.md) · [Agent examples](docs/agent-examples.md) · [Support matrix and recovery guide](docs/release.ko.md) · [License review](NOTICE.md)
 
@@ -22,7 +22,7 @@ In an empty project with the trusted archive and Node 26, run the following comm
 
 ```sh
 npm init -y
-npm install --save-dev --ignore-scripts ./dslyx-1.31.0.tgz
+npm install --save-dev --ignore-scripts ./dslyx-1.32.0.tgz
 npm exec --offline -- dslyx create dsh-demo --template settings
 npm exec --offline -- dslyx check dsh-demo
 cd dsh-demo
@@ -212,7 +212,7 @@ function currencyPicker(React, value, options, readOnly, edit) {
 }
 ```
 
-Each option has a unique string `value` and a display `label`. The control emits a string. Your code still owns the draft, reset, focus and save actions. [CI Diet adoption and rollback](docs/pilot-select.ko.md)
+Each option has a unique string `value` and a display `label`. The control emits a string. Your code still owns the draft, reset, focus and save actions. [CI Diet adoption and rollback](docs/pilot-select.ko.md) · [Select adoption and maintenance costs](docs/select-cost.ko.md)
 
 ## Edit settings
 

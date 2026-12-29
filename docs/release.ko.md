@@ -1,4 +1,4 @@
-# dslyx 1.31.0 공개 판단과 복구
+# dslyx 1.32.0 공개 판단과 복구
 
 [1.3 마지막 저장에서 한 항목 복원](restore.ko.md)
 
@@ -144,6 +144,10 @@ Natural Korean 1.72.0과 ChatGPT Connect 0.51.3 복제본에서 개요와 연결
 
 1.3.0의 1,000행 단일 입력 p95가 두 실행 모두 100ms 이하였으므로 당시 후보는 1.3 계열의 수정판이었다. 5,000행의 전체 화면 갱신 지연은 남아 있다. 저장소의 `scripts/rows-bench.ko.md`에서 실측 조건을 확인한다. 아래 두 제품 실험은 숫자 필드의 결과다. 반복 행의 실수요와 공식 도구 조합 대비 구현 비용 절감은 별도로 확인해야 한다.
 
+## 1.32.0 선택기 도입 결과
+
+[CI Diet와 Natural Korean의 선택기 비용 비교](select-cost.ko.md)에서 기존 선택기에 직접 색을 지정하는 방식이 두 프로젝트 모두 최초 수정 파일 수와 gzip 증가량이 작았다. 독립 선택기는 선택 기능으로 유지한다. 아래 정수 설정 실험과 구분한다.
+
 ## 1.21.0 도입 결과
 
 | 실제 설정 화면 | 최초 수정·추가 파일 | 상한 변경 파일 | 기존 방식 대비 클라이언트 증가 |
@@ -162,7 +166,7 @@ npm ci --ignore-scripts
 npm run typecheck
 npm test
 npm run freeze
-export DSLYX_CANDIDATE="$PWD/artifacts/release/1.31.0/$(git rev-parse --short=12 HEAD)/candidate"
+export DSLYX_CANDIDATE="$PWD/artifacts/release/1.32.0/$(git rev-parse --short=12 HEAD)/candidate"
 npm run test:package
 export DSLYX_PREVIOUS=/path/to/stage11/dslyx-0.1.0-rc.3.tgz
 npm run test:package -- /path/to/alpha/dsh /path/to/rc/dsh
