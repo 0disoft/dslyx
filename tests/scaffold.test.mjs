@@ -172,3 +172,50 @@ test("rollback preserves concurrent edits and reports the original failure", asy
   assert.equal(readFileSync(first, "utf8"), "user edit");
   assert.deepEqual(readdirSync(join(dir, "locale")), ["en.json"]);
 });
+
+test("a transient file identity failure rolls back create and allows a clean retry", async (t) => {
+  const root = repo(t);
+  const dir = join(root, "dsh-retry");
+  const original = fs.fstatSync;
+  const failure = Error("identity lookup failed");
+  let calls = 0;
+  const stub = t.mock.method(fs, "fstatSync", (fd, options) => {
+    if (++calls === 2) throw failure;
+    return original(fd, options);
+  });
+  try {
+    syncBuiltinESMExports();
+    await assert.rejects(scaffold("create", dir, "custom", true), (e) => e === failure);
+  } finally {
+    stub.mock.restore();
+    syncBuiltinESMExports();
+  }
+  assert.deepEqual(readdirSync(root), ["package.json"]);
+  assert.ok((await scaffold("create", dir, "custom", true)).written > 0);
+});
+
+test("failed writes retain their cause and identify files that cannot be safely removed", async (t) => {
+  const root = repo(t);
+  const original = fs.writeFileSync;
+  const failure = Error("disk full");
+  const write = t.mock.method(fs, "writeFileSync", (fd, data) => {
+    original(fd, data.slice(0, 3));
+    throw failure;
+  });
+  const stat = t.mock.method(fs, "fstatSync", () => {
+    throw Error("identity lookup failed");
+  });
+  try {
+    syncBuiltinESMExports();
+    await assert.rejects(scaffold("add", root, "check", true), (error) => {
+      assert.match(error.message, /disk full.*Rollback incomplete.*dslyx\.json.*identity lookup failed/);
+      assert.equal(error.cause.cause, failure);
+      return true;
+    });
+  } finally {
+    write.mock.restore();
+    stat.mock.restore();
+    syncBuiltinESMExports();
+  }
+  assert.equal(readFileSync(join(root, "dslyx.json")).length, 3);
+});

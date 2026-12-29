@@ -64,29 +64,50 @@ export function writeChanges(dir, changes, files) {
       }
       ensureDirectory(dirname(path));
       const fd = openSync(path, "wx", mode);
+      const errors = [];
+      let written;
       try {
         writeFileSync(fd, files[file]);
-      } finally {
-        // Record even partially written files, but never unlink later replacements or edits.
+      } catch (error) {
+        errors.push(error);
+      }
+      // Retry only the identity lookup for rollback, never the write.
+      try {
+        written = fstatSync(fd, { bigint: true });
+      } catch (error) {
+        errors.push(error);
         try {
-          const written = fstatSync(fd, { bigint: true });
+          written = fstatSync(fd, { bigint: true });
+        } catch (retry) {
           undo.push(() => {
-            safePath(dir, file);
-            const current = lstatSync(path, { bigint: true, throwIfNoEntry: false });
-            if (!current) return;
-            if (
-              current.dev !== written.dev ||
-              current.ino !== written.ino ||
-              current.ctimeNs !== written.ctimeNs ||
-              current.size !== written.size
-            )
-              throw Error("Preserved changed file: " + path);
-            unlinkSync(path);
+            throw Error("Cannot verify written file: " + path + ": " + retry.message, { cause: retry });
           });
-        } finally {
+        }
+      } finally {
+        try {
           closeSync(fd);
+        } catch (error) {
+          errors.push(error);
         }
       }
+      if (written) {
+        undo.push(() => {
+          safePath(dir, file);
+          const current = lstatSync(path, { bigint: true, throwIfNoEntry: false });
+          if (!current) return;
+          if (
+            current.dev !== written.dev ||
+            current.ino !== written.ino ||
+            current.ctimeNs !== written.ctimeNs ||
+            current.size !== written.size
+          )
+            throw Error("Preserved changed file: " + path);
+          unlinkSync(path);
+        });
+      }
+      if (errors.length === 1) throw errors[0];
+      if (errors.length)
+        throw new AggregateError(errors, errors.map((e) => e.message).join("; "), { cause: errors[0] });
     }
   } catch (error) {
     const failures = [];
