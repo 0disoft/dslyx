@@ -1,5 +1,7 @@
 import { createGenerator } from "dslyx/generate";
 import { test } from "node:test";
+import fs from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import assert from "node:assert/strict";
 import {
   mkdtempSync,
@@ -700,3 +702,45 @@ test("adding settings after a managed connection cannot silently skip required i
   const updated = generate(dir, connect);
   assert.match(updated.patches.join(" "), /dsh-client-ui-settings/);
 });
+
+for (const failWrite of [true, false]) {
+  test("cleanup failure after " + (failWrite ? "rollback" : "commit") + " retains outcome", (t) => {
+    const dir = project(t);
+    put(dir, "surfaces/tools/composer.tsx", page());
+    const before = snapshot(dir);
+    const writeError = Error("disk full");
+    const cleanupError = Error("directory busy");
+    const remove = fs.rmdirSync;
+    const cleanup = t.mock.method(fs, "rmdirSync", (path) => {
+      if (path.startsWith(join(dir, ".dslyx-generate-"))) throw cleanupError;
+      return remove(path);
+    });
+    const writer = failWrite && t.mock.method(fs, "writeFileSync", () => {
+      throw writeError;
+    });
+    try {
+      syncBuiltinESMExports();
+      assert.throws(() => generate(dir, write), (error) => {
+        assert.match(error.message, /Cleanup failed at .*\.dslyx-generate-.*directory busy/);
+        if (failWrite) {
+          assert.ok(error instanceof AggregateError);
+          assert.equal(error.cause, writeError);
+          assert.deepEqual(error.errors, [writeError, cleanupError]);
+          assert.match(error.message, /disk full/);
+          assert.doesNotMatch(error.message, /files committed/);
+        } else {
+          assert.equal(error.cause, cleanupError);
+          assert.match(error.message, /Generated files committed/);
+        }
+        return true;
+      });
+    } finally {
+      if (writer) writer.mock.restore();
+      cleanup.mock.restore();
+      syncBuiltinESMExports();
+    }
+    if (failWrite) assert.deepEqual(snapshot(dir), before);
+    else assert.ok(existsSync(join(dir, "dslyx/surfaces.mjs")));
+    assert.equal(generate(dir, write).written, failWrite ? 4 : 0);
+  });
+}

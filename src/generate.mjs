@@ -250,16 +250,30 @@ function commit(dir, changes, files) {
   try {
     writeChanges(dir, plan, files);
   } catch (error) {
-    if (!readdirSync(temp).length) rmdirSync(temp);
+    try {
+      if (!readdirSync(temp).length) rmdirSync(temp);
+    } catch (cleanup) {
+      throw new AggregateError(
+        [error, cleanup],
+        error.message + " | Cleanup failed at " + temp + ": " + cleanup.message,
+        { cause: error },
+      );
+    }
     throw error;
   }
-  for (const { backup, expected } of plan) {
-    if (!expected) continue;
-    if (digest(read(dir, backup)) !== expected)
-      throw Error("Generated files committed. Preserved changed backup: " + backup);
-    unlinkSync(join(dir, backup));
+  try {
+    for (const { backup, expected } of plan) {
+      if (!expected) continue;
+      if (digest(read(dir, backup)) !== expected)
+        throw Error("Preserved changed backup: " + backup);
+      unlinkSync(join(dir, backup));
+    }
+    rmdirSync(temp);
+  } catch (error) {
+    throw Error("Generated files committed. Cleanup failed at " + temp + ": " + error.message, {
+      cause: error,
+    });
   }
-  rmdirSync(temp);
 }
 
 export function generate(
