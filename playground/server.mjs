@@ -41,6 +41,10 @@ export async function serve({
     revision = 0,
     issue = "";
   const send = (res) => res.write("data: " + JSON.stringify({ revision, issue }) + "\n\n");
+  let finishInitial;
+  const firstBuild = new Promise((resolve) => {
+    finishInitial = resolve;
+  });
   const build = await context({
     absWorkingDir: here,
     entryPoints: fields ? ["fields.jsx"] : ["shell.jsx", "preview.jsx"],
@@ -105,6 +109,7 @@ export async function serve({
             }
             for (const res of streams) send(res);
           });
+          builder.onEnd(({ errors }) => finishInitial(errors[0]?.text));
         },
       },
     ],
@@ -202,12 +207,10 @@ export async function serve({
     await build.dispose();
   }
   try {
-    try {
-      await build.rebuild();
-    } catch (error) {
-      if (!issue) throw error;
-    }
+    // watch starts the initial build. Wait for assets or a recoverable compiler diagnostic.
     await build.watch();
+    const failure = await firstBuild;
+    if (failure !== undefined && !issue) throw Error(failure);
     server.listen(port, "127.0.0.1");
     await once(server, "listening");
     return { url: "http://" + address() + "/", close, screen: kit ? "main" : "settings.section" };

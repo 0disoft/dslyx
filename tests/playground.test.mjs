@@ -267,3 +267,23 @@ test("nested objects cannot bypass storage key checks or publish a partial batch
   }
   stop();
 });
+
+test("the first watched build exposes syntax errors and recovers after a fix", async (t) => {
+  const { mkdtempSync, writeFileSync, renameSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const root = mkdtempSync(join(tmpdir(), "dslyx-initial-"));
+  const entry = join(root, "initial.jsx");
+  writeFileSync(entry, "export default (");
+  const server = await serve({ entry, port: 0 });
+  const next = await events(t, server, () => rmSync(root, { recursive: true, force: true }));
+  const first = await next(() => true);
+  assert.equal(first.revision, 0);
+  assert.match(first.issue, /initial\.jsx/);
+  assert.match(await (await fetch(server.url)).text(), /wait\.js/);
+  writeFileSync(entry + ".next", "export default function Example(){ return <p>Recovered</p> }");
+  renameSync(entry + ".next", entry);
+  const fixed = await next((event) => !event.issue);
+  assert.equal(fixed.revision, 1);
+  assert.match(await (await fetch(server.url + "preview.js")).text(), /Recovered/);
+});
