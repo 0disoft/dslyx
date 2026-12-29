@@ -8,7 +8,7 @@ import { compareReport } from "./compare.mjs";
 import { version, digest } from "./ownership.mjs";
 import { checkWithScope } from "./check.mjs";
 import { inspectProject } from "./inspect.mjs";
-import { compat, surfaceObservations } from "./compat.mjs";
+import { compat, parseHostTimeout, surfaceObservations } from "./compat.mjs";
 import { DuplicateSlot, generate, surfaceSource } from "./generate.mjs";
 
 const schemaVersion = 1;
@@ -82,8 +82,7 @@ export async function verify(args) {
     (!host.length && timeout.length)
   )
     throw Error("Host verification requires --host <executable> --run --trust-build together.");
-  if (timeout.length && (!/^\d+$/.test(timeout[0]) || +timeout[0] < 100 || +timeout[0] > 600000))
-    throw Error("Use --timeout 100..600000 (milliseconds per host).");
+  const timeoutMs = host.length ? parseHostTimeout(timeout[0]) : null;
   const dir = resolve(positionals[0]);
   if (!lstatSync(dir).isDirectory()) throw Error("Expected a regular project directory");
   const manifest = readOptionalFile(join(dir, "package.json"));
@@ -99,7 +98,7 @@ export async function verify(args) {
     previous: previous.map((p) => resolve(p)),
     replay: cases.map((p) => resolve(p)),
     host: host.map((p) => resolve(p)),
-    timeout: host.length ? Number(timeout[0] ?? 60000) : null,
+    timeout: timeoutMs,
   };
   const stages = [];
   function skip(id, reason) {

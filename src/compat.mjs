@@ -94,16 +94,23 @@ function run(input) {
   });
 }
 
+const defaultHostTimeout = "60000";
+
+export function parseHostTimeout(timeout = defaultHostTimeout) {
+  if (!/^\d+$/.test(timeout) || +timeout < 100 || +timeout > 600000)
+    throw Error("Use --timeout 100..600000 (milliseconds per host).");
+  return +timeout;
+}
+
 export async function compat(
   directory,
-  { host = [], run: execute = false, "trust-build": trust = false, timeout = "60000" } = {},
+  { host = [], run: execute = false, "trust-build": trust = false, timeout = defaultHostTimeout } = {},
 ) {
   if (execute !== trust || (execute && !host.length))
     throw Error(
       "Execution requires --host <executable> --run --trust-build. Only run trusted hosts and builds.",
     );
-  if (!/^\d+$/.test(timeout) || +timeout < 100 || +timeout > 600000)
-    throw Error("Use --timeout 100..600000 (milliseconds per host).");
+  const timeoutMs = parseHostTimeout(timeout);
   const dir = resolve(directory);
   const analysis = analyze(dir);
   const targets = host.length
@@ -142,7 +149,7 @@ export async function compat(
                   : null;
     const evidence = reason
       ? { status: "unverified", stage: "preflight", reason }
-      : await run({ dir, binary, version, analysis, timeout: +timeout });
+      : await run({ dir, binary, version, analysis, timeout: timeoutMs });
     cells.push({
       host: binary,
       version,
