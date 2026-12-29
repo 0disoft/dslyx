@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.37.0 · Private evaluation
+
+- Preserve equivalent review choices across duplicate notifications without reusing approval objects. Changes to access, dependencies or uncertain writes require renewed review.
+- Replay synthetic peer writes, conflict decisions and last-save restores through the generated settings UI.
+
 ## 1.36.0 · Private evaluation
 
 - Replay repeatable settings in the browser using the generated row buttons and controls. Compare row order, focus, values and ownership with the independent CLI run. Use standalone replay for insertion before an existing row.

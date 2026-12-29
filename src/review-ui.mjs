@@ -1,3 +1,5 @@
+import { choiceToken } from "./conflicts.mjs";
+
 const copy = {
   restore: ["Restore", "복원"],
   lastSave: [
@@ -34,21 +36,28 @@ export function reviewText(store, key) {
 
 export function useReview(React, state, enabled) {
   const prefix = React.useId();
-  const [selection, setSelection] = React.useState(null);
-  const choices = selection?.state === state ? selection.choices : new Map();
+  const [selection, setSelection] = React.useState(() => new Map());
   const items = enabled && state.review;
   if (!items) return;
-  const action = (item) => choices.get(item) ?? (item.required ? undefined : "keep");
+  const action = (item) =>
+    item.parent && selection.get(choiceToken(item.parent)) === "discard"
+      ? "discard"
+      : selection.get(choiceToken(item)) ?? (item.required ? undefined : "keep");
   function choose(item, value) {
-    const next = new Map(choices).set(item, value);
+    const next = new Map();
+    for (const current of items) {
+      const token = choiceToken(current);
+      if (selection.has(token)) next.set(token, selection.get(token));
+    }
+    next.set(choiceToken(item), value);
     if (item.kind === "insert") {
       for (const child of items)
         if (child.parent === item) {
-          if (value === "discard") next.set(child, "discard");
-          else next.delete(child);
+          if (value === "discard") next.set(choiceToken(child), "discard");
+          else next.delete(choiceToken(child));
         }
     }
-    setSelection({ state, choices: next });
+    setSelection(next);
   }
   const decisions = items.map((item) => ({ item, action: action(item) }));
   return { prefix, items, decisions, choose, action, complete: decisions.every((d) => d.action) };
@@ -68,6 +77,7 @@ export function reviewRows(React, plan, store, label, display) {
       "fieldset",
       {
         key: index,
+        "data-review-kind": kind,
         style: {
           border: 0,
           borderBlockEnd: "1px solid var(--rule, currentColor)",

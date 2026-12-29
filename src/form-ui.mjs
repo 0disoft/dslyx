@@ -206,7 +206,7 @@ export function createFormUI(React) {
           },
         },
         h("small", null, reviewText(store, "lastSave")),
-        state.restores.map(({ id, changed }) =>
+        state.restores.map(({ id, changed }, index) =>
           changed
             ? h(
                 "span",
@@ -215,7 +215,7 @@ export function createFormUI(React) {
               )
             : h(
                 "button",
-                { key: id, type: "button", onClick: () => editor.stageRestore(state, id) },
+                { key: id, type: "button", "data-restore-index": index, onClick: () => editor.stageRestore(state, id) },
                 reviewText(store, "restore") + " · " + label(id),
               ),
         ),

@@ -4,7 +4,7 @@ import { replayCase } from "../src/replay.mjs";
 import { cellId, orderId } from "../src/rows.mjs";
 import { encode } from "./state.mjs";
 
-const actions = new Set(["select", "input", "unset", "cancel", "apply", "retry", "expect", "add", "move", "remove"]);
+const actions = new Set(["select", "input", "unset", "cancel", "apply", "retry", "expect", "add", "move", "remove", "peer", "resolve", "restore"]);
 
 // Synthetic values stay in memory. Never put a locator, value or browser error in the report.
 export async function prepareReplay(dir, file) {
@@ -12,15 +12,14 @@ export async function prepareReplay(dir, file) {
   for (const [index, step] of spec.steps.entries()) {
     if (step.action === "add" && step.before)
       throw Error("Step " + (index + 1) + ": unsupported visual replay action add.before. Use dslyx replay instead.");
-    if (!actions.has(step.action) || step.review)
+    if (!actions.has(step.action))
       throw Error("Step " + (index + 1) + ": unsupported visual replay action " + step.action + ". Use dslyx replay instead.");
   }
-  if (spec.scenario === "conflict") throw Error("Visual replay does not support conflict review. Use dslyx replay instead.");
   if (definition(join(dir, "dslyx/definition.mjs")).fingerprint !== spec.fingerprint)
     throw Error("Visual replay requires the same project definition fingerprint.");
   const expected = [];
   const cli = await replayCase(spec, (state, view, rows) => {
-    expected.push({ ...state, ...rows, values: view.values, overrides: view.overrides });
+    expected.push({ ...state, ...rows, review: view.review?.map(item => item.kind) ?? [], values: view.values, overrides: view.overrides });
   });
   const state = { example: "custom", locale: "en", width: 760, theme: "light", scenario: spec.scenario };
   return {
@@ -80,7 +79,27 @@ async function compare(page, spec, expected, cli) {
       page.setDefaultTimeout(Math.min(4000, remaining()));
       let focus;
       const tools = panel.locator("[data-row-key]");
-      if (s.action === "add") {
+      if (s.action === "peer") {
+        const saved = await frame.evaluate(input => window.__dslyxPeer(input), {
+          field: s.field, row: keys.get(s.row), value: spec.inputs[s.input],
+        });
+        if (!saved) return report("peer-not-applied");
+      } else if (s.action === "resolve") {
+        const reviews = panel.locator(".dslyx-actions fieldset");
+        if (await reviews.count() !== s.choices.length) return report("mismatch-review");
+        for (const [index, choice] of s.choices.entries()) {
+          const radio = reviews.nth(index).getByRole("radio").nth(choice === "keep" ? 0 : 1);
+          if (!(await radio.isChecked())) await radio.check();
+          if (!(await radio.isChecked())) return report("mismatch-choice");
+        }
+        await buttons.last().click();
+      } else if (s.action === "restore") {
+        const index = await frame.evaluate(id => window.__dslyxReplay().restores.indexOf(id), fieldId(s, keys));
+        if (index < 0) return report("restore-unavailable");
+        const restore = panel.locator(`.dslyx-restores button[data-restore-index="${index}"]`);
+        if (await restore.count() !== 1) return report("restore-control-unavailable");
+        await restore.click();
+      } else if (s.action === "add") {
         await panel.locator("[data-add-group=" + JSON.stringify(s.group) + "]").click();
         const added = (await tools.evaluateAll(nodes => nodes.map(n => n.dataset.rowKey)))
           .filter(k => !aliases.has(k));
@@ -160,11 +179,19 @@ async function compare(page, spec, expected, cli) {
         });
         const rows = [...root.querySelectorAll("[data-row-key]")].filter(el => el.getClientRects().length)
           .map(el => [el.dataset.rowGroup, el.dataset.rowKey]);
-        return { ...view, displayed, category, aligned, rows,
+        const reviews = [...root.querySelectorAll(".dslyx-actions fieldset")]
+          .filter(el => el.getClientRects().length && getComputedStyle(el).visibility === "visible")
+          .map(el => el.getAttribute("data-review-kind"));
+        return { ...view, displayed, category, aligned, rows, reviews,
           focused: document.activeElement?.id, addFocus: document.activeElement?.getAttribute("data-add-group") };
       }, cells.map(c => c.id));
       for (const key of ["requests", "operations", "revision", "state", "changes"])
         if (reference[key] !== actual[key]) return report("mismatch-" + key);
+      if (s.action === "restore" && (actual.staged.length !== 1 || actual.staged[0] !== fieldId(s, keys)))
+        return report("mismatch-restore");
+      if (JSON.stringify(reference.review) !== JSON.stringify(actual.review) ||
+          JSON.stringify(reference.review) !== JSON.stringify(actual.reviews))
+        return report("mismatch-review");
       if (!actual.aligned || (reference.category === undefined ? actual.category !== undefined :
           !actual.category?.endsWith("-panel-" + reference.category)))
         return report("mismatch-category");

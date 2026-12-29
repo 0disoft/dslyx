@@ -101,7 +101,7 @@ function makeEditor(form, fields, mode) {
     if (restoring && draft.get(restoring.path[0]) !== restoring) restoring = undefined;
     reviewPlan =
       addressed && conflict
-        ? planReview(form, view, changes, origins, uncertain, restoring?.path[0])
+        ? planReview(form, view, changes, origins, uncertain, restoring?.path[0], reviewPlan)
         : undefined;
 
     const restores = history && ready(view) && !pending ? history.check(view) : [];

@@ -135,7 +135,22 @@ function planRows(index, original, view, local, add) {
   };
 }
 
-export function planReview(form, view, changes, origins, uncertain, restoreId = undefined) {
+// Only the UI selection follows this token. Approval still requires the new item object.
+const tokens = new WeakMap();
+export const choiceToken = (item) => tokens.get(item) ?? item;
+
+export function planReview(
+  form,
+  view,
+  changes,
+  origins,
+  uncertain,
+  restoreId = undefined,
+  previous = undefined,
+) {
+  const continuity = new Map();
+  const byId = new Map(changes.map((change) => [change.id, change]));
+  const reusable = !uncertain && view.writable && previous?.revision === view.revision;
   const items = [],
     layouts = new Map(),
     fields = new Map();
@@ -161,6 +176,61 @@ export function planReview(form, view, changes, origins, uncertain, restoreId = 
       canKeep,
       parent,
     });
+    const order = form.rows?.cells.get(id)?.index.id ?? (form.rows?.order(id) ? id : undefined);
+    const target = form.targets.get(id);
+    const parentToken = parent && choiceToken(parent);
+    const signature = [
+      kind,
+      item.required,
+      canKeep,
+      initial?.value,
+      initial?.explicit,
+      draft?.value,
+      draft?.explicit,
+      latest?.value,
+      latest?.explicit,
+      view.base[id],
+      view.user[id],
+      id === restoreId,
+    ];
+    if (order) {
+      const change = byId.get(order);
+      signature.push(
+        view.value[order],
+        view.user[order],
+        view.base[order],
+        change?.initial,
+        change?.after,
+        change?.inherit,
+        change?.overridden,
+      );
+    }
+    if (kind === "remove" || kind === "insert") {
+      // The display string omits unknown properties that removal would also delete.
+      const root = form.rows.layout(id).group.repeat.rows;
+      for (const name of ["base", "value", "user"]) {
+        const record = view.source[name]?.[root]?.[row];
+        const keys = Object.keys(record ?? {}).sort();
+        signature.push(record !== undefined, keys.length);
+        for (const key of keys) signature.push(key, record[key]);
+      }
+    }
+    const key = JSON.stringify([id, row]);
+    const prior = reusable && previous.continuity.get(key);
+    const token =
+      prior &&
+      target &&
+      target === prior.target &&
+      parentToken === prior.parentToken &&
+      prior.signature.length === signature.length &&
+      signature.every(
+        (part, i) =>
+          (part === null || typeof part !== "object") && Object.is(part, prior.signature[i]),
+      )
+        ? prior.token
+        : {};
+    tokens.set(item, token);
+    continuity.set(key, { target, parentToken, signature, token });
     items.push(item);
     return item;
   }
@@ -225,6 +295,8 @@ export function planReview(form, view, changes, origins, uncertain, restoreId = 
     fields.set(id, { item, insertion });
   }
   return {
+    revision: !uncertain && view.writable ? view.revision : undefined,
+    continuity,
     items: Object.freeze(items),
     resolve(draft, decisions) {
       if (!Array.isArray(decisions) || decisions.length !== items.length) return;

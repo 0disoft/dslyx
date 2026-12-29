@@ -91,6 +91,9 @@ function checkRows(dir, visual) {
     writeFileSync(definition, readFileSync(new URL("definition.mjs", source), "utf8") +
       "\nexport const messages = { en: {} };\n");
     for (const [name, step, requests, operations, explicit] of [
+      ["04-conflict.json", 6, 2, 2, [true]],
+      ["05-peer.json", 7, 2, 2, [true]],
+      ["07-restore.json", 8, 2, 3, [false, true]],
       ["08-move-edit.json", 8, 2, 5, [true]],
       ["09-remove.json", 7, 2, 5, []],
       ["10-empty.json", 5, 0, 0, []],
@@ -101,6 +104,32 @@ function checkRows(dir, visual) {
       assert.deepEqual(row.screen, row.cli);
       console.log("Visual replay passed", name);
     }
+    // Emit a real duplicate subscription notification after selecting "Use latest".
+    const echoed = settings.replace("  persistent(", `
+  const form = ctx.configForms.get(namespace);
+  const subscribe = form.subscribe;
+  form.subscribe = notify => {
+    const unsubscribe = subscribe(notify);
+    document.addEventListener("change", event => {
+      if (event.target.type === "radio") queueMicrotask(notify);
+    });
+    return unsubscribe;
+  };
+  persistent(`);
+    assert.notEqual(echoed, settings);
+    writeFileSync(entry, echoed);
+    const [echo] = run(0, "05-peer.json").cases;
+    assert.equal(echo.step, 7);
+    assert.deepEqual(echo.screen, { requests: 2, operations: 2, explicit: [true] });
+    writeFileSync(entry, settings + `
+new MutationObserver(() => {
+  for (const button of document.querySelectorAll("[data-restore-index]"))
+    button.removeAttribute("data-restore-index");
+}).observe(document, {childList:true, subtree:true});`);
+    const [missing] = run(1, "07-restore.json").cases;
+    assert.equal(missing.step, 4);
+    assert.equal(missing.issue.code, "restore-control-unavailable");
+    writeFileSync(entry, settings);
     // Two downward clicks, then delete through the last row and refocus Add.
     const group = "rules";
     const multi = JSON.parse(readFileSync(new URL("08-move-edit.json", source), "utf8"));

@@ -350,3 +350,113 @@ for (const kind of ["discarded insertion", "peer deletion"]) {
     assert.ok(!a.rows("rules").some(r => r.key === row));
   });
 }
+
+function echoHost(t, initial, outcome = "refused") {
+  let current = initial,
+    notify,
+    writes = 0;
+  const editor = createEditor({
+    fields,
+    groups,
+    form: {
+      namespace: "demo",
+      getSnapshot: () => structuredClone(current),
+      subscribe(fn) {
+        notify = fn;
+        return () => {};
+      },
+      async commit() {
+        writes++;
+        return outcome;
+      },
+    },
+  });
+  t.after(editor.dispose);
+  return {
+    editor,
+    writes: () => writes,
+    publish(patch = {}) {
+      current = { ...current, ...patch };
+      notify();
+      return editor.getSnapshot();
+    },
+  };
+}
+
+const initialHost = {
+  status: "ready",
+  revision: 1,
+  writable: true,
+  base: { limit: 10, budget: 10, rows: {}, order: [] },
+  value: { limit: 10, budget: 10, rows: {}, order: [] },
+  user: {},
+};
+
+test("only unchanged review items retain choices, never the old approval", async (t) => {
+  const { choiceToken } = await import("../src/conflicts.mjs");
+  const { editor, publish, writes } = echoHost(t, initialHost);
+  editor.set(editor.target("limit"), 11);
+  editor.set(editor.target("budget"), 12);
+  const value = { ...initialHost.value, limit: 20, budget: 21 };
+  const first = publish({ revision: 2, value, user: { limit: 20, budget: 21 } });
+  const tokens = (s) => s.review.map(choiceToken);
+  const [limit, budget] = tokens(first);
+  const echo = publish();
+  assert.notEqual(echo.review[0], first.review[0]);
+  assert.equal(tokens(echo)[0], limit);
+  assert.equal(tokens(echo)[1], budget);
+  assert.equal(editor.resolveReview(first, decide(first)), false);
+  assert.equal(editor.resolveReview(echo, decide(first)), false);
+  const changed = publish({ value: { ...value, limit: 30 }, user: { limit: 30, budget: 21 } });
+  assert.notEqual(tokens(changed)[0], limit);
+  assert.equal(tokens(changed)[1], budget);
+  const inherited = publish({ base: { ...initialHost.base, budget: 15 } });
+  assert.notEqual(tokens(inherited)[1], budget);
+  const locked = publish({ writable: false });
+  assert.notEqual(tokens(inherited)[0], tokens(locked)[0]);
+  assert.equal(editor.resolveReview(locked, decide(locked)), false);
+  const unlocked = publish({ writable: true });
+  assert.notEqual(tokens(inherited)[0], tokens(unlocked)[0]);
+  const next = publish({ revision: 3 });
+  assert.notEqual(tokens(next)[0], tokens(unlocked)[0]);
+  editor.set(editor.target("limit"), 31);
+  assert.notEqual(tokens(next)[0], tokens(editor.getSnapshot())[0]);
+  assert.equal(writes(), 0);
+});
+
+test("same-revision row reorder and deletion invalidate dependent selections", async (t) => {
+  const { choiceToken } = await import("../src/conflicts.mjs");
+  const rows = { a: { score: 10 }, b: { score: 20 } };
+  const snapshot = (order, rows) => ({
+    value: { ...initialHost.value, rows, order },
+    user: { rows, order },
+  });
+  const { editor, publish, writes } = echoHost(t, {
+    ...initialHost,
+    ...snapshot(["a", "b"], rows),
+  });
+  editor.set(editor.target("score", "a"), 42);
+  const first = publish({ revision: 2 });
+  const token = (s) => choiceToken(s.review[0]);
+  assert.equal(token(first), token(publish()));
+  const moved = publish(snapshot(["b", "a"], rows));
+  assert.notEqual(token(first), token(moved));
+  const gone = publish(snapshot(["b"], { b: rows.b }));
+  assert.notEqual(token(moved), token(gone));
+  assert.equal(gone.review[0].canKeep, false);
+  assert.equal(editor.resolveReview(gone, decide(gone)), false);
+  assert.equal(writes(), 0);
+});
+
+test("lost response never carries a decision or triggers automatic resend", async (t) => {
+  const { choiceToken } = await import("../src/conflicts.mjs");
+  const { editor, publish, writes } = echoHost(t, initialHost, "unknown");
+  editor.set(editor.target("limit"), 42);
+  assert.equal(await editor.save(), "unknown");
+  const before = editor.getSnapshot();
+  const after = publish();
+  assert.notEqual(choiceToken(before.review[0]), choiceToken(after.review[0]));
+  assert.equal(editor.resolveReview(after, decide(before)), false);
+  assert.equal(after.canSave, false);
+  assert.equal(writes(), 1);
+});

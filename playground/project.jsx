@@ -2,6 +2,7 @@ import { editorState, monitorForm, subscribeDiagnostics } from "./diagnostics.mj
 import { guard } from "./services.mjs";
 
 import React from "react";
+import { createEditor, hostForm } from "../src/settings.mjs";
 import { common } from "../src/messages.mjs";
 import { languageOf, track } from "./lookups.mjs";
 import { categories, messages } from "project-definition";
@@ -20,16 +21,30 @@ function ObservedActions({ monitor, diagnostic, children }) {
           operations++;
         }
       });
+      const peer = createEditor({
+        form: hostForm(CUSTOM, monitor.form),
+        fields: categories.filter(c => !c.repeat).flatMap(c => c.items),
+        groups: categories.filter(c => c.repeat),
+      });
+      window.__dslyxPeer = async ({ field, row, value }) => {
+        peer.set(peer.target(field, row), value);
+        return peer.getSnapshot().canSave && (await peer.save()) === "applied";
+      };
       window.__dslyxReplay = () => {
         const view = editor.getSnapshot();
         return {
           state: editorState(view), revision: view.currentRevision, changes: view.changes.length,
+          restores: view.restores?.map(item => item.changed ? null : item.id) ?? [],
+          staged: view.changes.map(item => item.id),
+          review: view.review?.map(item => item.kind) ?? [],
           orders: Object.fromEntries(categories.filter(c => c.repeat).map(({ id }) =>
             [id, editor.rows(id).map(row => row.key)])),
           requests, operations, values: view.values, overrides: view.overrides,
         };
       };
       return () => {
+        delete window.__dslyxPeer;
+        peer.dispose();
         delete window.__dslyxReplay;
         stop();
       };

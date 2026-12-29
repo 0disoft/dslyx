@@ -94,12 +94,17 @@ dslyx visual . --replay case.json --out ./reports
 |input|고정 필드와 반복 행의 텍스트·숫자 입력, 체크박스 변경 또는 네이티브 선택지 지정을 수행한다.|
 |unset|명시적으로 저장한 값을 지우고 상속하는 버튼을 누른다.|
 |apply, retry|적용 또는 재시도 후 저장 완료나 거부를 기다린다.|
+|peer|별도 합성 편집기가 같은 모의 폼에 저장한다. 요청 수에는 이 저장도 포함한다.|
+|resolve|화면의 검토 순서대로 keep 또는 discard 라디오를 선택하고 확인한다. 저장하려면 apply가 필요하다.|
+|restore|마지막으로 저장이 확인된 대상의 복원 버튼을 누르고 해당 필드와 행에만 초안이 생겼는지 확인한다.|
 |cancel|변경을 취소한다.|
 |expect|CLI의 기대 조건과 같은 시점의 화면 상태를 대조한다.|
 
+[충돌 후 재적용](replay/04-conflict.json), [다른 편집기의 값 선택](replay/05-peer.json), [선택 복원](replay/07-restore.json)은 같은 지문의 설정 프로젝트에서 실행한다. 검토 종류와 순서는 `expect.review`로 확인한다. `mismatch-review`는 화면과 검토 목록의 불일치, `mismatch-restore`는 다른 대상에 복원 초안이 생긴 경우다. 이 흐름에는 1.37.0의 검토·복원 UI가 필요하다. `restore-control-unavailable`은 복원 버튼을 하나로 특정할 수 없다는 뜻이다. 기존 프로젝트에서는 `dslyx update`로 관리 파일 변경을 먼저 검토한다.
+
 반복 그룹이 있는 동일 지문의 프로젝트에서 [이동 후 편집](replay/08-move-edit.json), [행 삭제](replay/09-remove.json), [빈 목록에서 취소](replay/10-empty.json)를 실행할 수 있다. CLI와 브라우저가 각각 생성 순서로 별칭을 붙인다. 이동 후에도 원래 별칭으로 입력한다. `expect.order`는 현재 그룹의 별칭 순서다. 삭제 후에는 다음 행, 없으면 이전 행, 마지막 행까지 삭제하면 추가 버튼으로 포커스가 이동해야 한다.
 
-`move.before`는 인접 이동 버튼을 필요한 만큼 누른다. 화면에 특정 위치 삽입 버튼이 없으므로 `add.before`는 지원하지 않는다. 이 동작과 peer, restore, resolve, 충돌 시나리오 및 검토 기대식은 브라우저 실행 전에 거부한다. 이 경우 `dslyx replay case.json`을 사용한다. --full 및 --case와 함께 지정할 수 없다.
+`move.before`는 인접 이동 버튼을 필요한 만큼 누른다. 화면에 특정 위치 삽입 버튼이 없으므로 `add.before`는 지원하지 않는다. 이 동작은 브라우저 실행 전에 거부한다. 이 경우 `dslyx replay case.json`을 사용한다. --full 및 --case와 함께 지정할 수 없다.
 
 - 일치하면 종료 코드 0, 최초 불일치나 기대 조건 실패는 1, 잘못된 케이스나 미지원 동작은 2다. cases[0].step은 1부터 세며 화면 초기화 실패는 0이다. 성공 시 마지막 단계 번호를 기록한다.
 - cli와 screen의 requests는 저장 요청 수, operations는 요청에 포함된 연산의 누계다. explicit은 케이스에 필드와 행 별칭의 조합이 처음 등장한 순서대로 중복을 빼고 명시적 저장 여부를 나열한다. 관찰하지 못한 경로는 null이다.

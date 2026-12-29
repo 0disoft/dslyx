@@ -188,16 +188,22 @@ test("visual replay rejects unsupported steps before opening a project or browse
   const { spec, save, file } = copy(t, 7);
   spec.steps[2].before = "r1";
   save();
-  for (const [name, reason] of [
-    [file, /Step 3: unsupported visual replay action add\.before.*dslyx replay/],
-    ["05-peer.json", /Step 4: unsupported visual replay action peer/],
-    ["07-restore.json", /unsupported visual replay action restore/],
-  ]) {
-    const result = spawnSync(process.execPath,
-      ["bin/dslyx.mjs", "visual", "--replay", name === file ? file : join(folder, name), "--json"],
-      { encoding: "utf8" });
-    assert.equal(result.status, 2);
-    assert.match(JSON.parse(result.stdout).error, reason);
+  const result = spawnSync(process.execPath,
+    ["bin/dslyx.mjs", "visual", "--replay", file, "--json"], { encoding: "utf8" });
+  assert.equal(result.status, 2);
+  assert.match(JSON.parse(result.stdout).error, /Step 3: unsupported visual replay action add\.before.*dslyx replay/);
+});
+
+test("visual replay accepts conflict, peer review and last-save restore with matching definitions", async (t) => {
+  const { prepareReplay } = await import("../playground/visual-replay.mjs");
+  const { mkdirSync } = await import("node:fs");
+  for (const index of [3, 4, 6]) {
+    const { dir, file, spec } = copy(t, index);
+    mkdirSync(join(dir, "dslyx"));
+    cpSync(join(dir, spec.definition), join(dir, "dslyx/definition.mjs"));
+    const replay = await prepareReplay(dir, file);
+    assert.equal(replay.item.state.scenario, spec.scenario);
+    assert.equal(typeof replay.run, "function");
   }
 });
 
