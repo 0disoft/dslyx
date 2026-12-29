@@ -202,11 +202,14 @@ async function compare(page, spec, expected, cli) {
       if (!actual.aligned || (reference.category === undefined ? actual.category !== undefined :
           actual.category !== prefix + "-panel-" + reference.category))
         return report("mismatch-category");
+      if (!Array.isArray(actual.overrides)) return report("screen-error");
+      const referenceOverrides = new Set(reference.overrides);
+      const screenOverrides = new Set(actual.overrides);
       for (const group of groups) {
         const order = reference.orders[group.id];
         const screen = actual.orders[group.id].map(key => aliases.get(key));
         if (JSON.stringify(order) !== JSON.stringify(screen)) return report("mismatch-order");
-        if (reference.overrides.includes(orderId(group)) !== actual.overrides.includes(orderId(group)))
+        if (referenceOverrides.has(orderId(group)) !== screenOverrides.has(orderId(group)))
           return report("mismatch-ownership");
         if (group.id === reference.category) {
           if (actual.rows.some(([id]) => id !== group.id)) return report("mismatch-group");
@@ -221,7 +224,7 @@ async function compare(page, spec, expected, cli) {
       }
       for (const [index, {id, source, shown}] of cells.entries()) {
         const value = reference.values[source];
-        if (reference.overrides.includes(source) !== actual.overrides.includes(id))
+        if (referenceOverrides.has(source) !== screenOverrides.has(id))
           return report("mismatch-ownership");
         if (!Object.is(value, actual.values[id])) return report("mismatch-value");
         if (shown === false && actual.displayed[index] !== null) return report("mismatch-control");
