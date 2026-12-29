@@ -55,29 +55,26 @@ export function validateGroups(fields, groups) {
   }
 }
 
-export function rowState(view, group) {
+export function rowState(view, group, collectOwned = true) {
   const { rows, order } = group.repeat;
   const values = view.value?.[rows];
   const sequence = view.value?.[order];
-  if (
-    !record(values) ||
-    !Array.isArray(sequence) ||
-    new Set(sequence).size !== sequence.length ||
-    Object.keys(values).length !== sequence.length ||
-    !Array.from(sequence).every(
-      (key) => token(key) && Object.hasOwn(values, key) && record(values[key]),
-    )
-  )
+  if (!record(values) || !Array.isArray(sequence)) return null;
+  const members = new Set(sequence);
+  if (members.size !== sequence.length || Object.keys(values).length !== sequence.length)
     return null;
+  for (const key of members)
+    if (!token(key) || !Object.hasOwn(values, key) || !record(values[key])) return null;
   const inherited = view.base?.[rows] ?? {};
   if (!record(inherited) || Object.keys(inherited).some((key) => !Object.hasOwn(values, key)))
     return null;
-  const owned = new Set(
-    sequence.filter(
-      (key) => Object.hasOwn(view.user?.[rows] ?? {}, key) && !Object.hasOwn(inherited, key),
-    ),
-  );
-  return { sequence, owned };
+  const owned = new Set();
+  if (collectOwned) {
+    const user = view.user?.[rows] ?? {};
+    for (const key of members)
+      if (Object.hasOwn(user, key) && !Object.hasOwn(inherited, key)) owned.add(key);
+  }
+  return { sequence, members, owned };
 }
 
 // Structural edits share the same revision fence as ordinary fields. Internally the
@@ -165,7 +162,7 @@ export function rowBindings(groups, register, unregister) {
       states.set(index, state);
     }
     for (const [index, state] of states) {
-      const live = new Set(state.sequence);
+      const live = state.members;
       for (const key of index.sequence) if (!live.has(key)) index.retired.add(key);
       index.sequence = state.sequence.slice();
       index.members = live;
@@ -244,12 +241,12 @@ export function rowBindings(groups, register, unregister) {
     for (const index of indexes.values()) {
       const { group, id } = index;
       const { rows, order } = group.repeat;
-      const live = rowState(view, group);
-      if (!live) return null;
       const layout = ops.find((op) => op.path[0] === id);
+      const live = rowState(view, group, layout?.op === "set");
+      if (!live) return null;
       const next = layout ? JSON.parse(layout.value) : live.sequence;
-      const remaining = new Set(next);
-      const previous = new Set(live.sequence);
+      const previous = live.members;
+      const remaining = layout ? new Set(next) : previous;
       if (remaining.size !== next.length) return null;
       for (const op of ops) {
         const cell = cells.get(op.path[0]);

@@ -381,3 +381,35 @@ test("drafts isolate override lists and same-revision host updates replace them"
   assert.deepEqual(editor.getSnapshot().overrides, [editor.locate(b)]);
   assert.deepEqual(first.overrides, [editor.locate(a)]);
 });
+
+test("cell saves scan the current order once and reject silent row replacement", async () => {
+  const { bindForm } = await import("../src/addressed.mjs");
+  const keys = Array.from({ length: 256 }, (_, i) => "r" + i);
+  let reads = 0;
+  const order = new Proxy(keys, {
+    get(array, key, receiver) {
+      if (typeof key === "string" && /^\d+$/.test(key)) reads++;
+      return Reflect.get(array, key, receiver);
+    },
+  });
+  const byId = Object.fromEntries(keys.map((key) => [key, { amount: 10 }]));
+  const value = { order, byId };
+  const writes = [];
+  const form = bindForm(hostForm("plugin", {
+    getSnapshot: () => ({ status: "ready", writable: true, revision: 1, value, user: value, base }),
+    mutate(ops) {
+      writes.push(ops);
+      return true;
+    },
+  }), [], [group]);
+  form.getSnapshot();
+  const ops = [{ op: "set", path: ["weight:r0"], value: 20 }];
+  reads = 0;
+  assert.equal(await form.mutate(ops, 1), "applied");
+  assert.equal(reads, keys.length);
+  keys[0] = "replacement";
+  delete byId.r0;
+  byId.replacement = { amount: 10 };
+  assert.equal(await form.mutate(ops, 1), "refused");
+  assert.deepEqual(writes, [[{ op: "set", path: ["byId", "r0", "amount"], value: 20 }]]);
+});
