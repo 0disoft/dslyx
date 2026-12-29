@@ -141,7 +141,7 @@ test("late renderer and host schema assignments block patches", async (t) => {
   assert.throws(() => openFields(root), /읽기 전용.*hostOnly/);
 });
 
-test("shutdown cancels a field patch with an unfinished body", async (t) => {
+test("shutdown cancels a field patch with an unfinished body", { timeout: 15000 }, async (t) => {
   const { root, file, text } = await fixture(t);
   const server = await serve({ entry: root, fields: true, port: 0 });
   const req = request(server.url + "fields.json", {
@@ -161,11 +161,16 @@ test("shutdown cancels a field patch with an unfinished body", async (t) => {
   req.flushHeaders();
   await accepted;
   req.write("{");
-  const closed = once(req.socket, "close", { signal });
+  const socket = req.socket;
+  const socketErrors = [];
+  // A reset can reach the socket before close, which rejects events.once(socket, "close").
+  socket.on("error", (error) => socketErrors.push(error));
+  const closed = new Promise((resolve) => socket.once("close", resolve));
   const interrupted = once(req, "error", { signal });
   await server.close();
-  await closed;
-  const [error] = await interrupted;
+  const [[error]] = await Promise.all([interrupted, closed]);
+  assert.equal(socket.destroyed, true);
+  for (const cause of socketErrors) assert.equal(cause.code, "ECONNRESET");
   assert.equal(error.code, "ECONNRESET");
   assert.equal(readFileSync(file, "utf8"), text);
 });
