@@ -4,7 +4,9 @@ import { definePages } from "./pages.mjs";
 import { extract } from "./extract.mjs";
 
 const variables = (message) =>
-  [...new Set(Array.from(message.matchAll(/\{(\w+)\}/g), (m) => m[1]))].sort();
+  !message.includes("{")
+    ? []
+    : [...new Set(Array.from(message.matchAll(/\{(\w+)\}/g), (m) => m[1]))].sort();
 const list = (value) =>
   Array.isArray(value) && value.every((s) => typeof s === "string" && s.length);
 
@@ -192,12 +194,19 @@ function runCheck(root, { locales, links, allowDynamic }, scan = extract) {
       keys.add("meta.title");
       keys.add("meta.description");
     }
+    const candidates = new Set([dictionaries.get("en"), ...dictionaries.values()]);
     for (const key of keys) {
       const sites = refs.get(key) ?? [];
-      const baseline = [dictionaries.get("en"), ...dictionaries.values()]
-        .map((d) => d?.keys.get(key))
-        .find((entry) => entry?.message.trim());
+      let baseline;
+      for (const dictionary of candidates) {
+        const entry = dictionary?.keys.get(key);
+        if (entry?.message.trim()) {
+          baseline = entry;
+          break;
+        }
+      }
       const expected = baseline && variables(baseline.message);
+      const signature = expected?.join();
       if (!dictionaries.size) {
         for (const site of sites)
           report(
@@ -232,7 +241,7 @@ function runCheck(root, { locales, links, allowDynamic }, scan = extract) {
               "Add " + JSON.stringify(key) + ": " + JSON.stringify(baseline?.message ?? "…"),
             );
           }
-        } else if (variables(entry.message).join() !== expected.join()) {
+        } else if (entry !== baseline && variables(entry.message).join() !== signature) {
           report(
             entry,
             "error",

@@ -379,3 +379,19 @@ test("malformed project JSON never echoes input excerpts in CLI diagnostics", (t
   assert.match(JSON.parse(result.stdout).stages[0].error, /^package\.json:.*Invalid JSON/);
   assert.doesNotMatch(result.stdout + result.stderr, /DEMO_KEY/);
 });
+
+test("fallback reuses English placeholders but reports each locale inheriting a mismatch", (t) => {
+  const dir = project(t, {
+    "dslyx.json": { fallback: { fr: "en", ja: "ko", es: "ja" } },
+    "a.js": `locale.register("demo", {
+      ko: { total: "{wrong}", plain: "{added}" },
+      en: { total: "{n} {n}", plain: "Total" }
+    }); t("total", { n: 1 });`,
+  });
+  const report = check(dir);
+  assert.equal(report.errors, 6);
+  assert.ok(report.diagnostics.every((d) => d.code === "placeholder-mismatch"));
+  assert.deepEqual(report.diagnostics.map((d) => d.key + "/" + d.locale).sort(), [
+    "plain/es", "plain/ja", "plain/ko", "total/es", "total/ja", "total/ko",
+  ]);
+});
