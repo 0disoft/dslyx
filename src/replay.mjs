@@ -26,7 +26,8 @@ export async function replayCase(spec, observe = undefined) {
     keys = new Map();
   let requests = 0,
     operations = 0,
-    selected;
+    selected,
+    shown;
   const form = hostForm(namespace, {
     ...raw,
     mutate(ops, revision) {
@@ -102,7 +103,7 @@ export async function replayCase(spec, observe = undefined) {
     if (s.action === "expect") return expect(s);
     if (s.action === "select") {
       requireStep(
-        visible().some((c) => c.id === s.category),
+        shown.some((c) => c.id === s.category),
         "hidden-category",
       );
       selected = s.category;
@@ -110,14 +111,13 @@ export async function replayCase(spec, observe = undefined) {
     }
     if (["input", "unset", "add", "move", "remove"].includes(s.action)) {
       requireStep(view.writable && !view.conflict, "editing-blocked");
-      const category = visible().find((c) => c.id === selected);
-      requireStep(
-        category &&
-          (s.group
-            ? s.group === selected
-            : category.items.some((f) => f.id === editor.locate(target(s)))),
-        "inactive-target",
-      );
+      const category = shown.find((c) => c.id === selected);
+      requireStep(category, "inactive-target");
+      if (s.group) requireStep(s.group === selected, "inactive-target");
+      else {
+        const id = editor.locate(target(s));
+        requireStep(category.items.some((f) => f.id === id), "inactive-target");
+      }
     }
     switch (s.action) {
       case "input":
@@ -175,7 +175,7 @@ export async function replayCase(spec, observe = undefined) {
       default:
         throw new StepError("unknown-action");
     }
-    const shown = visible();
+    shown = visible();
     if (!shown.some((c) => c.id === selected)) selected = shown[0]?.id;
   }
   function notify() {
@@ -188,7 +188,8 @@ export async function replayCase(spec, observe = undefined) {
   const timer = setTimeout(() => controller.abort(), timeout);
   const report = { format: 1, fingerprint, surface: "settings", scenario };
   try {
-    selected = visible()[0]?.id;
+    shown = visible();
+    selected = shown[0]?.id;
     for (const [i, s] of steps.entries()) {
       const expired = () => controller.signal.aborted || performance.now() - start >= timeout;
       try {

@@ -216,3 +216,24 @@ test("visual replay requires the project's own definition fingerprint", async (t
     readFileSync(join(dir, spec.definition), "utf8").replace("max: 100", "max: 90"));
   await assert.rejects(prepareReplay(dir, file), /same project definition fingerprint/);
 });
+
+test("replay updates visible targets after toggling a field and cancelling the draft", async (t) => {
+  const { dir, file, spec, save } = copy(t);
+  const path = join(dir, spec.definition);
+  writeFileSync(path, readFileSync(path, "utf8").replace(
+    'id: "limit",', 'id: "limit", when: { key: "enabled" },',
+  ));
+  spec.fingerprint = definition(path).fingerprint;
+  const input = spec.steps[0];
+  spec.steps.unshift(
+    { action: "input", field: "enabled", input: "on" },
+    input,
+    { action: "cancel" },
+  );
+  save();
+  const report = await replay(file);
+  assert.equal(report.status, "failed");
+  assert.equal(report.step, 4);
+  assert.equal(report.reason, "inactive-target");
+  assert.equal(report.requests, 0);
+});
