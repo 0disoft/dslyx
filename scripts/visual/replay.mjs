@@ -41,6 +41,16 @@ export function checkReplay(dir, fingerprint, visual) {
   const original = readFileSync(entry, "utf8");
   try {
     writeFileSync(entry, original + `
+document.addEventListener("click", e => {
+  const tab = e.target.closest('[role="tab"]');
+  if (tab) queueMicrotask(() => {
+    document.getElementById(tab.getAttribute("aria-controls")).hidden = true;
+  });
+});`);
+    const hidden = visual(1, "--replay", file);
+    assert.equal(hidden.cases[0].step, 1);
+    assert.equal(hidden.cases[0].issue.code, "mismatch-category");
+    writeFileSync(entry, original + `
 document.addEventListener("input", e => {
   if (e.target.type === "number") queueMicrotask(() => { e.target.value = "99"; });
 });`);

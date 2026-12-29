@@ -100,5 +100,6 @@ dslyx visual . --replay case.json --out ./reports
 
 - 일치하면 종료 코드 0, 최초 불일치나 기대 조건 실패는 1, 잘못된 케이스나 미지원 동작은 2다. cases[0].step은 1부터 세며 화면 초기화 실패는 0이다. 성공 시 마지막 단계 번호를 기록한다.
 - cli와 screen의 requests는 저장 요청 수, operations는 요청에 포함된 연산의 누계다. explicit은 케이스에 필드가 처음 등장한 순서대로 중복을 빼고 명시적 저장 여부를 나열한다. 관찰하지 못한 경로는 null이다.
+- mismatch-category는 선택한 탭과 실제로 보이는 패널이 다르거나 예상 패널이 숨겨진 경우다.
 - issue.code가 mismatch-control이면 실제 표시값, mismatch-value이면 편집기 값, mismatch-ownership이면 상속 여부에서 차이가 났다. cli-로 시작하면 독립 재생의 해당 단계도 확인한다.
 - 값을 비교하는 과정은 메모리에서 끝난다. 화면 URL에 입력을 넣지 않으며 --out에는 report.json만 저장한다. 일반 visual 검사와 달리 실패해도 스크린샷을 저장하지 않는다.

@@ -88,9 +88,13 @@ async function compare(page, spec, expected, cli) {
         undefined, { timeout: remaining() });
       actual = await panel.evaluate((root, ids) => {
         const view = window.__dslyxReplay();
-        const active = root.querySelector(".dslyx-row:not([hidden])")?.parentElement;
-        const category = root.querySelector('[role=tab][aria-selected=true]')?.id ??
-          (active && !active.hidden ? active.id : undefined);
+        const tabs = root.querySelectorAll('[role="tab"]');
+        const selected = root.querySelectorAll('[role="tab"][aria-selected=true]');
+        const visible = [...root.children].filter(el =>
+          el.id.includes("-panel-") && el.getClientRects().length && getComputedStyle(el).visibility === "visible");
+        const category = visible.length === 1 ? visible[0].id : undefined;
+        const aligned = !tabs.length || (selected.length === 1 &&
+          selected[0].getAttribute("aria-controls") === category);
         const displayed = ids.map((id) => {
           const suffix = CSS.escape("-item-" + id.length + "-" + id);
           const row = root.querySelector('.dslyx-row[id$="' + suffix + '"]');
@@ -99,12 +103,12 @@ async function compare(page, spec, expected, cli) {
           if (!control) return undefined;
           return control.type === "checkbox" ? control.checked : control.value;
         });
-        return { ...view, displayed, category };
+        return { ...view, displayed, category, aligned };
       }, fields);
       for (const key of ["requests", "operations", "revision", "state", "changes"])
         if (reference[key] !== actual[key]) return report("mismatch-" + key);
-      if (actual.category && !actual.category.endsWith("-tab-" + reference.category) &&
-          !actual.category.endsWith("-panel-" + reference.category))
+      if (!actual.aligned || (reference.category === undefined ? actual.category !== undefined :
+          !actual.category?.endsWith("-panel-" + reference.category)))
         return report("mismatch-category");
       for (const [index, id] of fields.entries()) {
         const value = reference.values[id];
