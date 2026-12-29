@@ -91,6 +91,15 @@ export function createGraph(load) {
         for (const part of name.elements ?? [])
           if (part.name)
             declare(scope, part.name, undefined, {
+              slotsSource:
+                ts.isObjectBindingPattern(name) &&
+                !part.initializer &&
+                !part.dotDotDotToken &&
+                (part.propertyName ?? part.name).text === "slots" &&
+                ts.isVariableDeclaration(name.parent) &&
+                name.parent.parent.flags & ts.NodeFlags.Const
+                  ? name.parent.initializer
+                  : undefined,
               translator:
                 ts.isParameter(name.parent) &&
                 ts.isObjectBindingPattern(name) &&
@@ -253,8 +262,21 @@ export function createGraph(load) {
     const binding = index(source).exports.get(key);
     return binding ? trace(source, binding) : { via: [], node: undefined };
   }
+  const mutations = new Map();
+  function writes(source) {
+    if (!mutations.has(source)) {
+      const targets = new Set();
+      walk(source, (node) => {
+        const target = mutationRoot(node, { resolve: (n) => trace(n).node });
+        if (target) targets.add(ts.isIdentifier(target) ? lookup(target) : target);
+      });
+      mutations.set(source, targets);
+    }
+    return mutations.get(source);
+  }
   return {
     index,
+    writes,
     trace,
     lookup,
     load,

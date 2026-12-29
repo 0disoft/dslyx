@@ -2,6 +2,7 @@ import { lstatSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import ts from "typescript";
 import { createGraph, location, walk } from "./modules.mjs";
+import { traceSlots } from "./slot-trace.mjs";
 import { digest, recordPath, validateRecord } from "./ownership.mjs";
 import { readOptionalFile } from "./check-file.mjs";
 
@@ -118,23 +119,25 @@ function inspect(ast, path, graph) {
   let settingsInject = false;
   const active = new Set();
   let calls = 0;
-  function follow(fn, ctx, path) {
+  /** @param {readonly ts.Expression[]} [argsAtCall] */
+  function follow(fn, ctx, path, argsAtCall = []) {
     active.add(fn);
+    const traced = traceSlots(fn, graph, path, services, argsAtCall);
+    if (traced.uncertain) uncertain = true;
+    for (const row of traced.registrations) {
+      registrations.push(row);
+      if (row.slot === "settings.section") settings.push({ id: row.id });
+      if (row.slot === "sidebar.panellist") sidebar.push({ id: row.id });
+    }
     walk(fn.body, (n) => {
       if (!ts.isCallExpression(n)) return;
       const call = n.expression.getText();
       const args = n.arguments;
       const target = graph.trace(n.expression);
-      if (call === ctx + ".slots.register" && args.length < 2) {
-        uncertain = true;
-        graph.report(n, "incomplete-registration");
-        return;
-      }
       const direct =
-        !n.questionDotToken &&
-        !ts.isOptionalChain(n.expression) &&
+        traced.reached.has(n) &&
         (n === fn.body || (ts.isExpressionStatement(n.parent) && n.parent.parent === fn.body));
-      if (direct && !ts.isOptionalChain(n.expression)) {
+      if (direct) {
         for (const service of ["slots", "locale", "configForms"])
           if (call.startsWith(ctx + "." + service + ".")) directServices.add(service);
       }
@@ -210,47 +213,7 @@ function inspect(ast, path, graph) {
           ...(args[3] ? { namespace: namespace ?? null } : {}),
         });
       } else if (call === ctx + ".slots.register") {
-        const options = graph.resolve(args[0]);
-        const name = value(memberValue(options, "name"));
-        const id = prop(options, name === "main" ? "key" : "id");
-        const resolved = value(id?.initializer ?? id?.name);
-        let safe =
-          !!name &&
-          !n.questionDotToken &&
-          ts.isObjectLiteralExpression(options) &&
-          !options.properties.some((p) => ts.isSpreadAssignment(p));
-        for (
-          let parent = n === fn.body ? null : n.parent;
-          parent && parent !== fn.body;
-          parent = parent.parent
-        ) {
-          if (ts.isFunctionLike(parent)) {
-            const outer = parent.parent;
-            if (
-              !ts.isCallExpression(outer) ||
-              outer.expression.getText() !== ctx + ".slots.inject" ||
-              value(outer.arguments[0]) !== name ||
-              parent.parameters.length
-            )
-              safe = false;
-          } else if (
-            ts.isIfStatement(parent) ||
-            ts.isConditionalExpression(parent) ||
-            ts.isBinaryExpression(parent) ||
-            ts.isIterationStatement(parent, false) ||
-            ts.isSwitchStatement(parent)
-          )
-            safe = false;
-        }
-        if (!safe) {
-          uncertain = true;
-          graph.report(n, "indirect-registration");
-          return;
-        }
-        slot(name, resolved);
-        if (name === "sidebar.panellist" || name === "settings.section") {
-          (name === "settings.section" ? settings : sidebar).push({ id: resolved ?? null });
-        }
+        return;
       } else if (
         args[0]?.getText() === ctx &&
         helper &&
@@ -280,7 +243,7 @@ function inspect(ast, path, graph) {
           );
           return;
         }
-        follow(helper, param.text, [...route(), location(helper)]);
+        follow(helper, param.text, [...route(), location(helper)], args);
       } else if (call === ctx + ".configForms.get") forms.push(value(args[0]) ?? null);
       else if (
         args.some((a) => a.getText() === ctx) ||

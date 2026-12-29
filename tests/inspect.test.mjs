@@ -197,7 +197,12 @@ for (const [reason, imports, files = {}] of [
     assert.equal(doctor(root).status, "unknown");
   });
 test("a conditional or delayed helper cannot prove registration", (t) => {
-  for (const code of ["if(enabled)attach(ctx);", "later(()=>attach(ctx));", "attach?.(ctx);"]) {
+  for (const code of [
+    "if(enabled)attach(ctx);",
+    "if(disabled)return;attach(ctx);",
+    "later(()=>attach(ctx));",
+    "attach?.(ctx);",
+  ]) {
     const root = project(t, { "client.js": entry(attach, code), "view.js": register });
     assert.equal(doctor(root).status, "unknown");
     assert.deepEqual(inspectProject(root).registrations, []);
@@ -265,4 +270,146 @@ test("runtime namespace cannot borrow a matching definition", (t) => {
   assert.equal(result.translations[0].namespace, null);
   assert.deepEqual(result.translations[0].definitions, []);
   assert.ok(result.unresolved.some((x) => x.reason === "ambiguous-namespace"));
+});
+
+const traced = (t, body) => inspectProject(project(t, { "client.js": entry("", body) }));
+const slotsOf = (report) => report.registrations.map(({ slot, id }) => [slot, id]);
+
+test("const aliases, destructuring and get resolve only the current slots service", (t) => {
+  const report = traced(
+    t,
+    `
+ const service="slots", one=ctx.get(service), two=one;
+ const {slots: third}=ctx;
+ two.register({name:"settings.section",id:"prefs"}, Panel);
+ third.register({name:"main",key:"page"},Page);
+ ctx.get("locale").register({name:"main",key:"wrong"},Page);
+ function other(ctx){ctx.slots.register({name:"main",key:"shadow"}, Page)}
+ other(mock);
+ `,
+  );
+  assert.deepEqual(slotsOf(report), [
+    ["settings.section", "prefs"],
+    ["main", "page"],
+  ]);
+});
+
+test("a fixed registration table records source rows, spread precedence and nested lifecycle", (t) => {
+  const report = traced(
+    t,
+    `
+ const s=ctx.get("slots"), id="tool";
+ if(!s)return;
+ const rows=[
+ ["sidebar.panellist",{id},Icon],
+ ["main",{key:id},Page],
+ ];
+ for(const [name, opts, view] of rows)
+ ctx.effect(()=>s.inject(name,()=>s.register({name,id:"old",...opts},view)));
+ `,
+  );
+  assert.deepEqual(slotsOf(report), [
+    ["sidebar.panellist", "tool"],
+    ["main", "tool"],
+  ]);
+  assert.deepEqual(
+    report.registrations.map((r) => r.path[1].line),
+    [7, 8],
+  );
+  assert.ok(report.registrations.every((r) => r.line === 11));
+});
+
+test("calls to a local registration wrapper retain independent argument bindings", (t) => {
+  const report = traced(
+    t,
+    `
+ function add(name,component,opts={}) {
+ ctx.slots.inject(name,()=>ctx.slots.register({name,id:"initial",...opts},component));
+ }
+ add("settings.section",Panel,{id:"override"});
+ add("conversation.input.dock",Dock);
+ add("settings.models.footer",Footer,dynamicOptions);
+ `,
+  );
+  assert.deepEqual(slotsOf(report), [
+    ["settings.section", "override"],
+    ["conversation.input.dock", "initial"],
+  ]);
+  assert.deepEqual(
+    report.registrations.map((r) => r.path[1].line),
+    [7, 8],
+  );
+  assert.ok(report.unresolved.some((x) => x.reason === "dynamic-registration"));
+});
+
+test("equivalent effect and direct fallback invoke the same registration once", (t) => {
+  const register =
+    'const setup=()=>ctx.slots.inject("main",()=>ctx.slots.register({name:"main",key:"demo"},View));';
+  const call = "if(ctx.effect!==undefined)ctx.effect(setup);else ";
+  assert.deepEqual(slotsOf(traced(t, register + call + "setup();")), [["main", "demo"]]);
+  assert.deepEqual(slotsOf(traced(t, register + call + "different();")), []);
+});
+
+for (const [name, body] of [
+  ["guarded call", "if(enabled) register();"],
+  ["conditional return", "if(!enabled)return; register();"],
+  ["deferred callback", "later(register);"],
+  ["different injection", 's.inject("settings.section",register);'],
+  ["unknown ID", "register(dynamicId);"],
+  ["optional call", "register?.();"],
+  [
+    "changed arguments",
+    'const opts={name:"main",key:"old"};opts.key=getKey();s.register(opts,View);',
+  ],
+  [
+    "mutable table",
+    'const rows=[["main","old"]];rows.pop();for(const [name,key] of rows)s.register({name,key},View);',
+  ],
+  ["unknown table", "for(const [name,key] of getRows())s.register({name,key},View);"],
+  [
+    "loop control",
+    'for(const [name,key] of [["main","old"]]){if(stop)break;s.register({name,key},View)}',
+  ],
+  [
+    "mutated alias",
+    'const opts={name:"main",key:"old"};Object.assign(opts,other);s.register(opts,View);',
+  ],
+  ["optional receiver", 's?.register({name:"main",key:"demo"},View);'],
+]) {
+  test(name + " does not prove a slot", (t) => {
+    const wrapper = /(?:^|[^.])\bregister\b/.test(body)
+      ? 'const register=(key="demo")=>s.register({name:"main",key},View);'
+      : "";
+    const report = traced(t, "const s=ctx.slots;" + wrapper + body);
+    assert.deepEqual(report.registrations, []);
+    assert.ok(report.unresolved.some((x) => x.reason.endsWith("registration")));
+  });
+}
+
+test("static IDs reach an imported context wrapper and dynamic callers stay unresolved", (t) => {
+  const root = project(t, {
+    "client.js": entry(attach, 'attach(ctx,"first");attach(ctx,readId());'),
+    "view.js":
+      'export function attach(app,id){const host=app; const slots=host.slots;slots.register({name:"settings.section",id},View)}',
+  });
+  const result = inspectProject(root);
+  assert.deepEqual(slotsOf(result), [["settings.section", "first"]]);
+  assert.ok(result.unresolved.some((x) => x.reason === "dynamic-registration"));
+  assert.equal(result.registrations[0].file, "view.js");
+  assert.equal(result.registrations[0].path[0].file, "client.js");
+});
+test("constant object rows and captured disposer preserve distinct registrations", (t) => {
+  const report = traced(
+    t,
+    `
+ const slots=ctx.slots;
+ for(const item of [{name:"main",key:"one"},{name:"main",key:"two"}]){
+ const stop=slots.register(item,Panel);
+ }
+ `,
+  );
+  assert.deepEqual(slotsOf(report), [
+    ["main", "one"],
+    ["main", "two"],
+  ]);
 });

@@ -1,4 +1,4 @@
-# dslyx 1.15.0 공개 판단과 복구
+# dslyx 1.16.0 공개 판단과 복구
 
 [1.3 마지막 저장에서 한 항목 복원](restore.ko.md)
 
@@ -13,6 +13,20 @@
 - 검사 대상은 Node 26, Linux x64의 DSH 웹 0.4.0-alpha.1과 0.4.0-rc.1이다. 실제로 검증한 플랫폼과 버전은 해당 SHA-512의 receipt.json으로 확인한다. Windows·macOS는 같은 바이트의 검사 영수증이 있을 때만 패키지 검사 통과로 인정한다. 데스크톱 앱과 다른 DSH 버전에는 이 결과를 적용하지 않는다.
 - 공개 전에는 세 운영체제의 패키지 검사, 두 호스트의 상태 전이, npm 게시 계정 및 이름, 프레임워크와 생성물의 배포 조건, 소유자의 명시적 배포 승인을 확인한다. 조건이 남으면 private 및 UNLICENSED를 유지한다. 공개용 메타데이터가 달라지면 새 후보를 고정해 다시 검증한다.
 - 후보 준비 시 npm 공개 레지스트리의 dslyx 조회는 404였고 현재 계정 조회는 401이었다. 이름 점유 가능성과 게시 권한이 확인되지 않았다. 잠금 파일 기준 npm audit 결과는 알려진 취약점 0건이다. 생성된 제품이나 DSH 전체에 대한 검사 결과는 아니다.
+
+## 1.16.0 슬롯 등록 추적
+
+[경로 해석](inspect.ko.md)에 따라 이전 도입 실험의 원본 웹 번들을 모의 슬롯 환경에서 두 번 등록·해제하고 1.15.0과 1.16.0의 정적 목록을 대조했다. 동일한 슬롯 이름과 ID를 기준으로 중복까지 비교하고 register 소스 위치와 분석 전후 파일 해시를 확인했다.
+
+| 복제본 | 1.15.0 | 1.16.0 | 관찰 | 재현율 | 신규 오탐 |
+|---|---:|---:|---:|---:|---:|
+| Natural Korean 1.72.0 | 1 | 1 | 1 | 100% | 0 |
+| ChatGPT Connect 0.51.3 | 0 | 5 | 5 | 100% | 0 |
+| CI Diet 0.55.1 | 0 | 2 | 2 | 100% | 0 |
+| VibeSign 1.3.1 작업본 | 0 | 3 | 3 | 100% | 0 |
+| Wings of Freedom 2.7.1 | 0 | 3 | 3 | 100% | 0 |
+
+이 표의 범위는 고정된 복제본의 슬롯 목록이다. 실제 호스트의 서비스 제공이나 표시 동작은 별도로 검증한다. VibeSign과 Wings of Freedom에서는 기존 설정 서비스 의존성 검사에 새로 탐지한 설정 화면이 포함된다. 두 복제본의 doctor 결과는 missing이다. ChatGPT Connect의 기존 번역 오류도 별도로 남는다.
 
 ## 1.15.0 진입점별 연결 안내
 
@@ -96,7 +110,7 @@ npm ci --ignore-scripts
 npm run typecheck
 npm test
 npm run freeze
-export DSLYX_CANDIDATE="$PWD/artifacts/release/1.15.0/$(git rev-parse --short=12 HEAD)/candidate"
+export DSLYX_CANDIDATE="$PWD/artifacts/release/1.16.0/$(git rev-parse --short=12 HEAD)/candidate"
 npm run test:package
 export DSLYX_PREVIOUS=/path/to/stage11/dslyx-0.1.0-rc.3.tgz
 npm run test:package -- /path/to/alpha/dsh /path/to/rc/dsh

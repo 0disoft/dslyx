@@ -1,4 +1,4 @@
-# dslyx API · 1.15.0
+# dslyx API · 1.16.0
 
 [Repeatable settings](rows.ko.md) are opt-in. Add a category with `repeat: {rows: "rulesById", order: "ruleOrder"}` for staged editing with stable row keys. Existing 1.0 projects need no changes. Use `editor.target(columnId, rowKey)` for repeated cells. A row removal and a field reset have distinct storage operations.
 
@@ -45,6 +45,8 @@ For a recognized mount import with a readable module, doctor JSON includes optio
 - `dslyx/tsdown` exports `clientDeps` for browser builds. Merge the bundle rules into the client config while retaining the DSH loader wrapper.
 
 The settings template uses a [shared definition](../templates/definition.mjs) for newly generated settings projects. The previous RC3 archive retains its original two-field template. See the [generated settings adapter](../templates/persistent.mjs), [host schema](../templates/config.mjs) and [integration guide](integration.ko.md).
+
+Static registration paths may include multiple wrapper calls and literal table rows pointing to the same registration line. Compare slot names and IDs and check unresolved paths in [inspect](inspect.ko.md).
 
 ## TypeScript consumers
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.16.0 · Private evaluation
+
+- Trace slot aliases, literal registration tables, local wrappers and DSH lifecycle callbacks. Include wrapper calls and table rows in the registration path.
+- Leave branch-dependent registrations, unknown callbacks and dynamic identifiers unresolved. Newly discovered settings slots also participate in existing manifest checks.
+
 ## 1.15.0 · Private evaluation
 
 - Guide surface registration from the resolved apply location. Reuse React and mount aliases, flag raw loaders and explicit module lists, and request manual review when bindings are ambiguous.
