@@ -132,6 +132,23 @@ if (process.platform !== "win32")
     await check("host-version-mismatch");
   });
 if (process.platform !== "win32")
+  test("CLI reports an invalid temporary directory before executing the host", (t) => {
+    const { binary, dir, sentinel } = project(t);
+    const result = spawnSync(
+      process.execPath,
+      [cli, "compat", dir, "--host", binary, "--run", "--trust-build", "--json"],
+      { encoding: "utf8", env: { ...process.env, TMPDIR: binary } },
+    );
+    assert.equal(result.status, 2);
+    const [cell] = JSON.parse(result.stdout).cells;
+    assert.equal(cell.status, "unverified");
+    assert.equal(cell.stage, "profile");
+    assert.equal(cell.reason, "profile-create-failed");
+    assert.equal(cell.errorCode, "ENOTDIR");
+    assert.deepEqual(cell.steps, []);
+    assert.ok(!existsSync(sentinel));
+  });
+if (process.platform !== "win32")
   for (const forced of [false, true])
     test(
       forced ? "worker cleans up after CLI SIGKILL" : "timeout reaps child and removes profile",

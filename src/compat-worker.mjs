@@ -25,7 +25,19 @@ function kill() {
 stop.signal.addEventListener("abort", kill);
 
 async function run({ dir, binary, version, analysis, timeout }) {
-  const root = mkdtempSync(join(tmpdir(), "dslyx-compat-"));
+  let root;
+  try {
+    root = mkdtempSync(join(tmpdir(), "dslyx-compat-"));
+  } catch (error) {
+    return {
+      status: "unverified",
+      stage: "profile",
+      reason: "profile-create-failed",
+      errorCode: error.code,
+      browser: null,
+      steps: [],
+    };
+  }
   const env = {
     PATH: process.env.PATH,
     HOME: root,
