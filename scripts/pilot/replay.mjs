@@ -163,8 +163,8 @@ async function reference() {
     if (
       final.requests !== 4 ||
       !same(final.writes[0], final.writes[1]) ||
-      !same(final.writes[2], [["a", "order", null, null]]) ||
-      !same(final.writes[3], [["b", "rules", 1, "limit"]]) ||
+      !same(final.writes[2], [3, [["set", "a", "order", null, null, [2, 1]]]]) ||
+      !same(final.writes[3], [5, [["set", "b", "rules", 1, "limit", 52]]]) ||
       final.state !== "ready" ||
       final.data[0].persisted !== null ||
       !same(final.data[1].persisted, [
@@ -183,6 +183,7 @@ async function perform(page, [action, id, n, value], before) {
   const panel = page.getByRole("tabpanel");
   const buttons = page.locator(".dslyx-actions > button");
   const index = before?.order.indexOf(n);
+  if (n !== undefined && (index < 0 || before.selected !== id)) throw Error();
   switch (action) {
     case "select":
       await page
@@ -253,11 +254,16 @@ async function compare(browser, code, states, fault, partial) {
             .last()
             .getByRole("button", { name: /^Move up/ })
             .click();
+        if (fault.code === "binding")
+          await panel
+            .locator("[data-row-key]")
+            .first()
+            .evaluate((el) => (el.dataset.rowGroup = "a"));
         if (fault.code === "panel") await panel.evaluate((el) => (el.hidden = true));
       }
       const actual = await page.evaluate(() => window.pilot.read());
       const expected = states[i];
-      if (actual.issue) return { step, code: "panel" };
+      if (actual.issue) return { step, code: actual.issue };
       for (const key of [
         "selected",
         "order",
@@ -300,6 +306,7 @@ try {
       { step: 5, code: "parent" },
       { step: 13, code: "order" },
       { step: 18, code: "panel" },
+      { step: 9, code: "binding" },
     ]) {
       const report = await compare(
         browser,

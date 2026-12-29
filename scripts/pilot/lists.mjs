@@ -40,10 +40,16 @@ const hostOnly = {
   })).default({}).volatile(),
 };`,
   );
+  // Only nested profiles are persisted. The UI's flat keys are adapter-local.
+  replace("index.js", 'import { categories } from "./dslyx/definition.mjs";', "");
+  replace("index.js", 'import { createConfig } from "./dslyx/vendor/schema.mjs";', "");
+  replace("index.js", "createConfig(z, categories, hostOnly)", "z.object(hostOnly)");
   writeFileSync(
     join(dir, "dslyx/definition.mjs"),
     `
-export const categories = ${JSON.stringify(groups)};
+// @ts-check
+/** @satisfies {readonly import("./vendor/contract.mjs").Category[]} */
+export const categories = /** @type {const} */ (${JSON.stringify(groups)});
 export const messages = {en:{"pilot.a":"Profile A","pilot.b":"Profile B","pilot.alimit":"Profile A Limit","pilot.blimit":"Profile B Limit"}};`,
   );
   replace(
@@ -51,6 +57,10 @@ export const messages = {en:{"pilot.a":"Profile A","pilot.b":"Profile B","pilot.
     "mount(ctx, React, name);",
     `(${install})(ctx, React, name, mount, ${profileForm});`,
   );
+  execFileSync(process.execPath, ["node_modules/typescript/bin/tsc", "-p", "."], {
+    cwd: dir,
+    stdio: "inherit",
+  });
   execFileSync(process.execPath, ["build.mjs"], { cwd: dir });
 }
 
@@ -59,15 +69,15 @@ const commit = (page, operations, revision) =>
   page.evaluate(([ops, rev]) => window.listPilot.mutate(ops, rev), [operations, revision]);
 const set = (path, value) => ({ op: "set", path, value });
 const profile = (limit) => ({
-  generation: "seed-" + limit,
+  generation: crypto.randomUUID(),
   rules: { r1: { tag: "keep", limit } },
   order: ["r1"],
 });
 
-async function exercise(page, phase, expected) {
+async function exercise(page, phase, expected, initial) {
   await page.waitForFunction(() => window.listPilot?.getSnapshot().status === "ready");
   const view = await snapshot(page);
-  const initial = { a: profile(11), b: profile(22) };
+  assert.deepEqual(Object.keys(view.value), ["profiles"]);
   if (!phase) {
     assert.deepEqual(view.value.profiles, {});
     const ops = Object.entries(initial).flatMap(([id, data]) => [
@@ -131,6 +141,10 @@ async function exercise(page, phase, expected) {
     await missing.waitFor();
     assert.match(await missing.innerText(), /Profile A Limit/);
     assert.ok(await missing.getByRole("radio", { name: /Keep draft/ }).isDisabled());
+    const sibling = panel.locator("fieldset").filter({ hasText: "Profile B Limit" });
+    await sibling.waitFor();
+    assert.match(await sibling.innerText(), /Merge candidate/);
+    assert.ok(await sibling.getByRole("radio", { name: /Keep draft/ }).isChecked());
     await missing.getByRole("radio", { name: /Use latest/ }).check();
     await button("Confirm selection").click();
     delete expected.a;
@@ -192,7 +206,7 @@ async function exercise(page, phase, expected) {
     await tab(id);
     assert.equal(await cells.first().inputValue(), "10");
     await cells.first().fill(String(initial[id].rules.r1.limit));
-    expected[id] = initial[id];
+    expected[id] = structuredClone(initial[id]);
   }
   await save(["a", "b"]);
 }
@@ -201,12 +215,13 @@ try {
   await prepare();
   for (const version of ["alpha", "rc"]) {
     const cli = resolve("fixtures/hosts", version, "node_modules/.bin/dsh");
-    const expected = { a: profile(11), b: profile(22) };
+    const initial = { a: profile(11), b: profile(22) };
+    const expected = structuredClone(initial);
     for (const phase of [0, 1, 2, 3, 4, 5]) {
       const result = await runWeb(cli, join(root, version), {
         resume: phase > 0,
         prepare: () => (phase ? [] : [dir]),
-        run: ({ page }) => exercise(page, phase, expected),
+        run: ({ page }) => exercise(page, phase, expected, initial),
       });
       console.log(version, phase, result.chrome);
     }

@@ -58,9 +58,23 @@ async function start() {
       )
         return { issue: "panel" };
       const id = groups[tabs.indexOf(selected[0])].id;
+      if (
+        !panels[0].id.endsWith("-panel-" + id) ||
+        panels[0].getAttribute("aria-labelledby") !== selected[0].id
+      )
+        return { issue: "panel" };
       const state = model.capture(editor, id);
       const rows = [...panels[0].querySelectorAll("[data-row-key]")];
       const fields = [...panels[0].querySelectorAll("input[type=number]")];
+      if (
+        rows.some(
+          (row, i) =>
+            row.dataset.rowGroup !== id ||
+            row.closest(".dslyx-row").nextElementSibling?.querySelector("input[type=number]") !==
+              fields[i],
+        )
+      )
+        return { issue: "binding" };
       return {
         ...state,
         order: rows.map((el) => model.alias(id, el.dataset.rowKey)),

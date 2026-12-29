@@ -220,3 +220,65 @@ test("a peer insertion prevents restoring a stale permutation", async (t) => {
   assert.deepEqual(profiles().b, profile("B"));
   assert.equal(batches.length, 2);
 });
+
+test("an identity gap cannot reconnect an old draft to an apparently identical parent", async (t) => {
+  const { child, raw, profiles, batches } = await setup(t);
+  const editor = child();
+  editor.set(editor.target("alimit", "r1"), 71);
+  editor.set(editor.target("blimit", "r1"), 72);
+  const path = ["profiles", "a", "generation"];
+  await raw.mutate([{ op: "unset", path }], raw.getSnapshot().revision);
+  assert.equal(editor.getSnapshot().writable, false);
+  assert.equal(await editor.save(), "refused");
+  await raw.mutate([set(path, "A")], raw.getSnapshot().revision);
+  const state = editor.getSnapshot();
+  assert.deepEqual(
+    state.review.map((item) => item.canKeep),
+    [false, true],
+  );
+  assert.ok(editor.resolveReview(state, decisions(state)));
+  assert.equal(await editor.save(), "applied");
+  assert.deepEqual(profiles().a, profile("A"));
+  assert.equal(profiles().b.rules.r1.limit, 72);
+  assert.deepEqual(batches, [[["profiles", "b", "rules", "r1", "limit"]]]);
+});
+
+test("malformed profile collections do not throw or allow writes", async () => {
+  for (const profiles of [undefined, null, [], { a: null }, { b: { generation: "  " } }]) {
+    const adapter = profileForm({
+      getSnapshot: () => ({ status: "ready", revision: 1, writable: true, value: { profiles } }),
+      mutate: () => assert.fail("unexpected write"),
+    });
+    assert.equal(adapter.getSnapshot().writable, false);
+    assert.equal(await adapter.mutate([set(["arules", "r1", "limit"], 77)], 1), false);
+  }
+});
+
+test("duplicate host echoes preserve review choices but changed data or access invalidates them", async (t) => {
+  const { raw, child, remove } = await setup(t);
+  let notify, override;
+  const editor = child({
+    ...raw,
+    getSnapshot: () => structuredClone(override ?? raw.getSnapshot()),
+    subscribe(fn) {
+      notify = fn;
+      return raw.subscribe(fn);
+    },
+  });
+  editor.set(editor.target("alimit", "r1"), 41);
+  editor.set(editor.target("blimit", "r1"), 42);
+  await remove();
+  const review = editor.getSnapshot();
+  notify();
+  assert.equal(editor.getSnapshot(), review);
+  override = structuredClone(raw.getSnapshot());
+  override.value.profiles.b.rules.r1.limit = 88;
+  notify();
+  const changed = editor.getSnapshot();
+  assert.notEqual(changed, review);
+  assert.equal(editor.resolveReview(review, decisions(review)), false);
+  override.writable = false;
+  notify();
+  assert.equal(editor.getSnapshot().writable, false);
+  assert.equal(editor.resolveReview(changed, decisions(changed)), false);
+});

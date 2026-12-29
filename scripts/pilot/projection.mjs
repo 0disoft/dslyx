@@ -6,7 +6,7 @@ export function projection(partial, groups, onExpand = () => {}) {
     for (const item of group.items) owners.set(item.binding.key, group.id);
   }
   const cache = new Map();
-  let previous = new Set(),
+  let previous = new Map(),
     last,
     language;
   function invalidate() {
@@ -21,11 +21,21 @@ export function projection(partial, groups, onExpand = () => {}) {
         },
       };
     const view = editor.getSnapshot();
-    const current = new Set();
+    const current = new Map();
     for (const change of view.changes) {
       const owner = owners.get(change.target?.key);
       if (!owner) invalidate();
-      else current.add(owner);
+      else {
+        const prior = previous.get(change.id);
+        if (
+          !prior ||
+          prior.owner !== owner ||
+          prior.inherit !== change.inherit ||
+          !Object.is(prior.after, change.after)
+        )
+          cache.delete(owner);
+        current.set(change.id, { owner, inherit: change.inherit, after: change.after });
+      }
     }
     // Conditional rows refer only to fields in their own group. The outer
     // SettingsPage still evaluates visibility, search and tab counts each render.
@@ -40,8 +50,7 @@ export function projection(partial, groups, onExpand = () => {}) {
       view.uncertain
     )
       invalidate();
-    for (const id of previous) cache.delete(id);
-    for (const id of current) cache.delete(id);
+    for (const [id, prior] of previous) if (!current.has(id)) cache.delete(prior.owner);
     previous = current;
     last = view;
     return {

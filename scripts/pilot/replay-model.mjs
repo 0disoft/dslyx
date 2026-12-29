@@ -16,21 +16,19 @@ export async function session() {
     ]),
   );
   await raw.mutate([{ op: "set", path: ["profiles"], value: profiles }], 1);
-  const batches = [];
+  const sent = [];
   let refuse = true;
-  const form = profileForm(
-    {
-      ...raw,
-      mutate(ops, revision) {
-        if (refuse) {
-          refuse = false;
-          return false;
-        }
-        return raw.mutate(ops, revision);
-      },
+  const form = profileForm({
+    ...raw,
+    mutate(ops, revision) {
+      sent.push({ revision, operations: structuredClone(ops) });
+      if (refuse) {
+        refuse = false;
+        return false;
+      }
+      return raw.mutate(ops, revision);
     },
-    batches,
-  );
+  });
   const keys = new Map(groups.map(({ id }) => [id, []]));
   function alias(parent, key) {
     const index = keys.get(parent).indexOf(key);
@@ -73,16 +71,25 @@ export async function session() {
       state: editorState(state),
       revision: state.currentRevision,
       changes: state.changes.length,
-      requests: batches.length,
-      operations: batches.flat().length,
-      writes: batches.map((batch) =>
-        batch.map(([, parent, collection, row, leaf]) => [
-          parent,
-          collection,
-          row === undefined ? null : alias(parent, row),
-          leaf ?? null,
-        ]),
-      ),
+      requests: sent.length,
+      operations: sent.reduce((count, request) => count + request.operations.length, 0),
+      writes: sent.map(({ revision, operations }) => [
+        revision,
+        operations.map(({ op, path, value }) => {
+          const [root, parent, collection, row, leaf] = path;
+          if (root !== "profiles" || path.length > 5) throw Error("invalid scope");
+          const normalized =
+            collection === "order" && op === "set" ? value.map((key) => alias(parent, key)) : value;
+          return [
+            op,
+            parent,
+            collection,
+            row === undefined ? null : alias(parent, row),
+            leaf ?? null,
+            normalized ?? null,
+          ];
+        }),
+      ]),
       review,
       data,
     };

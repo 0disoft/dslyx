@@ -9,18 +9,28 @@ export function profileForm(raw, batches = [], parents = ["a", "b"]) {
   }
 
   function inspect(view) {
+    const profiles = view.value?.profiles;
+    if (!profiles || typeof profiles !== "object" || Array.isArray(profiles)) {
+      for (const parent of identities.keys()) retired.add(parent);
+      return false;
+    }
+    let valid = true;
     for (const parent of parents) {
-      const profile = view.value.profiles[parent];
-      if (!profile) {
+      if (!Object.hasOwn(profiles, parent)) {
         if (identities.has(parent)) retired.add(parent);
         continue;
       }
-      const generation = profile.generation;
-      if (!generation || typeof generation !== "string") return false;
+      const generation = profiles[parent]?.generation;
+      if (typeof generation !== "string" || !generation.trim()) {
+        // A later matching ID cannot prove continuity across an unidentified snapshot.
+        if (identities.has(parent)) retired.add(parent);
+        valid = false;
+        continue;
+      }
       if (identities.has(parent) && identities.get(parent) !== generation) retired.add(parent);
       identities.set(parent, generation);
     }
-    return true;
+    return valid;
   }
 
   function project(layer, effective = false) {
@@ -39,7 +49,24 @@ export function profileForm(raw, batches = [], parents = ["a", "b"]) {
   }
 
   return {
-    subscribe: (fn) => raw.subscribe(fn),
+    subscribe(fn) {
+      // The web mirror can echo an accepted snapshot after the user chooses a
+      // resolution. Compare only duplicate revisions of this JSON fixture.
+      let previous = raw.getSnapshot();
+      return raw.subscribe(() => {
+        const next = raw.getSnapshot();
+        if (
+          next.status === "ready" &&
+          previous.status === "ready" &&
+          next.revision === previous.revision &&
+          next.revision > unconfirmed &&
+          JSON.stringify(next) === JSON.stringify(previous)
+        )
+          return;
+        previous = next;
+        fn();
+      });
+    },
     getSnapshot() {
       const view = raw.getSnapshot();
       if (view.status !== "ready") return view;

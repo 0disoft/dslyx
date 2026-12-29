@@ -61,7 +61,13 @@ test("local conditions, discard and conflicting snapshots match full profile exp
   assert.deepEqual(draw(["a"]), initial);
   locale = { locale: "ko" };
   draw(["a", "b"]);
+  editor.set(editor.target("alimit", "r1"), 32);
+  draw(["a"]);
   editor.set(editor.target("blimit", "r1"), 38);
+  draw(["b"]);
+  editor.set(editor.target("alimit", "r1"), 11);
+  draw(["a"]);
+  editor.set(editor.target("blimit", "r1"), 39);
   draw(["b"]);
   await raw.mutate([{ op: "unset", path: ["profiles", "b"] }], 2);
   const missing = draw(["a", "b"]);

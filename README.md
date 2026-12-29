@@ -12,6 +12,8 @@ A toolkit in development for multilingual settings pages in DeepSeek Harness plu
 
 Version 1.33.0 is a private evaluation candidate. See the [changelog](CHANGELOG.md) and check the receipt for the exact archive and environment tested. No public license has been granted for the framework or generated files.
 
+The [nested profile evaluation](docs/scope-pilot.ko.md) runs from the source checkout. Its adapter, browser replay and rendering cache are experimental. Version 1.33.0 still uses namespace, key and optional row addresses. The installed CLI does not accept nested replay files.
+
 [API reference](docs/api.md) · [Agent examples](docs/agent-examples.md) · [Support matrix and recovery guide](docs/release.ko.md) · [License review](NOTICE.md)
 
 **Upgrading from 0.x?** Review the [1.0 migration and rollback guide](docs/migration-1.ko.md) before changing vendor files. Settings use explicit bindings, scoped targets and three save outcomes. The host still receives its native path operations.

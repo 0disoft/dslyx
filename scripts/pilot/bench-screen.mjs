@@ -25,11 +25,12 @@ new PerformanceObserver((list) => {
     if (entry.name === "keydown") events.push([entry.startTime, entry.duration]);
 }).observe({ type: "event", durationThreshold: 16 });
 window.events = events;
-let editor, Panel, paint, write;
+let editor, Panel, paint, write, requests, revision;
 const form = profileForm(
   {
     ...raw,
     mutate(ops, rev) {
+      requests++;
       write = ops;
       return raw.mutate(ops, rev);
     },
@@ -79,6 +80,8 @@ window.prepare = async () => {
   first().focus();
   first().select();
   paint = write = undefined;
+  requests = 0;
+  revision = raw.getSnapshot().revision;
   siblings = 0;
   return performance.now();
 };
@@ -95,13 +98,15 @@ window.complete = async (i) => {
       document.querySelector(".dslyx-change"),
   );
   const start = performance.now();
-  await raw.mutate([{ op: "set", path, value: peer }], raw.getSnapshot().revision);
+  check(await raw.mutate([{ op: "set", path, value: peer }], revision));
   await frame();
   const conflict = performance.now() - start;
   check(siblings - other >= 99);
   const state = editor.getSnapshot();
   check(
-    state.review.length === 1 &&
+    state.currentRevision === revision + 1 &&
+      state.review.length === 1 &&
+      state.review[0].id === editor.locate(editor.target("p0limit", "r0")) &&
       state.review[0].required &&
       state.review[0].latest.value === peer &&
       document.querySelector("fieldset"),
@@ -111,7 +116,9 @@ window.complete = async (i) => {
   await frame();
   const view = editor.getSnapshot();
   check(
-    write.length === 1 &&
+    requests === 1 &&
+      view.currentRevision === revision + 2 &&
+      write.length === 1 &&
       write[0].op === "set" &&
       write[0].value === value &&
       write[0].path.join("/") === path.join("/") &&
@@ -120,5 +127,13 @@ window.complete = async (i) => {
   );
   profiles.p0.rules.r0.limit = value;
   check(JSON.stringify(raw.getSnapshot().user.profiles) === JSON.stringify(profiles));
+  for (const group of groups) {
+    const rows = editor.rows(group.id);
+    check(rows.length === order.length);
+    for (const [index, { key }] of rows.entries()) {
+      const target = editor.target(group.items[0].id, key);
+      check(key === order[index] && editor.read(target) === profiles[group.id].rules[key].limit);
+    }
+  }
   return { input, conflict, siblings: other };
 };
