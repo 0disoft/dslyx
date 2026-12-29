@@ -345,3 +345,23 @@ for (const outcome of ["refused", "unknown", "throw"])
     assert.equal(editor.getSnapshot().canSave, refused);
     assert.equal(calls.length, 2);
   });
+
+test("local edits keep checked text restorable but a masked peer value retires it", async (t) => {
+  const form = hostForm("demo", scenarioForm("normal", { note: "", a: 10 }));
+  const options = { form, fields: [{ ...field("note"), type: "text", default: "" }, field("a")] };
+  const editor = createEditor(options);
+  const peer = createEditor(options);
+  t.after(() => {
+    editor.dispose();
+    peer.dispose();
+  });
+  editor.set(editor.target("note"), "saved text");
+  await save(editor);
+  editor.set(editor.target("a"), 12);
+  assert.deepEqual(items(editor), [{ id: "note", changed: false }]);
+  editor.discard();
+  peer.set(peer.target("note"), "updated [masked]");
+  await save(peer);
+  assert.deepEqual(items(editor), []);
+  assert.equal(stage(editor, "note"), false);
+});

@@ -4,7 +4,7 @@ const explicit = (view, id) => Object.hasOwn(view.user, id);
 const masked = (value) =>
   typeof value === "string" &&
   /(?:[*•●◦]{3,}|\[(?:redacted|masked|secret)\]|<(?:redacted|masked|secret)>)/i.test(value);
-function safe(field, view, id) {
+function safe(field, view, id, checkedValue = undefined) {
   if (
     !field ||
     field.restorable !== true ||
@@ -17,7 +17,7 @@ function safe(field, view, id) {
   const value = view.value[id];
   return (
     (typeof value === "boolean" || Number.isFinite(value) || typeof value === "string") &&
-    !masked(value) &&
+    (value === checkedValue || !masked(value)) &&
     (!explicit(view, id) || Object.is(value, view.user[id]))
   );
 }
@@ -49,7 +49,7 @@ export function lastSave(schema) {
     const items = [];
     for (const [id, entry] of entries) {
       const field = schema.get(id);
-      if (!safe(field, view, id)) {
+      if (!safe(field, view, id, entry.to)) {
         entries.delete(id);
         continue;
       }
