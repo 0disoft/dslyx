@@ -10,7 +10,7 @@
 
 A toolkit in development for multilingual settings pages in DeepSeek Harness plugins.
 
-Version 1.26.0 is a private evaluation candidate. See the [changelog](CHANGELOG.md) and check the receipt for the exact archive and environment tested. No public license has been granted for the framework or generated files.
+Version 1.27.0 is a private evaluation candidate. See the [changelog](CHANGELOG.md) and check the receipt for the exact archive and environment tested. No public license has been granted for the framework or generated files.
 
 [API reference](docs/api.md) · [Agent examples](docs/agent-examples.md) · [Support matrix and recovery guide](docs/release.ko.md) · [License review](NOTICE.md)
 
@@ -22,7 +22,7 @@ In an empty project with the trusted archive and Node 26, run the following comm
 
 ```sh
 npm init -y
-npm install --save-dev --ignore-scripts ./dslyx-1.26.0.tgz
+npm install --save-dev --ignore-scripts ./dslyx-1.27.0.tgz
 npm exec --offline -- dslyx create dsh-demo --template settings
 npm exec --offline -- dslyx check dsh-demo
 cd dsh-demo
@@ -122,6 +122,8 @@ Use `dslyx dev ../dsh-example` with standalone settings, list or custom template
 To open a trusted settings project, run `npm run dev -- ../dsh-example` or `dslyx dev ../dsh-example`. The Playground loads the project's settings module and field definitions in the preview frame. Changes are saved in memory only. Verify DSH registration, permissions and persistence separately.
 
 For your own trusted React component, run `npm run dev -- ./Preview.jsx --port 5174`. Export the component as default. A changed bundle reloads the page. Identical rebuilds preserve edits. The preview uses synthetic data in an isolated frame. Run `npm run test:playground` to exercise the local workflow in Chrome.
+
+Run `node node_modules/playwright-core/cli.js install chromium firefox --no-shell` after `npm ci --ignore-scripts`, then `npm run test:preview` for the [16 cross-browser preview cases](docs/visual.ko.md#preview-engines). Pass `-- firefox` or `-- chromium` to run one engine.
 
 ![Playground with a Korean rate table](docs/playground.png)
 

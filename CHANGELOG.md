@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.27.0 · Private evaluation
+
+- Run isolated Chromium and Firefox preview checks in CI. Verify both sample panels, responsive width changes, scenario resets and saving. Retain bounded diagnostics without request bodies or page text.
+
 ## 1.26.0 · Private evaluation
 
 - Add an isolated Windows desktop test plugin, a screen-by-screen verification record and an optional web restart check. Desktop support remains unverified until the native popup is observed on Windows.

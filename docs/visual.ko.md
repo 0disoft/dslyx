@@ -80,3 +80,21 @@ npx --no-install dslyx visual ./dsh-demo --case fr-320-dark-conflict --out ./rep
 - `npm run test:visual`은 기존 화면 검사와 별도로 `artifacts/visual/options.json`에 확대율, OS 선호 모드, 패널 모드, 색상 선언, 요소 종류, 계산 색상과 대비를 기록한다. 설정값과 옵션 문구는 기록하지 않는다. expected가 low-contrast인 행은 검출 확인용 흰색 대조군이다.
 - `dslyx visual`의 option-contrast 오류는 대비가 4.5:1에 못 미치면 low-contrast, 불투명 RGB 색상 쌍을 확인할 수 없으면 unmeasurable-pair로 표시한다. `DSLYX_OPTION_DIAGNOSTICS=warn`으로 실행하면 이 검사만 표준 오류에 경고를 출력한다. 다른 실패 기준은 유지한다. 기존 --out 스크린샷에는 화면 내용이 포함될 수 있다.
 - 강제 색상 모드에서는 수치 판정을 생략한다. 이 검사는 DOM 계산값을 대상으로 한다. Windows DSH에서 열린 목록의 실제 픽셀, 선택 강조와 비활성 표시를 별도로 확인해야 한다.
+
+<a id="preview-engines"></a>
+
+## 1.27 Firefox와 Chromium의 샌드박스 미리보기
+
+저장소 루트에서 잠금 파일에 맞는 Playwright와 브라우저를 설치한다. 전체 Chromium을 사용하며 시스템 Chrome으로 대체하지 않는다.
+
+```sh
+npm ci --ignore-scripts
+node node_modules/playwright-core/cli.js install chromium firefox --no-shell
+npm run test:preview
+```
+
+- 한 엔진만 재검사하려면 `npm run test:preview -- firefox` 또는 `npm run test:preview -- chromium`을 사용한다. CI는 엔진별로 별도 실행한다.
+- 엔진마다 Peak Guard와 Breeder, 밝음과 어두움, 정상과 느린 응답의 8개 조합을 독립된 브라우저 컨텍스트에서 연다. 661px에서 제목, 요금표 12행 또는 요약 3항목, 스위치와 CSS 로드를 확인한다. 360px로 바꿔 저장하고 반대 시나리오로 전환해 초기 상태가 돌아오는지 확인한다.
+- `npm run dev`가 출력한 주소 뒤에 `#example=peak&locale=ko&width=661&theme=dark&scenario=slow`를 붙이면 보고된 조건을 재현할 수 있다. Breeder의 경우 example을 breeder로 바꾼다.
+- 실패하면 `artifacts/visual/preview-firefox.json` 또는 `artifacts/visual/preview-chromium.json`의 stage, requests, errors를 확인한다. CI 보존 기간은 14일이다. 고정된 예제 조건과 세 자산의 경로·응답 상태, 오류 종류만 남긴다. 요청 본문, 원문 오류 메시지, 화면 내용과 설정값은 수집하지 않는다.
+- 기존 `npm test`의 출처·CSP 검사와 `npm run test:playground`의 프로젝트 흐름 검사는 별도로 유지한다. 이 결과로 Windows 데스크톱 네이티브 팝업 검사를 대체할 수 없다.
