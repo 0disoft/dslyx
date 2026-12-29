@@ -1,3 +1,4 @@
+import { guard } from "./services.mjs";
 import { bindings, put } from "../src/bindings.mjs";
 import React from "react";
 import { common } from "../src/messages.mjs";
@@ -21,7 +22,7 @@ function connect(locale, scenario, stress) {
   const listeners = new Set();
   const cleanup = [];
   let Panel;
-  const ctx = {
+  const ctx = guard({
     locale: {
       getLocale: () => ({ active: locale }),
       subscribe(fn) {
@@ -72,7 +73,7 @@ function connect(locale, scenario, stress) {
         }
       },
     },
-  };
+  });
   function dispose() {
     for (const release of cleanup.splice(0).reverse()) release();
   }

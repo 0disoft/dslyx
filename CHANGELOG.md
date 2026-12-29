@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.0 · Private evaluation
+
+- Preview standalone templates, dsh-kit and generated surfaces in a shared Playground. Pair sidebar icons with main views and isolate composer actions in a local mock.
+- Keep the selected screen in replay URLs and bookmarks. Scope new project bookmarks by path and read older bookmarks on the original browser origin.
+- Release subscriptions on screen changes and identify unsupported host services.
+
 ## 1.6.0 · Private evaluation
 
 - Generate typed registrations from opt-in settings, sidebar/main and composer files. Pass host React and an explicit settings namespace to each settings view.

@@ -1,3 +1,4 @@
+import { surfacePreview } from "./surface-preview.mjs";
 import { projectPreview } from "./project-preview.mjs";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
@@ -287,6 +288,7 @@ const root = mkdtempSync(join(homedir(), ".dslyx-playground-"));
 try {
   const reference = await mock(root);
   await projectPreview(root);
+  await surfacePreview(root);
   for (const [i, file] of process.argv.slice(2).entries()) {
     const cli = resolve(file);
     const version = execFileSync(cli, ["--version"], {

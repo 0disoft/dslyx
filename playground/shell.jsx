@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { languages } from "../src/messages.mjs";
 import { parseState, encode, examples, scenarios } from "./state.mjs";
+import catalog from "dslyx-preview-catalog";
 import "./shell.css";
 
 const icons = {
@@ -31,7 +32,14 @@ const prompts = {
 };
 const read = () => parseState(location.hash, Boolean(CUSTOM));
 const key = "dslyx.playground.v1:" + CUSTOM;
-const prefix = "dslyx.playground.v2:" + JSON.stringify(CUSTOM) + ":";
+const previous = "dslyx.playground.v2:" + JSON.stringify(CUSTOM) + ":";
+const prefix = DSLYX_SCOPE ? "dslyx.playground.v3:" + DSLYX_SCOPE + ":" : previous;
+function ownsLegacy() {
+  if (!DSLYX_SCOPE) return true;
+  const owner = "dslyx.playground.legacy-owner:" + JSON.stringify(CUSTOM);
+  if (localStorage.getItem(owner) === null) localStorage.setItem(owner, DSLYX_SCOPE);
+  return localStorage.getItem(owner) === DSLYX_SCOPE;
+}
 function legacyItems() {
   let data;
   try {
@@ -46,15 +54,18 @@ function legacyItems() {
     .map((x) => encode(parseState(x, Boolean(CUSTOM))));
 }
 function readSaved() {
-  const items = new Map(legacyItems().map((item, i) => [item, -i]));
-  for (let i = 0; i < localStorage.length; i++) {
-    const name = localStorage.key(i);
-    if (!name?.startsWith(prefix)) continue;
-    const item = name.slice(prefix.length);
-    if (encode(parseState(item, Boolean(CUSTOM))) !== item) continue;
-    const stamp = localStorage.getItem(name);
-    if (stamp === "deleted") items.delete(item);
-    else if (Number(stamp) > 0) items.set(item, Number(stamp));
+  const legacy = ownsLegacy();
+  const items = new Map((legacy ? legacyItems() : []).map((item, i) => [item, -i]));
+  for (const scope of DSLYX_SCOPE && legacy ? [previous, prefix] : [prefix]) {
+    for (let i = 0; i < localStorage.length; i++) {
+      const name = localStorage.key(i);
+      if (!name?.startsWith(scope)) continue;
+      const item = name.slice(scope.length);
+      if (encode(parseState(item, Boolean(CUSTOM))) !== item) continue;
+      const stamp = localStorage.getItem(name);
+      if (stamp === "deleted") items.delete(item);
+      else if (Number(stamp) > 0) items.set(item, Number(stamp));
+    }
   }
   return [...items.keys()].sort((a, b) => items.get(b) - items.get(a) || a.localeCompare(b));
 }
@@ -130,7 +141,11 @@ function App() {
     [width, resize] = useState(0);
   const canvas = useRef(null),
     frame = useRef(null);
-  const id = encode(s);
+  const id = encode(
+    s.example === "custom" && catalog.length > 1 && !s.surface
+      ? { ...s, surface: catalog[0].key }
+      : s,
+  );
   const widths = useMemo(
     () => [...new Set([320, 360, 480, 640, 760, 960, 1200, s.width])].sort((a, b) => a - b),
     [s.width],
@@ -139,6 +154,8 @@ function App() {
     () => saved.map((item) => ({ item, v: parseState(item, !!CUSTOM) })),
     [saved],
   );
+  const surface = s.surface ?? catalog[0]?.key;
+  const active = catalog.find((row) => row.key === surface);
   const reset = () => restart((n) => n + 1);
   const update = (changes) => set((old) => ({ ...old, ...changes }));
   const sync = () =>
@@ -154,10 +171,7 @@ function App() {
       revision = next.revision;
       error(next.issue);
     };
-    const hash = () => {
-      set(read());
-      reset();
-    };
+    const hash = () => set(read());
     const syncSaved = (event) => {
       if (event.key === null || event.key === key || event.key.startsWith(prefix)) save(load());
     };
@@ -186,7 +200,7 @@ function App() {
       // Different tabs can see stale copies of the same localStorage array.
       const name = prefix + item;
       if (!remove) localStorage.setItem(name, String(Date.now()));
-      else if (legacyItems().includes(item)) localStorage.setItem(name, "deleted");
+      else if (DSLYX_SCOPE || legacyItems().includes(item)) localStorage.setItem(name, "deleted");
       else localStorage.removeItem(name);
       save(readSaved());
       tell(remove ? "저장한 설정을 삭제했어요" : "현재 설정을 저장했어요");
@@ -238,7 +252,7 @@ function App() {
               key={value}
               aria-pressed={s.example === value}
               onClick={() => {
-                update({ example: value });
+                update({ example: value, surface: undefined });
                 reset();
               }}
             >
@@ -246,6 +260,27 @@ function App() {
               {label}
             </button>
           ))}
+          {DSLYX_PROJECT && s.example === "custom" && (catalog.length > 1 || !active) && (
+            <label className="surface">
+              프로젝트 화면
+              <select
+                value={surface ?? ""}
+                disabled={!catalog.length}
+                onChange={(e) => update({ surface: e.target.value })}
+              >
+                {!active && (
+                  <option disabled value={surface ?? ""}>
+                    {surface ? "알 수 없는 화면" : "화면 없음"}
+                  </option>
+                )}
+                {catalog.map((row) => (
+                  <option key={row.key} value={row.key}>
+                    {row.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
         </section>
         <section className="conditions" aria-label="화면 조건">
           <h2>화면 조건</h2>
@@ -335,7 +370,10 @@ function App() {
                   }}
                 >
                   <strong>
-                    {presets[v.example]} · {scenarios[v.scenario]}
+                    {presets[v.example]}
+                    {v.surface &&
+                      " · " + (catalog.find((r) => r.key === v.surface)?.label ?? v.surface)}{" "}
+                    · {scenarios[v.scenario]}
                   </strong>
                   <small>
                     {languages.find((l) => l.id === v.locale)?.label} · {v.width}px ·{" "}
@@ -361,11 +399,14 @@ function App() {
           <WidthRuler actual={actual} requested={s.width} change={update} />
           {DSLYX_PROJECT && s.example === "custom" && (
             <div className="tip" role="note" style={{ width: actual }}>
-              {DSLYX_KIT ? (
+              {active?.source === "kit" ? (
                 "신뢰하는 dsh-kit 코드만 실행하세요. 메인 화면과 등록 사전만 모의 실행합니다."
+              ) : active?.source !== "persistent" ? (
+                "신뢰하는 코드만 실행하세요. 화면 전환 시 초안이 초기화됩니다. 서비스와 권한은 실제 DSH에서 확인하세요."
               ) : (
                 <>
-                  신뢰하는 코드만 실행하세요. 설정은 메모리에만 저장됩니다. DSH 등록·권한·저장은
+                  신뢰하는 코드만 실행하세요. 설정은 메모리에만 저장됩니다.
+                  {catalog.length > 1 && " 화면 전환 시 초안이 초기화됩니다."} DSH 등록·권한·저장은
                   별도로 확인하세요.
                   {s.stress === "long" &&
                     " 긴 번역 검사 중입니다. 항목 이름과 적용 문구를 세 번 반복합니다."}

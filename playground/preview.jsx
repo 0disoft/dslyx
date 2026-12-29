@@ -29,7 +29,7 @@ window.addEventListener("message", (event) => {
   document.documentElement.lang = props.locale;
   document.documentElement.style.colorScheme = props.theme;
   app.render(
-    <PreviewError>
+    <PreviewError key={JSON.stringify([props.example, props.surface, props.scenario])}>
       <React.Suspense fallback={null}>
         {DSLYX_PROJECT && props.example === "custom" ? (
           <Custom {...props} />

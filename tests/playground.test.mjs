@@ -122,7 +122,8 @@ test("all Playground locales supply the same panel labels and use known message 
   for (const { id } of languages) {
     const { messages = {}, ...localized } = sampleCopy[id];
     assert.deepEqual(Object.keys(localized).sort(), Object.keys(labels).sort(), id);
-    for (const key of Object.keys(messages)) assert.ok(Object.hasOwn(defaults, key), id + ":" + key);
+    for (const key of Object.keys(messages))
+      assert.ok(Object.hasOwn(defaults, key), id + ":" + key);
     for (const text of [...Object.values(localized), ...Object.values(messages)])
       assert.ok(typeof text === "string" && text.trim(), id);
   }
@@ -159,4 +160,30 @@ test("consumer cases are unique and replay only bounded display conditions", asy
   }
   assert.equal(parseState("#stress=private", true).stress, undefined);
   assert.equal(parseState("#stress=long").stress, undefined);
+});
+
+test("surface identifiers distinguish shared ids and preserve previous URLs", () => {
+  const legacy = "example=custom&locale=ko&width=760&theme=light&scenario=normal";
+  assert.equal(encode(parseState(legacy, true)), legacy);
+  for (const surface of [
+    "list",
+    "custom",
+    "kit",
+    "sidebar:work",
+    "settings:work",
+    "composer:work",
+    "missing",
+  ]) {
+    const state = parseState(legacy + "&surface=" + surface, true);
+    assert.equal(state.surface, surface);
+    assert.deepEqual(parseState(encode(state), true), state);
+  }
+  for (const hash of [
+    "surface=../private",
+    "surface=/tmp/test",
+    "example=peak&surface=list",
+    "surface=",
+  ])
+    assert.equal(parseState(hash, true).surface, undefined);
+  assert.equal(parseState("surface=kit").surface, undefined);
 });

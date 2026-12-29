@@ -8,7 +8,7 @@
 
 A toolkit in development for multilingual settings pages in DeepSeek Harness plugins.
 
-Version 1.6.0 is a private evaluation candidate. See the [changelog](CHANGELOG.md) and check the receipt for the exact archive and environment tested. No public license has been granted for the framework or generated files.
+Version 1.7.0 is a private evaluation candidate. See the [changelog](CHANGELOG.md) and check the receipt for the exact archive and environment tested. No public license has been granted for the framework or generated files.
 
 [API reference](docs/api.md) · [Agent examples](docs/agent-examples.md) · [Support matrix and recovery guide](docs/release.ko.md) · [License review](NOTICE.md)
 
@@ -20,7 +20,7 @@ In an empty project with the trusted archive and Node 26, run the following comm
 
 ```sh
 npm init -y
-npm install --save-dev --ignore-scripts ./dslyx-1.6.0.tgz
+npm install --save-dev --ignore-scripts ./dslyx-1.7.0.tgz
 npm exec --offline -- dslyx create dsh-demo --template settings
 npm exec --offline -- dslyx check dsh-demo
 cd dsh-demo
@@ -90,6 +90,8 @@ npm run dev
 Open [the local Playground](http://127.0.0.1:5173/) to try the sample rate table and status summary. Choose a language, width, theme and scenario. Save a preset locally or copy the URL. Replay starts a clean panel.
 
 Drag the right end of the ruler or focus it and use the arrow keys. Hold Shift for 10 px steps. Peak Guard groups providers by their next rate change. Filter by peak start or end, then jump to the next transition. In a narrow preview, select **Peak hours** to show all timelines. In a generated settings project, dots mark unsaved fields and their tabs.
+
+Use `dslyx dev ../dsh-example` with standalone settings, list or custom templates and [generated surfaces](docs/generate.ko.md). If multiple views exist, choose a project screen in the [Playground](docs/playground.ko.md). Language, theme and width preserve the current draft. Switching screens starts a fresh view. Sidebar icons appear with their main view. The composer preview cannot send messages.
 
 To open a trusted settings project, run `npm run dev -- ../dsh-example` or `dslyx dev ../dsh-example`. The Playground loads the project's settings module and field definitions in the preview frame. Changes are saved in memory only. Verify DSH registration, permissions and persistence separately.
 

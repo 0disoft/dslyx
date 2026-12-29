@@ -1,5 +1,7 @@
 import { context } from "esbuild";
-import { readFileSync, statSync } from "node:fs";
+import { catalog, catalogPlugin } from "./catalog.mjs";
+import { digest } from "../src/ownership.mjs";
+import { statSync } from "node:fs";
 import { createServer } from "node:http";
 import { resolve, basename, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,26 +17,9 @@ function html(name) {
 export async function serve({ entry = undefined, port = 5173, trace = undefined } = {}) {
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw Error("Invalid --port");
   const project = entry && statSync(resolve(entry)).isDirectory() ? resolve(entry) : null;
-  const kit =
-    project &&
-    !statSync(resolve(project, "dslyx/definition.mjs"), { throwIfNoEntry: false }) &&
-    statSync(resolve(project, "src/client/index.tsx"), { throwIfNoEntry: false })?.isFile();
-  let name = "";
-  if (project) {
-    const meta = JSON.parse(readFileSync(resolve(project, "package.json"), "utf8"));
-    if (
-      typeof meta.name !== "string" ||
-      !meta.name ||
-      (!kit &&
-        !["settings.mjs", "definition.mjs"].every((file) =>
-          statSync(resolve(project, "dslyx", file), { throwIfNoEntry: false })?.isFile(),
-        ))
-    )
-      throw Error(
-        "Expected a named project with dslyx/definition.mjs and dslyx/settings.mjs or a dsh-kit src/client/index.tsx entry.",
-      );
-    name = meta.name;
-  }
+  const info = project ? catalog(project) : null;
+  const name = info?.name;
+  const kit = info?.rows[0]?.source === "kit";
   const streams = new Set();
   let files = new Map(),
     revision = 0,
@@ -52,7 +37,7 @@ export async function serve({ entry = undefined, port = 5173, trace = undefined 
       "process.env.NODE_ENV": '"production"',
       CUSTOM: JSON.stringify(name || (entry ? basename(entry) : "")),
       DSLYX_TRACE: JSON.stringify(trace?.config ?? null),
-      DSLYX_KIT: JSON.stringify(Boolean(kit)),
+      DSLYX_SCOPE: JSON.stringify(project ? digest(project) : ""),
       DSLYX_PROJECT: JSON.stringify(Boolean(project)),
     },
     alias: {
@@ -64,20 +49,16 @@ export async function serve({ entry = undefined, port = 5173, trace = undefined 
       ),
       react: dirname(require.resolve("react/package.json")),
       "react-dom": dirname(require.resolve("react-dom/package.json")),
-      ...(kit
+      ...(project
         ? {
             "local-example": resolve(here, "kit.jsx"),
-            "kit-client": resolve(project, "src/client/index.tsx"),
+            "project-settings": info.files.settings,
+            "project-definition": info.files.definition,
           }
-        : project
-          ? {
-              "local-example": resolve(here, "project.jsx"),
-              "project-settings": resolve(project, "dslyx/settings.mjs"),
-              "project-definition": resolve(project, "dslyx/definition.mjs"),
-            }
-          : { "local-example": entry ? resolve(entry) : resolve(here, "empty.mjs") }),
+        : { "local-example": entry ? resolve(entry) : resolve(here, "empty.mjs") }),
     },
     plugins: [
+      catalogPlugin(project, here),
       ...(trace ? [trace.plugin] : []),
       {
         name: "preview",
@@ -96,7 +77,8 @@ export async function serve({ entry = undefined, port = 5173, trace = undefined 
               if (
                 files.size !== next.size ||
                 [...next].some(
-                  ([path, bytes]) => !files.has(path) || !Buffer.from(bytes).equals(files.get(path)),
+                  ([path, bytes]) =>
+                    !files.has(path) || !Buffer.from(bytes).equals(files.get(path)),
                 )
               ) {
                 files = next;

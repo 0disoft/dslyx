@@ -13,6 +13,7 @@ export function parseState(hash, custom = false) {
   const p = new URLSearchParams(hash.replace(/^#/, ""));
   const width = Number(p.get("width"));
   const example = p.get("example");
+  const surface = p.get("surface");
   return {
     example:
       Object.hasOwn(examples, example) || (custom && example === "custom")
@@ -24,7 +25,17 @@ export function parseState(hash, custom = false) {
     width: Number.isInteger(width) && width >= 320 && width <= 1200 ? width : 760,
     theme: p.get("theme") === "dark" ? "dark" : "light",
     scenario: Object.hasOwn(scenarios, p.get("scenario")) ? p.get("scenario") : "normal",
+    ...(custom &&
+    !Object.hasOwn(examples, example) &&
+    surface &&
+    /^[a-z0-9][a-z0-9._:-]*$/.test(surface)
+      ? { surface }
+      : {}),
     ...(custom && p.get("stress") === "long" ? { stress: "long" } : {}),
   };
 }
-export const encode = (state) => new URLSearchParams(state).toString();
+export function encode({ surface = undefined, ...state }) {
+  return new URLSearchParams(
+    surface && state.example === "custom" ? { ...state, surface } : state,
+  ).toString();
+}
