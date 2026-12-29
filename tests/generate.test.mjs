@@ -63,6 +63,7 @@ for (const format of ["fresh", "esm", "kit"]) {
     const manifest = JSON.parse(get(dir, "package.json"));
     put(dir, "package.json", JSON.stringify({ ...manifest, dslyx: { surfaces: true } }));
     const original = get(dir, entry);
+    const baseline = snapshot(dir);
     for (const [k, text] of Object.entries({
       settings: page('id:"prefs",namespace:"stable",label:"내 설정",order:0'),
       sidebar: page(),
@@ -108,7 +109,7 @@ for (const format of ["fresh", "esm", "kit"]) {
     assert.equal(get(dir, entry), client);
     assert.deepEqual(
       snapshot(dir).filter(([p]) => p !== join(dir, entry)),
-      before.filter(([p]) => p !== join(dir, entry) && !p.includes("/surfaces/")),
+      baseline.filter(([p]) => p !== join(dir, entry)),
     );
   });
 }
