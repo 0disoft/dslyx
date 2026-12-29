@@ -49,10 +49,19 @@ function instrument(root) {
       builder.onLoad({ filter: /\.[cm]?[jt]sx?$/ }, ({ path }) => {
         const source = sources.get(relative(root, path).replaceAll("\\", "/"));
         if (!source) return;
-        let contents = source.text;
-        for (const [at, insert] of source.edits.sort(([a], [b]) => b - a))
-          contents = contents.slice(0, at) + insert + contents.slice(at);
-        return { contents, loader: extname(path).slice(1).replace(/^[cm]/, "") };
+        if (source.edits.length) {
+          // Work from the end so insertions at the same offset keep their original precedence.
+          let end = source.text.length;
+          const parts = [];
+          for (const [at, insert] of source.edits.sort(([a], [b]) => b - a)) {
+            parts.push(source.text.slice(at, end), insert);
+            end = at;
+          }
+          parts.push(source.text.slice(0, end));
+          source.text = parts.reverse().join("");
+          source.edits.length = 0;
+        }
+        return { contents: source.text, loader: extname(path).slice(1).replace(/^[cm]/, "") };
       });
     },
   };
