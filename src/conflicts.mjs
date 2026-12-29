@@ -62,7 +62,7 @@ function planRows(index, original, view, local, add) {
   const { group, id, sequence: latest, owned } = index;
   const initial = JSON.parse(original.value[id]);
   const start = new Set(initial),
-    live = new Set(latest),
+    live = index.members,
     wanted = new Set(local);
   const shared = new Set(initial.filter((k) => live.has(k) && wanted.has(k)));
   const common = initial.filter((k) => shared.has(k));
@@ -117,7 +117,6 @@ function planRows(index, original, view, local, add) {
       )
     : undefined;
   return {
-    live,
     additions,
     apply(keep, next) {
       const chosen = (map) => new Set([...map.keys()].filter((k) => keep(map.get(k))));
@@ -256,7 +255,6 @@ export function planReview(
         compatible,
       );
       layouts.set(id, {
-        live: new Set(index.sequence),
         additions: new Map(),
         apply(keep, next) {
           if (!keep(item)) next.delete(id);
@@ -274,7 +272,7 @@ export function planReview(
     const gone = cell
       ? insertion
         ? !insertion.canKeep
-        : !(layout ? layout.live.has(cell.key) : cell.index.sequence.includes(cell.key))
+        : !cell.index.members.has(cell.key)
       : !rowPresent(view.source.value, form.byId.get(id).binding);
     const explicit = owns(view, id);
     const changed = !Object.is(initial, before) || explicit !== overridden;

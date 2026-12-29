@@ -480,3 +480,30 @@ test("silent same-revision changes invalidate approval before resolving or rebas
     assert.equal(writes(), 0);
   }
 });
+
+test("reviewing many cell edits does not rescan the live order per cell", async () => {
+  const { bindForm } = await import("../src/addressed.mjs");
+  const { planReview } = await import("../src/conflicts.mjs");
+  const order = Array.from({ length: 256 }, (_, i) => "r" + i);
+  const rows = Object.fromEntries(order.map((key) => [key, { score: 10 }]));
+  const value = { rows, order };
+  const snapshot = { status: "ready", writable: true, revision: 2, value, base: value, user: {} };
+  const form = bindForm(callbackForm("demo", snapshot, assert.fail), [], groups);
+  const view = form.getSnapshot();
+  const changes = order.map((row) => {
+    const id = "score:" + row;
+    return { id, target: form.targets.get(id), initial: 10, overridden: false, before: 10, after: 11 };
+  });
+  const index = form.rows.cells.get(changes[0].id).index;
+  let reads = 0;
+  index.sequence = new Proxy(index.sequence, {
+    get(sequence, key, receiver) {
+      if (typeof key === "string" && /^\d+$/.test(key)) reads++;
+      return Reflect.get(sequence, key, receiver);
+    },
+  });
+  const { items } = planReview(form, view, changes, new Map(), false);
+  assert.equal(items.length, order.length);
+  assert.ok(items.every((item) => item.kind === "independent" && item.canKeep));
+  assert.ok(reads <= order.length, "live order reads: " + reads);
+});
