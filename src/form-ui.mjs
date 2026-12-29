@@ -39,13 +39,44 @@ export function createFormUI(React) {
   function useEditor(editor) {
     return React.useSyncExternalStore(editor.subscribe, editor.getSnapshot, editor.getSnapshot);
   }
+  const overrideSets = new WeakMap();
+  function fieldSnapshot(editor, id, custom) {
+    let previous;
+    return () => {
+      const state = editor.getSnapshot();
+      let overrides = overrideSets.get(state);
+      if (!overrides) {
+        overrides = new Set(state.overrides);
+        overrideSets.set(state, overrides);
+      }
+      const overridden = overrides.has(id);
+      const value = state.values[id];
+      const invalid = state.errors[id];
+      const issue = invalid || (state.failure?.id === id && !state.conflict && state.failure.code);
+      const pending = overridden && state.pending;
+      // Custom renderers may read other fields through the editor.
+      const source = custom ? state : undefined;
+      if (
+        !previous ||
+        previous.source !== source ||
+        !Object.is(previous.value, value) ||
+        previous.invalid !== invalid ||
+        previous.issue !== issue ||
+        previous.writable !== state.writable ||
+        previous.overridden !== overridden ||
+        previous.pending !== pending
+      )
+        previous = { source, value, invalid, issue, writable: state.writable, overridden, pending };
+      return previous;
+    };
+  }
   function Field({ editor, store, id: flatId, target, controlId, render }) {
     const id = editor.locate ? editor.locate(target) : flatId;
-    const state = useEditor(editor);
     const field = editor.fields.get(id);
-    const value = state.values[id];
-    const invalid = state.errors[id];
-    const issue = invalid || (state.failure?.id === id && !state.conflict && state.failure.code);
+    const custom = field.type === "custom";
+    const read = React.useMemo(() => fieldSnapshot(editor, id, custom), [editor, id, custom]);
+    const state = React.useSyncExternalStore(editor.subscribe, read, read);
+    const { value, invalid, issue } = state;
     const props = {
       id: controlId,
       disabled: !state.writable,
@@ -99,7 +130,7 @@ export function createFormUI(React) {
       "div",
       { className: "dslyx-field" },
       control,
-      state.overrides.includes(id) &&
+      state.overridden &&
         h(
           "button",
           {

@@ -58,3 +58,44 @@ test("a retired selection remains distinct from the first valid option until edi
     assert.ok(!empty.includes("disabled"));
   }
 });
+
+test("built-in field subscriptions skip unrelated edits but track ownership and save state", async (t) => {
+  const value = { note: "old", other: "initial" };
+  const initial = { status: "ready", writable: true, revision: 1, value, user: {} };
+  const form = callbackForm(initial, () => ({ ok: false }));
+  const fields = Object.keys(value).map((id) => ({ id, type: "text", label: id }));
+  const editor = createEditor({ form, fields });
+  const store = createI18n({ pluginId: "subscription-test", storage: null });
+  t.after(editor.dispose);
+  t.after(store.dispose);
+  let read;
+  const ui = createFormUI({
+    ...React,
+    useSyncExternalStore(subscribe, snapshot, serverSnapshot) {
+      read = snapshot;
+      return React.useSyncExternalStore(subscribe, snapshot, serverSnapshot);
+    },
+  });
+  renderToStaticMarkup(React.createElement(ui.Field, { editor, store, id: "note", controlId: "n" }));
+  const first = read();
+  editor.set("other", "changed");
+  assert.equal(read(), first);
+  editor.discard();
+  form.accept({ ...initial, revision: 2, user: { note: "old" } });
+  const owned = read();
+  assert.notEqual(owned, first);
+  editor.set("note", "new");
+  const edited = read();
+  assert.notEqual(edited, owned);
+  const saving = editor.save();
+  const pending = read();
+  assert.notEqual(pending, edited);
+  assert.equal(await saving, false);
+  const refused = read();
+  assert.notEqual(refused, pending);
+  editor.set("other", "changed");
+  assert.notEqual(read(), refused);
+  const cleared = read();
+  editor.set("other", "again");
+  assert.equal(read(), cleared);
+});
