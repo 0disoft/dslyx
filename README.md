@@ -10,7 +10,7 @@
 
 A toolkit in development for multilingual settings pages in DeepSeek Harness plugins.
 
-Version 1.25.0 is a private evaluation candidate. See the [changelog](CHANGELOG.md) and check the receipt for the exact archive and environment tested. No public license has been granted for the framework or generated files.
+Version 1.26.0 is a private evaluation candidate. See the [changelog](CHANGELOG.md) and check the receipt for the exact archive and environment tested. No public license has been granted for the framework or generated files.
 
 [API reference](docs/api.md) · [Agent examples](docs/agent-examples.md) · [Support matrix and recovery guide](docs/release.ko.md) · [License review](NOTICE.md)
 
@@ -22,7 +22,7 @@ In an empty project with the trusted archive and Node 26, run the following comm
 
 ```sh
 npm init -y
-npm install --save-dev --ignore-scripts ./dslyx-1.25.0.tgz
+npm install --save-dev --ignore-scripts ./dslyx-1.26.0.tgz
 npm exec --offline -- dslyx create dsh-demo --template settings
 npm exec --offline -- dslyx check dsh-demo
 cd dsh-demo
@@ -165,6 +165,7 @@ Peak Guard and Breeder each run at three widths in two themes and six languages.
 Inspect `artifacts/visual/report.json` and the matching PNG files locally or download the `settings-regression` artifact from GitHub Actions. [Test scope and replay instructions in Korean](docs/visual.ko.md)
 
 The separate `artifacts/visual/options.json` records computed native option colors at 100% and 125% zoom. The minimum contrast is 4.5:1. Use `DSLYX_OPTION_DIAGNOSTICS=warn` with `dslyx visual` to report option issues to stderr without failing that check. Native popup rendering still needs desktop verification.
+See the [Windows desktop verification guide](docs/windows-desktop.ko.md) for the test bundle, manual evidence and cleanup. Native Windows popup rendering is unverified.
 
 ## Connect existing plugins
 

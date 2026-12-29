@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.26.0 · Private evaluation
+
+- Add an isolated Windows desktop test plugin, a screen-by-screen verification record and an optional web restart check. Desktop support remains unverified until the native popup is observed on Windows.
+
 ## 1.25.0 · Private evaluation
 
 - Pair native language and settings option colors with the inherited system palette, including standalone and starter pickers. Update vendored code explicitly and rebuild to adopt the change.
