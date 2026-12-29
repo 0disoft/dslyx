@@ -1,4 +1,4 @@
-# dslyx 1.17.0 공개 판단과 복구
+# dslyx 1.18.0 공개 판단과 복구
 
 [1.3 마지막 저장에서 한 항목 복원](restore.ko.md)
 
@@ -13,6 +13,10 @@
 - 검사 대상은 Node 26, Linux x64의 DSH 웹 0.4.0-alpha.1과 0.4.0-rc.1이다. 실제로 검증한 플랫폼과 버전은 해당 SHA-512의 receipt.json으로 확인한다. Windows·macOS는 같은 바이트의 검사 영수증이 있을 때만 패키지 검사 통과로 인정한다. 데스크톱 앱과 다른 DSH 버전에는 이 결과를 적용하지 않는다.
 - 공개 전에는 세 운영체제의 패키지 검사, 두 호스트의 상태 전이, npm 게시 계정 및 이름, 프레임워크와 생성물의 배포 조건, 소유자의 명시적 배포 승인을 확인한다. 조건이 남으면 private 및 UNLICENSED를 유지한다. 공개용 메타데이터가 달라지면 새 후보를 고정해 다시 검증한다.
 - 후보 준비 시 npm 공개 레지스트리의 dslyx 조회는 404였고 현재 계정 조회는 401이었다. 이름 점유 가능성과 게시 권한이 확인되지 않았다. 잠금 파일 기준 npm audit 결과는 알려진 취약점 0건이다. 생성된 제품이나 DSH 전체에 대한 검사 결과는 아니다.
+
+## 1.18.0 이전 보고서와 진단 비교
+
+[기준 보고서 비교](verify.ko.md)를 ChatGPT Connect 0.51.3 복제본에서 검증했다. locale/en.json의 meta.description 누락은 줄 이동 후에도 기존 오류 1건으로 남았다. 제목을 비우면 신규 1건, 복원하면 해결 1건이었다. 별도 예제에서 같은 번역 키의 누락 호출을 한 번 더 추가하면 증가분 1건만 신규로 집계했다. CI Diet 0.55.1 원본 복제본은 1.16 이후 등록 경로를 확인할 수 있었다. 두 번째 슬롯 ID를 동적으로 바꾼 실험 복제본에서는 비교 전후 모두 doctor가 unknown이고 전체 종료 코드는 3이었다.
 
 ## 1.17.0 생성 화면 연결 검증
 
@@ -114,7 +118,7 @@ npm ci --ignore-scripts
 npm run typecheck
 npm test
 npm run freeze
-export DSLYX_CANDIDATE="$PWD/artifacts/release/1.17.0/$(git rev-parse --short=12 HEAD)/candidate"
+export DSLYX_CANDIDATE="$PWD/artifacts/release/1.18.0/$(git rev-parse --short=12 HEAD)/candidate"
 npm run test:package
 export DSLYX_PREVIOUS=/path/to/stage11/dslyx-0.1.0-rc.3.tgz
 npm run test:package -- /path/to/alpha/dsh /path/to/rc/dsh

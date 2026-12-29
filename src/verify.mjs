@@ -4,10 +4,14 @@ import { parseArgs } from "node:util";
 import { safePath } from "./scaffold.mjs";
 import { readOptionalFile } from "./check-file.mjs";
 import { doctor } from "./doctor.mjs";
-import { check } from "./check.mjs";
+import { compareReport } from "./compare.mjs";
+import { version, digest } from "./ownership.mjs";
+import { checkWithScope } from "./check.mjs";
 import { inspectProject } from "./inspect.mjs";
 import { compat, surfaceObservations } from "./compat.mjs";
 import { DuplicateSlot, generate, surfaceSource } from "./generate.mjs";
+
+const schemaVersion = 1;
 
 function report(stages) {
   const required = stages.filter((s) => s.required);
@@ -18,7 +22,7 @@ function report(stages) {
       : required.some((s) => s.status !== "pass")
         ? 3
         : 0;
-  return { schemaVersion: 1, exitCode, stages };
+  return { schemaVersion, exitCode, stages };
 }
 
 export function inputError(args, message) {
@@ -48,6 +52,7 @@ export async function verify(args) {
     options: {
       "strict-surfaces": { type: "boolean" },
       json: { type: "boolean" },
+      baseline: { type: "string", multiple: true },
       previous: { type: "string", multiple: true },
       replay: { type: "string", multiple: true },
       host: { type: "string", multiple: true },
@@ -56,16 +61,17 @@ export async function verify(args) {
       timeout: { type: "string", multiple: true },
     },
   });
-  const { host = [], replay: cases = [], previous = [], timeout = [] } = values;
+  const { baseline = [], host = [], replay: cases = [], previous = [], timeout = [] } = values;
   if (
     positionals.length !== 1 ||
     !positionals[0] ||
+    baseline.length > 1 ||
     previous.length > 1 ||
     timeout.length > 1 ||
-    [...host, ...cases, ...previous].some((x) => !x.trim())
+    [...host, ...cases, ...previous, ...baseline].some((x) => !x.trim())
   )
     throw Error(
-      "Expected one project directory, non-empty paths and at most one --previous and --timeout.",
+      "Expected one project directory, non-empty paths and at most one of each --baseline, --previous and --timeout.",
     );
   if (
     Boolean(values.run) !== !!host.length ||
@@ -79,8 +85,19 @@ export async function verify(args) {
   if (!lstatSync(dir).isDirectory()) throw Error("Expected a regular project directory");
   const manifest = readOptionalFile(join(dir, "package.json"));
   if (!manifest) throw Error("Expected a regular package.json in " + dir);
-  const surfaces = JSON.parse(manifest)?.dslyx?.surfaces === true;
+  const pkg = JSON.parse(manifest);
+  const surfaces = pkg?.dslyx?.surfaces === true;
   const strict = !!values["strict-surfaces"];
+  const scope = {
+    project: typeof pkg?.name === "string" && pkg.name.trim() ? pkg.name : dir,
+    check: null,
+    surfaces,
+    strict,
+    previous: previous.map((p) => resolve(p)),
+    replay: cases.map((p) => resolve(p)),
+    host: host.map((p) => resolve(p)),
+    timeout: host.length ? Number(timeout[0] ?? 60000) : null,
+  };
   const stages = [];
   function skip(id, reason) {
     stages.push({
@@ -129,7 +146,8 @@ export async function verify(args) {
     };
   });
   await stage("check", ["check", dir], [dir], () => {
-    const evidence = check(dir);
+    const { evidence, scope: settings } = checkWithScope(dir);
+    scope.check = digest(JSON.stringify(settings));
     return {
       evidence,
       summary: evidence.errors + " errors, " + evidence.warnings + " warnings",
@@ -263,7 +281,14 @@ export async function verify(args) {
   if (surfaces || strict) {
     stages.push(connectionStage(stages, strict, host, surfaces, args));
   }
-  return report(stages);
+  const metadata = { schemaVersion, toolVersion: version, scope };
+  if (baseline.length) {
+    const file = resolve(baseline[0]);
+    await stage("comparison", ["verify", ...args.filter((a) => a !== "--json")], [file], () =>
+      compareReport(file, { ...metadata, stages }),
+    );
+  }
+  return { ...report(stages), ...metadata };
 }
 
 function connectionStage(stages, strict, host, surfaces, args) {

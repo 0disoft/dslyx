@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.18.0 · Private evaluation
+
+- Compare check diagnostics with a saved verify report using `--baseline report.json`. Count existing, added and resolved occurrences separately for errors and warnings. Line and column changes alone do not create regressions.
+- Keep original findings and exit priorities. Defer comparison across different tool versions, report schemas or verification scopes.
+
 ## 1.17.0 · Private evaluation
 
 - Compare planned surfaces with reachable source registrations and per-host lifecycle evidence in verify. Use `--strict-surfaces` to require the comparison.

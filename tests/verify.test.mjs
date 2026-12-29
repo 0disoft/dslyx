@@ -290,3 +290,125 @@ test("runtime evidence must match both keys and complete every lifecycle per hos
     ["pass", "unknown", "unknown", "unknown", "fail"],
   );
 });
+
+test("baseline keeps existing errors, ignores movement and counts repeated sites", async (t) => {
+  const { root, dir } = await setup(t);
+  const file = join(dir, "review.js");
+  const setupText = 'ctx.locale.register("demo", {en:{title:"Title"},ko:{}});\n';
+  const call = 'ctx.locale.bind("demo")("title");\n';
+  writeFileSync(file, setupText + call);
+  const saved = join(root, "previous.json");
+  const before = cli(1, dir);
+  writeFileSync(saved, JSON.stringify(before));
+  const compare = () => verify([dir, "--baseline", saved]);
+  writeFileSync(file, "\n\n" + setupText + call);
+  const moved = cli(1, dir, "--baseline", saved);
+  const comparison = stage(moved, "comparison");
+  assert.equal(comparison.status, "pass");
+  assert.deepEqual(comparison.evidence.counts.error, { existing: 1, added: 0, resolved: 0 });
+  const row = comparison.evidence.groups.find((g) => g.key === "title" && g.locale === "ko");
+  assert.equal(row.before[0].line + 2, row.after[0].line);
+  assert.equal(stage(moved, "check").evidence.errors, 1);
+  assert.deepEqual(stage(moved, "check").evidence, stage(await verify([dir]), "check").evidence);
+  writeFileSync(file, setupText + call.repeat(3));
+  const more = stage(await compare(), "comparison");
+  assert.equal(more.status, "fail");
+  assert.deepEqual(more.evidence.counts.error, { existing: 1, added: 2, resolved: 0 });
+  writeFileSync(saved, JSON.stringify(await compare()));
+  writeFileSync(file, setupText + call);
+  const fewer = stage(await compare(), "comparison");
+  assert.deepEqual(fewer.evidence.counts.error, { existing: 1, added: 0, resolved: 2 });
+  writeFileSync(file, setupText.replace("ko:{}", 'ko:{title:"제목"}') + call);
+  const fixed = await compare();
+  assert.equal(fixed.exitCode, 0);
+  assert.deepEqual(stage(fixed, "comparison").evidence.counts.error, {
+    existing: 0,
+    added: 0,
+    resolved: 3,
+  });
+});
+
+test("diagnostic identity includes path, key, locale, namespace and rule", async (t) => {
+  const { root, dir } = await setup(t);
+  const file = join(dir, "case.js");
+  const saved = join(root, "old.json");
+  const original = 'ctx.locale.register("demo", {en:{title:"{name}"},ko:{}});';
+  writeFileSync(file, original);
+  writeFileSync(saved, JSON.stringify(await verify([dir])));
+  for (const variant of [
+    original.replace("title", "heading"),
+    original.replace("ko", "fr"),
+    original.replace("demo", "other"),
+    original.replace("ko:{}", 'ko:{title:"제목"}'),
+    original,
+  ]) {
+    writeFileSync(file, variant);
+    if (variant === original) renameSync(file, join(dir, "moved.js"));
+    const result = await verify([dir, "--baseline", saved]);
+    assert.deepEqual(
+      stage(result, "comparison").evidence.counts.error,
+      { existing: 0, added: 1, resolved: 1 },
+      variant,
+    );
+  }
+});
+
+test("refuse mismatched reports, retain unknowns and reject damaged evidence", async (t) => {
+  const { root, dir, manifest, pkg } = await setup(t);
+  const file = join(root, "baseline.json");
+  const before = await verify([dir]);
+  const compare = async (data, ...flags) => {
+    writeFileSync(file, JSON.stringify(data));
+    return verify([dir, "--baseline", file, ...flags]);
+  };
+  for (const [data, reason] of [
+    [{ ...before, schemaVersion: 2 }, "schema-version-mismatch"],
+    [{ ...before, toolVersion: "1.17.0" }, "tool-version-mismatch"],
+    [{ ...before, toolVersion: undefined }, "tool-version-mismatch"],
+    [{ ...before, scope: undefined }, "scope-mismatch"],
+  ]) {
+    const result = await compare(data);
+    assert.equal(result.exitCode, 3);
+    assert.deepEqual(stage(result, "comparison").evidence, { reason });
+  }
+  assert.equal(
+    stage(await compare(before, "--strict-surfaces"), "comparison").evidence.reason,
+    "scope-mismatch",
+  );
+  writeFileSync(manifest, JSON.stringify({ ...pkg, name: "other" }));
+  assert.equal(stage(await compare(before), "comparison").evidence.reason, "scope-mismatch");
+  writeFileSync(manifest, JSON.stringify(pkg));
+  writeFileSync(join(dir, "dslyx.json"), JSON.stringify({ allowDynamic: ["someKey"] }));
+  assert.equal(stage(await compare(before), "comparison").evidence.reason, "scope-mismatch");
+  rmSync(join(dir, "dslyx.json"));
+  const damaged = structuredClone(before);
+  stage(damaged, "check").evidence.errors++;
+  assert.equal((await compare(damaged)).exitCode, 2);
+  assert.equal(stage(await compare(before), "comparison").status, "pass");
+  await assert.rejects(verify([dir, "--baseline", file, "--baseline", file]), /baseline/);
+  const client = join(dir, "client.mjs");
+  const code = readFileSync(client, "utf8");
+  writeFileSync(client, code.replace("mount(ctx", "if (enabled) mount(ctx"));
+  const pending = await compare(before);
+  assert.equal(pending.exitCode, 3);
+  assert.equal(stage(pending, "comparison").status, "unknown");
+  assert.ok(stage(pending, "comparison").evidence.unknown.after.includes("doctor"));
+  writeFileSync(client, code);
+  assert.equal((await compare(pending)).exitCode, 3);
+});
+
+test("new warnings are reported separately and do not fail checks", async (t) => {
+  const { dir, root } = await setup(t);
+  const file = join(root, "before.json");
+  writeFileSync(file, JSON.stringify(await verify([dir])));
+  writeFileSync(join(dir, "warn.js"), 'ctx.locale.bind("demo")(someKey);');
+  const after = await verify([dir, "--baseline", file]);
+  assert.equal(after.exitCode, 0);
+  assert.equal(stage(after, "comparison").evidence.counts.warning.added, 1);
+  assert.equal(stage(after, "comparison").evidence.counts.error.added, 0);
+  writeFileSync(file, "{");
+  const invalid = await verify([dir, "--baseline", file]);
+  assert.equal(invalid.exitCode, 2);
+  assert.equal(stage(invalid, "check").status, "pass");
+  assert.ok(stage(invalid, "comparison").error);
+});

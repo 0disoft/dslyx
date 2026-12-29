@@ -6,7 +6,7 @@ const args = process.argv.slice(2);
 const json = args.includes("--json");
 const usage =
   "Usage: dslyx check [directory] [--json] [--playground [--locale en]] | dslyx dev [entry.jsx|project-directory] [--port 5173] [--experimental-fields]\n" +
-  "  dslyx verify <directory> [--strict-surfaces] [--previous path] [--replay case.json] [--host executable --run --trust-build [--timeout ms]] [--json]\n" +
+  "  dslyx verify <directory> [--strict-surfaces] [--baseline report.json] [--previous path] [--replay case.json] [--host executable --run --trust-build [--timeout ms]] [--json]\n" +
   "  dslyx visual [directory] [--full | --case ID] [--out directory] [--json]\n" +
   "  dslyx update [directory] [--restore ID] [--write] [--json]\n" +
   "  dslyx replay <case.json> [--json] | dslyx replay --fingerprint <definition.mjs> [--json]\n" +
@@ -32,6 +32,19 @@ try {
           step.required ? "required" : "optional",
           step.summary ?? step.reason ?? "",
         );
+        if (step.id === "comparison") {
+          for (const row of step.evidence?.groups ?? []) {
+            if (!row.added && !row.resolved) continue;
+            const delta = row.added ? "+" + row.added : "-" + row.resolved;
+            console.log(
+              "  ",
+              delta,
+              row.severity,
+              row.code,
+              JSON.stringify([row.file, row.namespace, row.locale, row.key]),
+            );
+          }
+        }
         if (step.command && step.status !== "pass")
           console.log("  argv", JSON.stringify(step.command));
       }

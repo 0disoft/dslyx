@@ -1,4 +1,4 @@
-# 1.17.0 · 프로젝트 검증
+# 1.18.0 · 프로젝트 검증
 
 저장소에서는 `dslyx` 대신 `node bin/dslyx.mjs`를 사용한다. 프로젝트 디렉터리와 일반 파일인 package.json이 필요하다.
 
@@ -8,6 +8,23 @@ dslyx verify ../dsh-example --json > report.json
 ```
 
 기본 검사는 대상 코드, npm 스크립트, 브라우저, 호스트를 실행하지 않는다. 프로젝트 파일을 변경하지 않으며 Playground 편집기를 켤 필요도 없다. 보고서는 검사 대상 디렉터리 밖에 두는 편이 좋다. 경로, 코드 위치와 진단 정보가 포함되므로 공유 전에 내용을 확인한다.
+
+## 기존 오류와 이번 변경 구분
+
+```sh
+dslyx verify ../dsh-example --json > before.json
+# 프로젝트를 수정한 다음 실행
+dslyx verify ../dsh-example --baseline before.json
+dslyx verify ../dsh-example --baseline before.json --json > after.json
+```
+
+첫 실행이 오류로 종료돼도 보고서는 저장된다. 기준 파일은 프로젝트 밖에 두고 다음 실행 결과는 다른 파일에 저장한다. `--previous`는 설정 스키마 비교용이다. `--baseline`은 이전 verify JSON을 읽으며 그 안의 명령을 실행하지 않는다.
+
+`comparison.evidence.counts`에서 error와 warning을 따로 본다. `groups`는 상대 경로, 네임스페이스, 번역 키, 언어, 규칙 코드, 심각도가 같은 진단을 묶는다. 행·열은 before와 after에서 위치를 확인할 때만 쓴다. 동일 진단이 2건에서 3건으로 늘면 existing 2, added 1이다. 3건에서 1건으로 줄면 existing 1, resolved 2다. 경로가 바뀌면 이전 경로에서 해결되고 새 경로에서 추가된 것으로 집계한다.
+
+- 새 오류가 있으면 비교 단계가 fail이다. 새 경고는 집계만 한다. 기존 오류가 남아 있으면 비교 단계가 pass여도 check는 fail이고 전체 종료 코드는 1이다.
+- 양쪽의 필수 검사 중 unknown이 남으면 신규 오류가 없는 비교도 unknown이다. 상세 목록은 `evidence.unknown.before`와 `after`에 남긴다. 선택 단계와 이전 비교 자체는 제외한다.
+- 도구 버전이나 보고서 형식, 패키지 이름(없으면 절대 경로), 검사 설정, 생성 옵션, 호스트·재생·스키마 검사 범위가 다르면 비교를 보류한다. 1.17 이하의 보고서에는 도구 버전과 범위가 없으므로 동일 버전으로 이전 소스를 다시 검사한다. 잘못된 JSON이나 불일치하는 진단 개수는 입력 오류다.
 
 ## 생성한 화면의 연결 확인
 
@@ -33,6 +50,7 @@ dslyx verify ../dsh-example --strict-surfaces --host "$RC" --run --trust-build -
 
 | ID | 실행 조건 | 근거 |
 |---|---|---|
+| comparison | --baseline | 이전 보고서와 현재 check 진단의 발생 수를 대조한다. |
 | doctor | 항상 | 등록 충돌과 누락은 fail, 동적 연결 등으로 판정 불가하면 unknown |
 | check | 항상 | 번역 오류가 있으면 fail. 경고는 결과에 남긴다. |
 | inspect | 항상 | 등록과 참조를 추적한다. 진입점을 정하지 못하면 unknown. 미해결 참조는 별도로 표시한다. |
@@ -58,9 +76,9 @@ dslyx verify ../dsh-example --host "$ALPHA" --host "$RC" \
 
 ## 자동화 계약
 
-`--json`은 stdout에 JSON 문서 하나만 출력한다. 실행 오류 로그는 stderr로 보낸다. 최상위 필드는 schemaVersion(1), exitCode, stages다. stages의 각 항목은 id, required, status, evidence, locations, command를 포함한다. summary는 사람이 읽는 요약이다. 자동화는 고정 ID와 상태를 사용한다.
+`--json`은 stdout에 JSON 문서 하나만 출력한다. 실행 오류 로그는 stderr로 보낸다. 최상위 필드는 schemaVersion(1), exitCode, stages다. 프로젝트 보고서에는 toolVersion과 scope도 있다. stages의 각 항목은 id, required, status, evidence, locations, command를 포함한다. summary는 사람이 읽는 요약이다. 자동화는 고정 ID와 상태를 사용한다.
 
-- evidence는 개별 명령의 JSON 결과다. locations는 관련 경로와 확인 가능한 line, column을 담는다. 프로젝트 내부 상대 경로는 대상 루트를 기준으로 읽는다. 스키마 비교에서는 evidence.review의 side도 확인한다.
+- evidence는 개별 명령의 JSON 결과 또는 통합 단계의 대조 근거다. locations는 관련 경로와 확인 가능한 line, column을 담는다. 프로젝트 내부 상대 경로는 대상 루트를 기준으로 읽는다. 스키마 비교에서는 evidence.review의 side도 확인한다.
 - command는 실행 파일 이름을 포함하는 인자 배열이다. 셸 문자열로 합치지 않는다. 호스트 명령 재실행 전에도 신뢰 여부를 확인한다.
 - 실행하지 않은 단계는 required가 false이고 status는 skipped다. reason에 사유를 넣으며 command와 evidence는 null이다. 입력이나 실행 오류는 error에 기록한다. 전체 명령 인자 오류는 input 단계에서 보고한다.
 

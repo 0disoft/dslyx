@@ -57,7 +57,23 @@ export function namespaceContext(records, calls) {
 }
 
 export function check(root) {
-  const { locales, links, allowDynamic } = config(root);
+  return runCheck(root, config(root));
+}
+
+export function checkWithScope(root) {
+  const settings = config(root);
+  const { locales, links, allowDynamic } = settings;
+  return {
+    evidence: runCheck(root, settings),
+    scope: {
+      locales: [...new Set(locales)].sort(),
+      fallback: [...links].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+      allowDynamic: [...new Set(allowDynamic)].sort(),
+    },
+  };
+}
+
+function runCheck(root, { locales, links, allowDynamic }) {
   const manifest = readOptionalFile(join(root, "dslyx.pages.json"));
   const hasPages = manifest !== undefined;
   if (hasPages) {
