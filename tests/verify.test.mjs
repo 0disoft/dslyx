@@ -1,0 +1,131 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import {
+  mkdtempSync,
+  writeFileSync,
+  readFileSync,
+  rmSync,
+  existsSync,
+  cpSync,
+  appendFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { scaffold } from "../src/scaffold.mjs";
+import { verify } from "../src/verify.mjs";
+
+const stage = (result, id) => result.stages.find((s) => s.id === id);
+function cli(expected, ...args) {
+  const child = spawnSync(process.execPath, ["bin/dslyx.mjs", "verify", ...args, "--json"], {
+    encoding: "utf8",
+    timeout: 20000,
+  });
+  const data = JSON.parse(child.stdout);
+  assert.equal(child.status, expected, child.stderr + child.stdout.slice(0, 400));
+  assert.equal(data.exitCode, expected);
+  assert.equal(data.schemaVersion, 1);
+  if (expected === 2) assert.match(child.stderr, /\S/);
+  return data;
+}
+async function setup(t) {
+  const root = mkdtempSync(join(tmpdir(), "dslyx-verify-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const dir = join(root, "dsh-demo");
+  await scaffold("create", dir, "settings", true);
+  const file = join(dir, "dslyx/definition.mjs"),
+    manifest = join(dir, "package.json");
+  const pkg = JSON.parse(readFileSync(manifest, "utf8"));
+  return { root, dir, file, manifest, pkg };
+}
+test("default verifies source without loading plugin, npm, preview or host", async (t) => {
+  const { dir, root, pkg, manifest } = await setup(t);
+  const marker = join(root, "executed");
+  const body =
+    'import {writeFileSync} from "node:fs"; writeFileSync(' + JSON.stringify(marker) + ',"oops");';
+  for (const file of ["client.mjs", "index.js", "build.mjs"])
+    appendFileSync(join(dir, file), "\n" + body);
+  pkg.scripts = { preinstall: "node index.js", test: "node index.js", build: "node index.js" };
+  writeFileSync(manifest, JSON.stringify(pkg));
+  const data = cli(0, dir);
+  assert.deepEqual(
+    data.stages.filter((s) => s.required).map((s) => s.id),
+    ["doctor", "check", "inspect"],
+  );
+  for (const id of ["generate", "schema", "replay", "compat"]) {
+    const step = stage(data, id);
+    assert.equal(step.status, "skipped");
+    assert.equal(step.evidence, null);
+    assert.equal(step.command, null);
+  }
+  assert.equal(existsSync(marker), false);
+});
+test("generate plan stays read-only and reports ownership conflicts", async (t) => {
+  const { dir, manifest, pkg } = await setup(t);
+  writeFileSync(manifest, JSON.stringify({ ...pkg, dslyx: { surfaces: true } }));
+  const module = join(dir, "dslyx/surfaces.mjs");
+  const plan = stage(await verify([dir]), "generate");
+  assert.equal(plan.status, "pass");
+  assert.equal(plan.evidence.written, 0);
+  assert.equal(existsSync(module), false);
+  writeFileSync(module, "// mine");
+  const result = await verify([dir]);
+  assert.equal(result.exitCode, 1);
+  assert.equal(stage(result, "generate").status, "fail");
+  assert.equal(readFileSync(module, "utf8"), "// mine");
+});
+test("compare equivalent scopes and retain failures alongside unknowns and execution errors", async (t) => {
+  const { dir, file, root } = await setup(t);
+  const previous = join(root, "before.mjs");
+  cpSync(file, previous);
+  for (const input of [dir, previous]) {
+    const r = await verify([dir, "--previous", input]);
+    assert.equal(stage(r, "schema").evidence.status, "unchanged");
+    assert.equal(r.exitCode, 0);
+  }
+  const host = ["--host", previous, "--run", "--trust-build"];
+  const uncertain = cli(3, dir, ...host);
+  assert.equal(stage(uncertain, "compat").status, "unknown");
+  writeFileSync(file, readFileSync(file, "utf8").replace("max: 100", "max: 20"));
+  const args = [dir, ...host, "--previous", previous];
+  const failed = cli(1, ...args);
+  assert.equal(stage(failed, "schema").status, "fail");
+  const error = cli(2, ...args, "--replay", join(root, "missing.json"));
+  assert.equal(stage(error, "schema").status, "fail");
+  assert.equal(stage(error, "compat").status, "unknown");
+  assert.ok(stage(error, "replay").error);
+});
+test("replay cases run independently with stable ids and reproducing argv", async (t) => {
+  const { dir, root } = await setup(t);
+  const copy = join(root, "cases");
+  cpSync("docs/replay", copy, { recursive: true });
+  const file = join(copy, "01-save.json");
+  const spec = JSON.parse(readFileSync(file, "utf8"));
+  spec.steps.at(-1).operations = 2;
+  writeFileSync(file, JSON.stringify(spec));
+  const result = cli(1, dir, "--replay", file, "--replay", "docs/replay/02-cancel.json");
+  assert.equal(stage(result, "replay").status, "fail");
+  assert.equal(stage(result, "replay").evidence.step, 3);
+  assert.equal(stage(result, "replay-2").status, "pass");
+  assert.deepEqual(stage(result, "replay-2").command, [
+    "dslyx",
+    "replay",
+    resolve("docs/replay/02-cancel.json"),
+    "--json",
+  ]);
+});
+test("host flags require explicit trust, refuse writes and keep JSON on argument errors", async (t) => {
+  const { dir } = await setup(t);
+  for (const args of [
+    ["--host", "dsh"],
+    ["--run"],
+    ["--trust-build"],
+    ["--timeout", "100"],
+    ["--write"],
+    ["--previous", "a", "--previous", "b"],
+  ])
+    await assert.rejects(verify([dir, ...args]));
+  const error = cli(2, dir, "--host", "dsh", "--run");
+  assert.equal(error.stages.length, 1);
+  assert.match(stage(error, "input").error, /trust-build/);
+});

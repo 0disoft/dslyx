@@ -462,6 +462,10 @@ try {
     assert.ok(!plan.blocked);
     const result = JSON.parse(node(root, cli, "check", dir, "--json"));
     assert.equal(result.errors + result.warnings, 0);
+    const verified = JSON.parse(node(root, cli, "verify", dir, "--json"));
+    assert.equal(verified.exitCode, 0);
+    assert.deepEqual(verified.stages.find(s => s.id === "check").evidence, result);
+    assert.equal(verified.stages.find(s => s.id === "compat").status, "skipped");
     npm(dir, "install");
     if (layout === "settings") {
       verifySchemaRollback(dir);

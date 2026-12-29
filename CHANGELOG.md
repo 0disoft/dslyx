@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.13.0 · Private evaluation
+
+- Add `dslyx verify` for source-only project checks with an opt-in schema comparison, mock replay and trusted host probes.
+- Report required stages, evidence, source locations and reproducible arguments in one JSON document. Distinguish errors, failures, missing evidence and skipped checks.
+
 ## 1.12.0 · Private evaluation
 
 - Add an experimental Playground field editor for static settings templates. Validate a draft against the shared host schema and download a unified patch without writing to the project.

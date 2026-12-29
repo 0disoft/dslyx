@@ -25,7 +25,8 @@
     "test:visual:consumer": "node scripts/visual/consumer.mjs",
     "test:pilot:ci-diet": "node scripts/pilot/ci-diet.mjs",
     "freeze": "node scripts/candidate.mjs",
-    "test:fields": "node scripts/fields.mjs"
+    "test:fields": "node scripts/fields.mjs",
+    "test:verify": "node scripts/verify.mjs"
   },
   "devDependencies": {
     "@types/node": "26.6.12",
@@ -52,7 +53,7 @@
     "./host": "./src/host.mjs",
     "./tsdown": "./src/tsdown.mjs"
   },
-  "version": "1.12.0",
+  "version": "1.13.0",
   "license": "UNLICENSED",
   "description": "Multilingual settings and project tooling for DeepSeek Harness web plugins",
   "repository": {

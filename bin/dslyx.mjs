@@ -6,6 +6,7 @@ const args = process.argv.slice(2);
 const json = args.includes("--json");
 const usage =
   "Usage: dslyx check [directory] [--json] [--playground [--locale en]] | dslyx dev [entry.jsx|project-directory] [--port 5173] [--experimental-fields]\n" +
+  "  dslyx verify <directory> [--previous path] [--replay case.json] [--host executable --run --trust-build [--timeout ms]] [--json]\n" +
   "  dslyx visual [directory] [--full | --case ID] [--out directory] [--json]\n" +
   "  dslyx update [directory] [--restore ID] [--write] [--json]\n" +
   "  dslyx replay <case.json> [--json] | dslyx replay --fingerprint <definition.mjs> [--json]\n" +
@@ -18,7 +19,26 @@ const usage =
   "  dslyx add [directory] --feature check|language|settings|list|custom [--write] [--json]";
 try {
   if (args.includes("--help") || args.includes("-h")) console.log(usage);
-  else if (["create", "add"].includes(args[0])) {
+  else if (args[0] === "verify") {
+    const { verify, inputError } = await import("../src/verify.mjs");
+    const options = args.slice(1);
+    const result = await verify(options).catch((error) => inputError(options, error.message));
+    for (const step of result.stages) {
+      if (step.error) console.error(step.id, step.error);
+      if (!json) {
+        console.log(
+          step.status,
+          step.id,
+          step.required ? "required" : "optional",
+          step.summary ?? step.reason ?? "",
+        );
+        if (step.command && step.status !== "pass")
+          console.log("  argv", JSON.stringify(step.command));
+      }
+    }
+    if (json) console.log(JSON.stringify(result, null, 2));
+    process.exitCode = result.exitCode;
+  } else if (["create", "add"].includes(args[0])) {
     const fresh = args[0] === "create";
     const option = fresh ? "template" : "feature";
     const { values, positionals } = parseArgs({
