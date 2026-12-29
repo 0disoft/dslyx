@@ -75,3 +75,30 @@ dslyx replay case.json --json
 ## 결과 해석
 
 성공은 종료 코드 0이다. 최종 상태와 별칭 순서, 값·재정의 여부 등을 반영한 `stateHash`를 비교할 수 있다. 실제 행 키나 합성 값 원문은 보고서에 출력하지 않는다. 실행 중 첫 실패는 종료 코드 1과 함께 1부터 시작하는 `step`, `action`, `reason`을 반환한다. 예를 들어 `inactive-target`이면 해당 탭과 필드의 표시 조건을 확인한다. 시간 초과나 실패 시 자동으로 재저장하지 않는다. 사전 검사 오류는 종료 코드 2다. 지문 불일치가 발생하면 [스키마 차이](schema-diff.ko.md)와 사례의 유효성을 확인한 뒤 지문을 갱신한다.
+
+## 1.31 · 같은 케이스를 브라우저에서 비교하기
+
+위의 기본 settings 예제를 준비한 프로젝트 루트에서 실행한다. 설치한 Playwright Chromium 또는 Chrome과 playwright-core가 필요하다. 프로젝트의 브라우저 코드를 실행하므로 신뢰하는 프로젝트와 합성 데이터만 사용한다.
+
+```sh
+dslyx visual . --replay case.json --json
+dslyx visual . --replay case.json --out ./reports
+```
+
+케이스와 프로젝트의 dslyx/definition.mjs 지문이 같아야 한다. CLI 편집기와 브라우저의 실제 설정 화면은 각각 새 모의 폼에서 시작한다. 브라우저는 영어, 밝은 테마, 760px로 실행한다. 실제 프로필과 디스크 저장은 검사하지 않는다. 기존 replay와 verify --replay는 브라우저를 실행하지 않는다.
+
+|동작|화면에서 수행하는 일|
+|---|---|
+|select|카테고리 탭을 선택한다.|
+|input|고정 필드의 텍스트·숫자 입력, 체크박스 변경 또는 네이티브 선택지 지정을 수행한다.|
+|unset|명시적으로 저장한 값을 지우고 상속하는 버튼을 누른다.|
+|apply, retry|적용 또는 재시도 후 저장 완료나 거부를 기다린다.|
+|cancel|변경을 취소한다.|
+|expect|CLI의 기대 조건과 같은 시점의 화면 상태를 대조한다.|
+
+반복 행 조작, peer, restore, resolve, 충돌 검토와 순서·검토 기대식은 브라우저 실행 전에 거부한다. 이 경우 독립 replay 명령을 사용한다. --full 및 --case와 함께 지정할 수 없다.
+
+- 일치하면 종료 코드 0, 최초 불일치나 기대 조건 실패는 1, 잘못된 케이스나 미지원 동작은 2다. cases[0].step은 1부터 세며 화면 초기화 실패는 0이다. 성공 시 마지막 단계 번호를 기록한다.
+- cli와 screen의 requests는 저장 요청 수, operations는 요청에 포함된 연산의 누계다. explicit은 케이스에 필드가 처음 등장한 순서대로 중복을 빼고 명시적 저장 여부를 나열한다. 관찰하지 못한 경로는 null이다.
+- issue.code가 mismatch-control이면 실제 표시값, mismatch-value이면 편집기 값, mismatch-ownership이면 상속 여부에서 차이가 났다. cli-로 시작하면 독립 재생의 해당 단계도 확인한다.
+- 값을 비교하는 과정은 메모리에서 끝난다. 화면 URL에 입력을 넣지 않으며 --out에는 report.json만 저장한다. 일반 visual 검사와 달리 실패해도 스크린샷을 저장하지 않는다.

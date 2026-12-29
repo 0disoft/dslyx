@@ -1,3 +1,4 @@
+import { checkReplay } from "./replay.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { verifyCandidate } from "../candidate.mjs";
@@ -52,6 +53,7 @@ try {
   assert.equal(example.failed, 0);
   console.log("Installed package: 3 representative cases passed");
   const definition = join(dir, "dslyx/definition.mjs");
+  checkReplay(dir, run(process.execPath, cli, "replay", "--fingerprint", definition).trim(), visual);
   const source = readFileSync(definition, "utf8");
   const fixed = source.replace(
     "items: [",

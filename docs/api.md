@@ -1,4 +1,4 @@
-# dslyx API · 1.30.0
+# dslyx API · 1.31.0
 
 [Repeatable settings](rows.ko.md) are opt-in. Add a category with `repeat: {rows: "rulesById", order: "ruleOrder"}` for staged editing with stable row keys. Existing 1.0 projects need no changes. Use `editor.target(columnId, rowKey)` for repeated cells. A row removal and a field reset have distinct storage operations.
 
@@ -25,7 +25,7 @@ ES modules, Node 26 for the CLI. Browser modules use the React instance supplied
 |`dslyx doctor [dir]`|Inspect settings wiring and distinguish demo controls from verified static connections.|
 |`dslyx update [dir] [--restore ID]`|Preview a vendor update or restoration. Use [`--explain`](update.ko.md) alone or with `--json` for read-only module and select impact. Pass `--write` to apply it with a backup. A partial update of an unverifiable persistent vendor set is blocked with exit 1.|
 |`dslyx check [dir] --playground [--locale en]`|Run trusted code in a local preview and correlate lookups with static results. Exit status follows the static findings.|
-|`dslyx visual [dir] [--full]`|Check a trusted settings project. Replay with `--case ID` or save failure evidence with `--out dir`.|
+|`dslyx visual [dir] [--full]`|Check a trusted settings project. Pass `--replay case.json` to compare a [synthetic case](replay.ko.md) with browser interactions. This mode excludes `--case` and `--full` and emits no screenshots. Replay a standard case with `--case ID` or save failure evidence with `--out dir`.|
 |`dslyx dev [entry.jsx or project directory] --port 5173`|Start the loopback Playground. Open a trusted JSX component or [select a template or generated project screen](playground.ko.md). Stop with Ctrl+C.|
 
 The Playground [save diagnostics tab](playground.ko.md#save-trace) is opt-in. The exported JSON array contains `seq`, `ms`, `kind` and `observed`. Request rows add `request`, `requested`, `target` and `op`. Result rows include the request number, requested revision and `result`. Editor rows add `state`. Targets are numeric aliases local to the recording. No public editor or adapter API changes are required.

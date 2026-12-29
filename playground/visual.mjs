@@ -177,6 +177,9 @@ async function exercise(page, state) {
 }
 
 export async function visual(dir, options) {
+  const replay = options.replay
+    ? await (await import("./visual-replay.mjs")).prepareReplay(dir, options.replay)
+    : null;
   const all = visualCases();
   const cases = all.filter((c) =>
     options.case ? c.id === options.case : options.full || smoke.includes(c.id),
@@ -184,7 +187,7 @@ export async function visual(dir, options) {
   if (!cases.length) throw Error("Unknown case ID. Use an ID from the visual report.");
   if (!statSync(dir).isDirectory()) throw Error("Pass a settings project directory.");
   const engine = browserEngine();
-  const server = await serve({ entry: dir, port: 0 });
+  const server = await serve({ entry: dir, port: 0, replay: Boolean(replay) });
   let browser;
   try {
     if (server.screen !== "settings.section") throw Error("Expected a dslyx settings project.");
@@ -198,7 +201,7 @@ export async function visual(dir, options) {
       output = mkdtempSync(join(parent, "dslyx-visual-"));
     }
     const results = [];
-    for (const item of cases) {
+    for (const item of replay ? [replay.item] : cases) {
       const context = await browser.newContext({
         viewport: { width: 1440, height: 1000 },
         serviceWorkers: "block",
@@ -210,6 +213,10 @@ export async function visual(dir, options) {
         const page = await context.newPage();
         page.setDefaultTimeout(4000);
         await page.goto(server.url + item.hash);
+        if (replay) {
+          results.push(await replay.run(page));
+          continue;
+        }
         const issue = await exercise(page, item.state);
         const screenshot = issue && output ? item.id + ".png" : undefined;
         if (screenshot) await page.screenshot({ path: join(output, screenshot) });

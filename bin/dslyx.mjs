@@ -7,7 +7,7 @@ const json = args.includes("--json");
 const usage =
   "Usage: dslyx check [directory] [--json] [--playground [--locale en]] | dslyx dev [entry.jsx|project-directory] [--port 5173] [--experimental-fields | --generate]\n" +
   "  dslyx verify <directory> [--strict-surfaces] [--baseline report.json] [--previous path] [--replay case.json] [--host executable --run --trust-build [--timeout ms]] [--json]\n" +
-  "  dslyx visual [directory] [--full | --case ID] [--out directory] [--json]\n" +
+  "  dslyx visual [directory] [--full | --case ID | --replay case.json] [--out directory] [--json]\n" +
   "  dslyx update [directory] [--explain | [--restore ID] [--write]] [--json]\n" +
   "  dslyx replay <case.json> [--json] | dslyx replay --fingerprint <definition.mjs> [--json]\n" +
   "  dslyx schema diff <old> <new> [--json]\n" +
@@ -320,6 +320,7 @@ try {
         json: { type: "boolean" },
         full: { type: "boolean" },
         case: { type: "string" },
+        replay: { type: "string" },
         out: { type: "string" },
       },
     });
@@ -327,15 +328,20 @@ try {
       positionals.length > 1 ||
       values.out === "" ||
       values.case === "" ||
-      (values.full && values.case)
+      values.replay === "" ||
+      [values.full, values.case, values.replay].filter(Boolean).length > 1
     )
       throw Error(usage);
     const { visual } = await import("../playground/visual.mjs");
     const result = await visual(resolve(positionals[0] ?? "."), values);
     if (json) console.log(JSON.stringify(result, null, 2));
     else {
-      for (const c of result.cases)
-        if (c.issue) console.log(c.id, c.issue.code, c.issue.stage, c.issue.selector, c.hash);
+      for (const c of result.cases) {
+        if ("cli" in c) {
+          console.log("Replay", c.ok ? "matched" : "failed", "at step", c.step, c.issue?.code ?? "");
+          console.log("CLI", c.cli, "screen", c.screen);
+        } else if (c.issue) console.log(c.id, c.issue.code, c.issue.stage, c.issue.selector, c.hash);
+      }
       if (result.output) console.log("Report:", result.output);
       console.log(result.cases.length, "cases,", result.failed, "failures");
     }

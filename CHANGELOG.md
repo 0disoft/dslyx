@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.31.0 · Private evaluation
+
+- Compare synthetic editor cases against the rendered settings project with visual --replay. Report the first divergent step, write counts and explicit ownership without recording input values or screenshots. Unsupported actions fail before launch.
+
 ## 1.30.0 · Private evaluation
 
 - Add a read-only update --explain preview. Compare initial generator and installed module versions with the local target, identify bundled controls and mark direct select sites for manual review. Existing update and restore output stays unchanged.

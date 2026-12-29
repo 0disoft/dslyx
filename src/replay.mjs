@@ -13,7 +13,11 @@ function requireStep(condition, code) {
 class StepError extends Error {}
 
 export async function replay(file) {
-  const { categories, namespace, fingerprint, steps, scenario, inputs, timeout } = loadCase(file);
+  return replayCase(loadCase(file));
+}
+
+export async function replayCase(spec, observe = undefined) {
+  const { categories, namespace, fingerprint, steps, scenario, inputs, timeout } = spec;
   const groups = categories.filter((c) => c.repeat);
   const fields = categories.filter((c) => !c.repeat).flatMap((c) => c.items);
   const controller = new AbortController();
@@ -191,8 +195,10 @@ export async function replay(file) {
           : error instanceof StepError
             ? error.message
             : "action-rejected";
+        observe?.(state(), snapshot());
         return { ...report, status: "failed", step: i + 1, action: s.action, reason, ...state() };
       }
+      observe?.(state(), snapshot());
     }
     return { ...report, status: "passed", steps: steps.length, ...final() };
   } finally {

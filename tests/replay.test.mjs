@@ -183,3 +183,27 @@ test("replay accepts exactly 1 MiB and rejects one byte more for both JSON input
     writeFileSync(path, original);
   }
 });
+
+test("visual replay rejects unsupported steps before opening a project or browser", () => {
+  for (const [name, reason] of [
+    ["08-move-edit.json", /Step 2: unsupported visual replay action add/],
+    ["05-peer.json", /Step 4: unsupported visual replay action peer/],
+    ["07-restore.json", /unsupported visual replay action restore/],
+  ]) {
+    const result = spawnSync(process.execPath,
+      ["bin/dslyx.mjs", "visual", "--replay", join(folder, name), "--json"],
+      { encoding: "utf8" });
+    assert.equal(result.status, 2);
+    assert.match(JSON.parse(result.stdout).error, reason);
+  }
+});
+
+test("visual replay requires the project's own definition fingerprint", async (t) => {
+  const { file, dir, spec } = copy(t);
+  const { prepareReplay } = await import("../playground/visual-replay.mjs");
+  const { mkdirSync } = await import("node:fs");
+  mkdirSync(join(dir, "dslyx"));
+  writeFileSync(join(dir, "dslyx/definition.mjs"),
+    readFileSync(join(dir, spec.definition), "utf8").replace("max: 100", "max: 90"));
+  await assert.rejects(prepareReplay(dir, file), /same project definition fingerprint/);
+});

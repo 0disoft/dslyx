@@ -1,4 +1,4 @@
-import { monitorForm, subscribeDiagnostics } from "./diagnostics.mjs";
+import { editorState, monitorForm, subscribeDiagnostics } from "./diagnostics.mjs";
 import { guard } from "./services.mjs";
 
 import React from "react";
@@ -11,7 +11,27 @@ import { scenarioForm, settingsBase } from "./scenario.mjs";
 function ObservedActions({ monitor, diagnostic, children }) {
   const editor = children?.props?.editor;
   React.useLayoutEffect(
-    () => subscribeDiagnostics(monitor, editor, diagnostic),
+    () => {
+      if (!DSLYX_REPLAY || !editor) return subscribeDiagnostics(monitor, editor, diagnostic);
+      let requests = 0, operations = 0;
+      const stop = monitor.start(editor, (event) => {
+        if (event.kind === "request") {
+          requests = event.request;
+          operations++;
+        }
+      });
+      window.__dslyxReplay = () => {
+        const view = editor.getSnapshot();
+        return {
+          state: editorState(view), revision: view.currentRevision, changes: view.changes.length,
+          requests, operations, values: view.values, overrides: view.overrides,
+        };
+      };
+      return () => {
+        delete window.__dslyxReplay;
+        stop();
+      };
+    },
     [monitor, editor, diagnostic],
   );
   return children;

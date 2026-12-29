@@ -10,7 +10,7 @@
 
 A toolkit in development for multilingual settings pages in DeepSeek Harness plugins.
 
-Version 1.30.0 is a private evaluation candidate. See the [changelog](CHANGELOG.md) and check the receipt for the exact archive and environment tested. No public license has been granted for the framework or generated files.
+Version 1.31.0 is a private evaluation candidate. See the [changelog](CHANGELOG.md) and check the receipt for the exact archive and environment tested. No public license has been granted for the framework or generated files.
 
 [API reference](docs/api.md) · [Agent examples](docs/agent-examples.md) · [Support matrix and recovery guide](docs/release.ko.md) · [License review](NOTICE.md)
 
@@ -22,7 +22,7 @@ In an empty project with the trusted archive and Node 26, run the following comm
 
 ```sh
 npm init -y
-npm install --save-dev --ignore-scripts ./dslyx-1.30.0.tgz
+npm install --save-dev --ignore-scripts ./dslyx-1.31.0.tgz
 npm exec --offline -- dslyx create dsh-demo --template settings
 npm exec --offline -- dslyx check dsh-demo
 cd dsh-demo
@@ -149,9 +149,12 @@ Install `playwright-core` alongside dslyx for browser checks. Run only trusted p
 dslyx visual ./dsh-demo
 dslyx visual ./dsh-demo --full --json --out ./reports
 dslyx visual ./dsh-demo --case fr-320-dark-conflict
+dslyx visual ./dsh-demo --replay ./dsh-demo/case.json --json
 ```
 
-Failures identify the interaction step and element. Use the case ID to replay keyboard actions, or append the reported hash to the Playground URL to inspect the initial display conditions. With `--out`, reports and failure screenshots go into a new subdirectory. [Scope and setup](docs/visual.ko.md) · [CI Diet pilot](docs/pilot-ci-diet.ko.md)
+With `--replay`, use a [synthetic settings case](docs/replay.ko.md) matching the project definition. The browser and CLI use independent mock forms. The report omits input values and screenshots.
+
+For the standard visual matrix, failures identify the interaction step and element. Use the case ID to replay keyboard actions, or append the reported hash to the Playground URL to inspect the initial display conditions. With `--out`, reports and failure screenshots go into a new subdirectory. [Scope and setup](docs/visual.ko.md) · [CI Diet pilot](docs/pilot-ci-diet.ko.md)
 
 ## Test the sample pages
 

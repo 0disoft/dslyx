@@ -19,6 +19,7 @@ export async function serve({
   port = 5173,
   trace = undefined,
   fields = false,
+  replay = false,
   generate = false,
 } = {}) {
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw Error("Invalid --port");
@@ -53,6 +54,7 @@ export async function serve({
       CUSTOM: JSON.stringify(name || (entry ? basename(entry) : "")),
       DSLYX_TRACE: JSON.stringify(trace?.config ?? null),
       DSLYX_SCOPE: JSON.stringify(project ? digest(project) : ""),
+      DSLYX_REPLAY: JSON.stringify(replay),
       DSLYX_PROJECT: JSON.stringify(Boolean(project)),
     },
     alias: {
