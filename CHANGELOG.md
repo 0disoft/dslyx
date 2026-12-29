@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.23.0 · Private evaluation
+
+- Pin the five project snapshots and counterbalance reuse, kit and dslyx trials. Report incomplete work and evaluate numeric editing independently.
+- Check package and host receipts against one frozen archive. Keep adoption and publication on hold pending evidence and approval.
+
 ## 1.22.0 · Private evaluation
 
 - Emit only the slot registrations declared by each surface and share the ID of each sidebar and main pair. Mount-only bundles no longer import the general host helper.

@@ -1,5 +1,7 @@
 # dslyx
 
+[Adoption study](docs/study.ko.md) · Run `npm run study` with `init` or `report` from the source checkout. Human trials and platform checks are pending.
+
 [Selective restore](docs/restore.ko.md) lets users review and reverse one confirmed field or order change from the last save. Enable it with `restorable: true` on non-sensitive fields or repeat groups.
 
 [Conflict review](docs/conflicts.ko.md) compares the original, draft and latest values by field and stable row key. Confirm choices first, then apply the remaining changes.
@@ -8,7 +10,7 @@
 
 A toolkit in development for multilingual settings pages in DeepSeek Harness plugins.
 
-Version 1.22.0 is a private evaluation candidate. See the [changelog](CHANGELOG.md) and check the receipt for the exact archive and environment tested. No public license has been granted for the framework or generated files.
+Version 1.23.0 is a private evaluation candidate. See the [changelog](CHANGELOG.md) and check the receipt for the exact archive and environment tested. No public license has been granted for the framework or generated files.
 
 [API reference](docs/api.md) · [Agent examples](docs/agent-examples.md) · [Support matrix and recovery guide](docs/release.ko.md) · [License review](NOTICE.md)
 
@@ -20,7 +22,7 @@ In an empty project with the trusted archive and Node 26, run the following comm
 
 ```sh
 npm init -y
-npm install --save-dev --ignore-scripts ./dslyx-1.22.0.tgz
+npm install --save-dev --ignore-scripts ./dslyx-1.23.0.tgz
 npm exec --offline -- dslyx create dsh-demo --template settings
 npm exec --offline -- dslyx check dsh-demo
 cd dsh-demo

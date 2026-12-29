@@ -1,4 +1,4 @@
-# dslyx 1.22.0 공개 판단과 복구
+# dslyx 1.23.0 공개 판단과 복구
 
 [1.3 마지막 저장에서 한 항목 복원](restore.ko.md)
 
@@ -13,6 +13,10 @@
 - 검사 대상은 Node 26, Linux x64의 DSH 웹 0.4.0-alpha.1과 0.4.0-rc.1이다. 실제로 검증한 플랫폼과 버전은 해당 SHA-512의 receipt.json으로 확인한다. Windows·macOS는 같은 바이트의 검사 영수증이 있을 때만 패키지 검사 통과로 인정한다. 데스크톱 앱과 다른 DSH 버전에는 이 결과를 적용하지 않는다.
 - 공개 전에는 세 운영체제의 패키지 검사, 두 호스트의 상태 전이, npm 게시 계정 및 이름, 프레임워크와 생성물의 배포 조건, 소유자의 명시적 배포 승인을 확인한다. 조건이 남으면 private 및 UNLICENSED를 유지한다. 공개용 메타데이터가 달라지면 새 후보를 고정해 다시 검증한다.
 - 후보 준비 시 npm 공개 레지스트리의 dslyx 조회는 404였고 현재 계정 조회는 401이었다. 이름 점유 가능성과 게시 권한이 확인되지 않았다. 잠금 파일 기준 npm audit 결과는 알려진 취약점 0건이다. 생성된 제품이나 DSH 전체에 대한 검사 결과는 아니다.
+
+## 1.23.0 채택 판단
+
+[교차 실험 진행표](study.ko.md)에 따라 개발자 실측과 후보별 검사 결과를 분리한다. 실측 표본과 세 운영체제의 검사 기록이 확보될 때까지 기본 제공 전환을 보류한다. 1.22.0의 번들 비교는 작업 시간의 근거로 사용하지 않는다.
 
 ## 1.22.0 두 화면의 번들 크기
 
@@ -158,14 +162,14 @@ npm ci --ignore-scripts
 npm run typecheck
 npm test
 npm run freeze
-export DSLYX_CANDIDATE="$PWD/artifacts/release/1.22.0/$(git rev-parse --short=12 HEAD)/candidate"
+export DSLYX_CANDIDATE="$PWD/artifacts/release/1.23.0/$(git rev-parse --short=12 HEAD)/candidate"
 npm run test:package
 export DSLYX_PREVIOUS=/path/to/stage11/dslyx-0.1.0-rc.3.tgz
 npm run test:package -- /path/to/alpha/dsh /path/to/rc/dsh
 ```
 
 - freeze는 같은 커밋의 후보가 있으면 새로 패킹하지 않고 검증한다. candidate.json과 tgz를 한 쌍으로 옮긴다. 별도로 보관한 무결성 값을 DSLYX_INTEGRITY로 전달하면 설치 전에 대조한다. [패키지 CI](../.github/workflows/package.yml)는 한 번 만든 파일을 세 러너에 전달한다. 환경변수 없이 test:package를 실행하면 별도의 개발용 압축 파일을 검사한다.
-- 기록 경로는 `artifacts/release/<version>/<commit-prefix>/<platform>-<arch>-<mode>/receipt.json`이다. clean과 frozen이 모두 true이고 커밋과 무결성 값이 일치하는 기록만 비교한다. package 모드는 설치, CLI와 여섯 모듈, 타입 소비자, Playground 번들, 세 템플릿 검사·빌드, 제거를 확인한다.
+- 기록 경로는 `artifacts/release/<version>/<commit-prefix>/<platform>-<arch>-<mode>/receipt.json`이다. clean과 frozen이 모두 true이고 커밋과 무결성 값이 일치하는 기록만 비교한다. package 모드는 설치, CLI와 여덟 모듈, 타입 소비자, Playground 번들, 세 템플릿 검사·빌드, 제거를 확인한다.
 - hosts 모드는 별도 임시 프로필에서 탭 간 저장 충돌, 초안 유지, 재적용, 선택 복원과 새로고침, 재시작, 상한 변경, 상속 복귀, 등록 제거를 확인한다. DSLYX_PREVIOUS를 지정하면 원본 RC3의 해시를 대조하고 별도 프로필에서 기존 Limit 37의 이전도 검사한다. 버전 문자열이 같은 다른 스냅샷은 사용하지 않는다. 등록 제거 검사는 사용자 데이터 삭제를 포함하지 않는다.
 
 ## 설치와 복구
