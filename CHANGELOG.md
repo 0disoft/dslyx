@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.20.0 · Private evaluation
+
+- Reuse source analysis, surface metadata and rendered files between builds with the Node-only `createGenerator` from `dslyx/generate`. Each run rechecks input contents, output ownership and registration conflicts.
+- Add `dev <project> --generate` for opt-in regeneration in the Playground watcher. Ordinary dev and standalone generation retain their existing write behavior.
+
 ## 1.19.0 · Private evaluation
 
 - Preview client imports, a single mount call and manifest additions with `generate --connect`. Only an explicit `--apply` with the reviewed plan digest writes these changes.

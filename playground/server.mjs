@@ -1,5 +1,5 @@
 import { context } from "esbuild";
-import { catalog, catalogPlugin } from "./catalog.mjs";
+import { catalog, catalogPlugin, refreshSurfaces } from "./catalog.mjs";
 import { digest } from "../src/ownership.mjs";
 import { statSync } from "node:fs";
 import { createServer } from "node:http";
@@ -19,11 +19,18 @@ export async function serve({
   port = 5173,
   trace = undefined,
   fields = false,
+  generate = false,
 } = {}) {
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw Error("Invalid --port");
   const project = entry && statSync(resolve(entry)).isDirectory() ? resolve(entry) : null;
   if (fields && !project)
     throw Error("--experimental-fields requires a settings project directory");
+  if (generate && (!project || fields))
+    throw Error("--generate requires a surface project directory without --experimental-fields.");
+  const generator = generate
+    ? (await import("../src/generator.mjs")).createGenerator(project)
+    : null;
+  if (generator) refreshSurfaces(generator);
   const editor = fields ? await import("./field-editor.mjs") : null;
   const info = project && !fields ? catalog(project) : null;
   const name = info?.name;
@@ -66,7 +73,7 @@ export async function serve({
         : { "local-example": entry ? resolve(entry) : resolve(here, "empty.mjs") }),
     },
     plugins: [
-      catalogPlugin(project, here),
+      catalogPlugin(project, here, generator),
       ...(trace ? [trace.plugin] : []),
       {
         name: "preview",

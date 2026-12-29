@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 const args = process.argv.slice(2);
 const json = args.includes("--json");
 const usage =
-  "Usage: dslyx check [directory] [--json] [--playground [--locale en]] | dslyx dev [entry.jsx|project-directory] [--port 5173] [--experimental-fields]\n" +
+  "Usage: dslyx check [directory] [--json] [--playground [--locale en]] | dslyx dev [entry.jsx|project-directory] [--port 5173] [--experimental-fields | --generate]\n" +
   "  dslyx verify <directory> [--strict-surfaces] [--baseline report.json] [--previous path] [--replay case.json] [--host executable --run --trust-build [--timeout ms]] [--json]\n" +
   "  dslyx visual [directory] [--full | --case ID] [--out directory] [--json]\n" +
   "  dslyx update [directory] [--restore ID] [--write] [--json]\n" +
@@ -339,6 +339,7 @@ try {
     const options = {};
     for (let i = 1; i < args.length; i++) {
       if (args[i] === "--port" && /^\d+$/.test(args[i + 1])) options.port = Number(args[++i]);
+      else if (args[i] === "--generate") options.generate = true;
       else if (args[i] === "--experimental-fields") options.fields = true;
       else if (!args[i].startsWith("-") && !options.entry) options.entry = args[i];
       else throw Error(usage);

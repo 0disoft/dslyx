@@ -6,6 +6,15 @@ import { definePages } from "dslyx/pages";
 import { createFormUI, createLanguageUI, createSettingsUI } from "dslyx/react";
 import { registerSurfaces, type SlotContext } from "dslyx/host";
 import { clientDeps } from "dslyx/tsdown";
+import { createGenerator } from "dslyx/generate";
+const generator = createGenerator(".");
+const plan = generator.run();
+const changed: number = plan.written;
+for (const surface of plan.surfaces) {
+  if (surface.kind === "settings") surface.namespace.toLowerCase();
+  if (surface.kind !== "main") surface.label.trim();
+}
+const directories: string[] = generator.watch().watchDirs;
 declare const ctx: SlotContext;
 const store = createI18n({ pluginId: "example", aliases: { "ko-KR": "ko" } });
 const initial = { status: "ready" as const, revision: 1, value: { limit: 1 }, writable: true };

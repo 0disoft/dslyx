@@ -71,16 +71,43 @@ export function catalog(project) {
   return { rows, files, name: meta.name };
 }
 
-export function catalogPlugin(project, here) {
+export function refreshSurfaces(generator) {
+  const result = generator.run({ write: true });
+  if (result.blocked)
+    throw Error(
+      "Edited or unowned surface outputs: " +
+        result.changes
+          .filter((c) => c.status === "conflict")
+          .map((c) => c.file)
+          .join(", "),
+    );
+}
+
+export function catalogPlugin(project, here, generator = undefined) {
   return {
     name: "surface-catalog",
     setup(build) {
+      let snapshot;
+      build.onStart(() => {
+        snapshot = undefined;
+      });
+      function load() {
+        try {
+          if (generator) refreshSurfaces(generator);
+          return project ? catalog(project) : { rows: [], files: {} };
+        } catch (error) {
+          return { errors: [{ text: error.message }] };
+        }
+      }
       build.onResolve({ filter: /^dslyx-preview-(catalog|loaders)$/ }, ({ path }) => ({
         path,
         namespace: "preview-data",
       }));
       build.onLoad({ filter: /.*/, namespace: "preview-data" }, ({ path }) => {
-        const { rows, files } = project ? catalog(project) : { rows: [], files: {} };
+        snapshot ??= load();
+        const watch = generator?.watch();
+        if (snapshot.errors) return { ...snapshot, ...watch };
+        const { rows, files } = snapshot;
         const sources = new Set(rows.map((r) => r.source));
         const entries = Array.from(sources, (source) => {
           const file = source === "persistent" ? resolve(here, "project.jsx") : files[source];
@@ -91,7 +118,16 @@ export function catalogPlugin(project, here) {
             ? "export default " + JSON.stringify(rows)
             : "export default {" + entries.join(",") + "}",
           resolveDir: here,
-          watchFiles: project ? [resolve(project, "package.json"), ...Object.values(files)] : [],
+          watchFiles: project
+            ? [
+                ...new Set([
+                  resolve(project, "package.json"),
+                  ...Object.values(files),
+                  ...(watch?.watchFiles ?? []),
+                ]),
+              ]
+            : [],
+          watchDirs: watch?.watchDirs ?? [],
         };
       });
     },

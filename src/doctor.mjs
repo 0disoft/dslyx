@@ -371,8 +371,14 @@ function identifyTemplate(dir, read, file, source, vendor) {
   return { ...result, kind: name === "persistent" ? "persistent" : "demo" };
 }
 
-export function wiring(dir, graph = undefined) {
-  const read = project(dir);
+export function wiring(dir, graph = undefined, session = undefined) {
+  const load = project(dir);
+  const read = session
+    ? (file) => {
+        if (!file.split("/").includes("..")) session.files.add(join(dir, file));
+        return load(file);
+      }
+    : load;
   const json = read("package.json");
   if (!json && !graph) throw Error("Expected a regular package.json in " + dir);
   const pkg = json ? JSON.parse(json) : {};
@@ -418,28 +424,49 @@ export function wiring(dir, graph = undefined) {
     : pkg.type === "module" || entry?.endsWith(".mjs")
       ? "esm"
       : "unknown";
-  const cache = new Map();
-  graph ??= createGraph((file) => {
-    if (!cache.has(file)) {
-      const text = read(file);
-      cache.set(file, text === undefined ? undefined : parse(file, text));
-    }
-    return cache.get(file);
-  });
-  const ast = entry && graph.load(entry);
-  const info = ast && inspect(ast, entry, graph);
+  const previous = session?.analysis;
+  let info, ast;
+  if (
+    previous &&
+    previous.entry === entry &&
+    [...previous.inputs].every(([file, input]) => read(file) === input.text)
+  ) {
+    info = previous.info;
+  } else {
+    // Include negative lookups so a newly created import candidate invalidates the graph.
+    const inputs = new Map();
+    let priorInputs = previous?.inputs;
+    graph ??= createGraph((file) => {
+      if (!inputs.has(file)) {
+        const text = read(file);
+        const prior = priorInputs?.get(file);
+        const source =
+          text === undefined ? undefined : prior?.text === text ? prior.source : parse(file, text);
+        inputs.set(file, { text, source });
+      }
+      return inputs.get(file).source;
+    });
+    ast = entry && graph.load(entry);
+    info = ast && inspect(ast, entry, graph);
+    priorInputs = undefined;
+    if (session) session.analysis = { entry, inputs, info };
+  }
   const mount = info?.settings.find((s) => s.file);
   const file = mount?.file ?? "dslyx/settings.mjs";
   const source = read(file);
   const vendor =
     mount && source !== undefined ? read(file.replace("dslyx/", "dslyx/vendor/")) : undefined;
+  if (session && mount) session.files.add(join(dir, recordPath(posix.basename(file, ".mjs"))));
   const template =
     mount && source !== undefined ? identifyTemplate(dir, read, file, source, vendor) : undefined;
   if (mount && (!vendor || !template || "reason" in template)) {
-    info.registrations = info.registrations.filter(
-      (r) => r.slot !== "settings.section" || r.id !== mount.id,
-    );
-    graph.report(ast, "unverified-mount");
+    info = {
+      ...info,
+      registrations: info.registrations.filter(
+        (r) => r.slot !== "settings.section" || r.id !== mount.id,
+      ),
+    };
+    if (ast) graph.report(ast, "unverified-mount");
   }
   return {
     read,

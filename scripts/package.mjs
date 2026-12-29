@@ -424,7 +424,7 @@ try {
     root,
     "--input-type=module",
     "-e",
-    'for(const key of ["react","host","settings","i18n","pages","tsdown"])await import("dslyx/"+key)',
+    'for(const key of ["react","host","settings","i18n","pages","tsdown","generate"])await import("dslyx/"+key)',
   );
   await preview();
   // Resolve declarations from the installed archive, outside the checkout.

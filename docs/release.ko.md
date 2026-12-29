@@ -1,4 +1,4 @@
-# dslyx 1.19.0 공개 판단과 복구
+# dslyx 1.20.0 공개 판단과 복구
 
 [1.3 마지막 저장에서 한 항목 복원](restore.ko.md)
 
@@ -13,6 +13,19 @@
 - 검사 대상은 Node 26, Linux x64의 DSH 웹 0.4.0-alpha.1과 0.4.0-rc.1이다. 실제로 검증한 플랫폼과 버전은 해당 SHA-512의 receipt.json으로 확인한다. Windows·macOS는 같은 바이트의 검사 영수증이 있을 때만 패키지 검사 통과로 인정한다. 데스크톱 앱과 다른 DSH 버전에는 이 결과를 적용하지 않는다.
 - 공개 전에는 세 운영체제의 패키지 검사, 두 호스트의 상태 전이, npm 게시 계정 및 이름, 프레임워크와 생성물의 배포 조건, 소유자의 명시적 배포 승인을 확인한다. 조건이 남으면 private 및 UNLICENSED를 유지한다. 공개용 메타데이터가 달라지면 새 후보를 고정해 다시 검증한다.
 - 후보 준비 시 npm 공개 레지스트리의 dslyx 조회는 404였고 현재 계정 조회는 401이었다. 이름 점유 가능성과 게시 권한이 확인되지 않았다. 잠금 파일 기준 npm audit 결과는 알려진 취약점 0건이다. 생성된 제품이나 DSH 전체에 대한 검사 결과는 아니다.
+
+## 1.20.0 반복 생성 측정
+
+Linux x64, Node 26에서 기존 도입 실험의 5개 복제본을 사용했다. 사전 측정 30회의 중앙값은 새 Node 프로세스 시작과 생성 모듈 로드 184.53ms, 등록 그래프 분석 14.27ms, 파일 열기·쓰기·교체 등 파일 작업 0.28ms였다. 각 수치는 별도로 측정해 합산하지 않는다.
+
+| 측정 구간 | 표본 | 중앙값 | p95 |
+|---|---:|---:|---:|
+| 1.19.0 독립 CLI + 번들 | 30 | 256.55ms | 439.54ms |
+| 1.20.0 독립 CLI + 번들 | 30 | 253.81ms | 338.54ms |
+| 1.20.0 같은 프로세스에서 매번 새로 분석 + 재빌드 | 150 | 27.54ms | 42.22ms |
+| 1.20.0 분석 재사용 + 재빌드 | 150 | 5.19ms | 6.94ms |
+
+두 화면 중 하나의 라벨을 매회 바꾸고 등록 파일·선언·소유권 기록 3개를 다시 썼다. 독립 CLI는 각 회차마다 새 프로세스를 시작했으며 다섯 프로젝트를 순환해 버전별 30회 측정했다. 반복 빌드는 같은 버전에서 캐시 사용 여부만 바꿔 프로젝트당 1회 예열 후 30회씩 순서를 교차했다. 150쌍 모두 생성물 4개와 esbuild 출력 바이트가 일치했다. p95는 오름차순 95% 순위 올림값이다. 추가 화면 모듈 번들 기준이며 전체 플러그인 빌드, 파일 감시 대기와 브라우저 표시 시간은 포함하지 않는다. 최초 실행의 꼬리 지연은 장비 부하에 따라 달라진다.
 
 ## 1.19.0 연결 및 제거
 
@@ -122,7 +135,7 @@ npm ci --ignore-scripts
 npm run typecheck
 npm test
 npm run freeze
-export DSLYX_CANDIDATE="$PWD/artifacts/release/1.19.0/$(git rev-parse --short=12 HEAD)/candidate"
+export DSLYX_CANDIDATE="$PWD/artifacts/release/1.20.0/$(git rev-parse --short=12 HEAD)/candidate"
 npm run test:package
 export DSLYX_PREVIOUS=/path/to/stage11/dslyx-0.1.0-rc.3.tgz
 npm run test:package -- /path/to/alpha/dsh /path/to/rc/dsh

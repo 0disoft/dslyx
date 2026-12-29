@@ -39,7 +39,9 @@ npm run dev
 
 ## 1.7.0 · 프로젝트 화면 전환
 
-신뢰하는 프로젝트에서만 실행한다. `dslyx dev ../dsh-example`은 settings, list, custom 단독 생성 폴더와 dsh-kit을 연다. [generate](generate.ko.md)를 활성화한 프로젝트는 먼저 `dslyx generate ../dsh-example --write`로 목록을 갱신한다. Playground는 생성된 목록을 사용하며 클라이언트 진입점을 수정하지 않는다.
+신뢰하는 프로젝트에서만 실행한다. `dslyx dev ../dsh-example`은 settings, list, custom 단독 생성 폴더와 dsh-kit을 연다. [generate](generate.ko.md)를 활성화한 프로젝트는 먼저 `dslyx generate ../dsh-example --write`로 목록을 갱신한다. 기본 모드는 생성된 목록을 읽기만 한다.
+
+등록 목록도 함께 갱신하려면 `dslyx dev ../dsh-example --generate`를 사용한다. 이 옵션은 소유권이 확인된 생성물과 기록을 디스크에 쓰며 진입점은 수정하지 않는다. 폴더·파일 변경과 등록 충돌을 감시한다. 충돌이 발생하면 기존 생성물을 유지하고 문제를 해결한 뒤 다시 빌드한다. 실험용 필드 편집기와 함께 사용할 수 없다.
 
 여러 화면이 있으면 미리보기 메뉴의 **프로젝트 화면**에서 선택한다. 별도의 JSX 파일은 기존처럼 `dslyx dev ./Preview.jsx`로 연다.
 

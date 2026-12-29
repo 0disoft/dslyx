@@ -54,26 +54,13 @@ test("local preview serves built assets only and denies frame network access", a
   assert.equal((await get("preview.js")).status, 200);
 });
 
-test("recovering an identical bundle clears the error without resetting the preview", async (t) => {
-  const { mkdtempSync, writeFileSync, renameSync, rmSync } = await import("node:fs");
-  const { tmpdir } = await import("node:os");
-  const { join } = await import("node:path");
-  const root = mkdtempSync(join(tmpdir(), "dslyx-watch-"));
-  const entry = join(root, "example.jsx");
-  // A watcher must see one completed edit, never an intermediate empty file.
-  function replaceEntry(content) {
-    writeFileSync(entry + ".next", content);
-    renameSync(entry + ".next", entry);
-  }
-  const source = "export default function Example(){ return <p>Draft</p> }";
-  replaceEntry(source);
-  const server = await serve({ entry, port: 0 });
+async function events(t, server, cleanup) {
   const stream = await fetch(server.url + "events", { signal: AbortSignal.timeout(12000) });
   const reader = stream.body.pipeThrough(new TextDecoderStream()).getReader();
   t.after(async () => {
     await reader.cancel();
     await server.close();
-    rmSync(root, { recursive: true, force: true });
+    cleanup();
   });
   let buffer = "";
   async function next(matches) {
@@ -89,6 +76,24 @@ test("recovering an identical bundle clears the error without resetting the prev
       if (matches(event)) return event;
     }
   }
+  return next;
+}
+
+test("recovering an identical bundle clears the error without resetting the preview", async (t) => {
+  const { mkdtempSync, writeFileSync, renameSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const root = mkdtempSync(join(tmpdir(), "dslyx-watch-"));
+  const entry = join(root, "example.jsx");
+  // A watcher must see one completed edit, never an intermediate empty file.
+  function replaceEntry(content) {
+    writeFileSync(entry + ".next", content);
+    renameSync(entry + ".next", entry);
+  }
+  const source = "export default function Example(){ return <p>Draft</p> }";
+  replaceEntry(source);
+  const server = await serve({ entry, port: 0 });
+  const next = await events(t, server, () => rmSync(root, { recursive: true, force: true }));
   await next(() => true);
   replaceEntry("export default (");
   const broken = await next((event) => event.issue);
@@ -186,4 +191,41 @@ test("surface identifiers distinguish shared ids and preserve previous URLs", ()
   ])
     assert.equal(parseState(hash, true).surface, undefined);
   assert.equal(parseState("surface=kit").surface, undefined);
+});
+
+test("opt-in generation watches directories, reports conflicts and recovers without rewriting edits", async (t) => {
+  const { mkdtempSync, writeFileSync, readFileSync, renameSync, mkdirSync, rmSync } =
+    await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const root = mkdtempSync(join(tmpdir(), "dslyx-live-"));
+  const write = (file, body) => writeFileSync(join(root, file), body);
+  write(
+    "package.json",
+    JSON.stringify({ name: "dsh-live", type: "module", dslyx: { surfaces: true } }),
+  );
+  const view = "export const meta={};export default function View(){return null}";
+  mkdirSync(join(root, "surfaces/first"), { recursive: true });
+  write("surfaces/first/composer.tsx", view);
+  const server = await serve({ entry: root, generate: true, port: 0 });
+  const next = await events(t, server, () => rmSync(root, { recursive: true, force: true }));
+  const start = await next((e) => !e.issue);
+  const output = "dslyx/surfaces.mjs";
+  const read = () => readFileSync(join(root, output), "utf8");
+  assert.match(read(), /first/);
+  renameSync(join(root, "surfaces/first"), join(root, "surfaces/second"));
+  const renamed = await next((e) => !e.issue && e.revision > start.revision);
+  assert.match(read(), /second/);
+  const generated = read();
+  write(output, generated + "// manual");
+  await next((e) => e.issue.includes("unowned"));
+  assert.equal(read(), generated + "// manual");
+  write(output, generated);
+  await next((e) => !e.issue);
+  rmSync(join(root, "surfaces/second"), { recursive: true });
+  await next((e) => !e.issue && e.revision > renamed.revision);
+  assert.doesNotMatch(read(), /second/);
+  mkdirSync(join(root, "surfaces/new"));
+  write("surfaces/new/composer.tsx", view);
+  await next((e) => !e.issue && read().includes("surfaces/new"));
 });

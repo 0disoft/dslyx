@@ -1,4 +1,4 @@
-# dslyx API · 1.19.0
+# dslyx API · 1.20.0
 
 [Repeatable settings](rows.ko.md) are opt-in. Add a category with `repeat: {rows: "rulesById", order: "ruleOrder"}` for staged editing with stable row keys. Existing 1.0 projects need no changes. Use `editor.target(columnId, rowKey)` for repeated cells. A row removal and a field reset have distinct storage operations.
 
@@ -15,6 +15,7 @@ ES modules, Node 26 for the CLI. Browser modules use the React instance supplied
 |`dslyx check [dir] --json`|Read source and locale files without executing the plugin. Inspect errors, warnings, calls, allowed and diagnostics. Dynamic calls may require runtime verification.|
 |`dslyx generate [dir] --connect [--rollback] [--apply sha256] [--json]`|Review unified diffs in `patches` and a plan digest in `token`. Supply the digest explicitly to apply the same plan. A blocked plan has no digest. A clean rerun has no patches and a null digest. Keep the connection receipt for a separately reviewed rollback.|
 |`dslyx generate [dir] [--rollback] [--write] [--json]`|Preview or apply opt-in multi-surface registration and declarations. Read the ordered instructions in `next` for the apply location, React binding and build requirements. Ambiguous entries require manual review. Rollback removes verified generated outputs. See [surface conventions](generate.ko.md).|
+|`dslyx dev <project> --generate [--port 5173]`|Refresh owned surface files on disk before preview builds. Requires dslyx.surfaces and cannot be combined with the field editor.|
 |`dslyx dev <settings-directory> --experimental-fields`|Open the experimental local editor for static settings templates. Download a validated patch for dslyx/definition.mjs. Changes stay in memory until refresh.|
 |`dslyx replay <case.json> [--json]`|Validate a [format 1 case](replay.ko.md) and its local synthetic fixture before running the settings editor. Exit 1 at the first failed step, 2 on invalid input.|
 |`dslyx replay --fingerprint <definition.mjs> [--json]`|Hash the static namespace and categories for the case definition guard.|
@@ -32,6 +33,25 @@ The Playground [save diagnostics tab](playground.ko.md#save-trace) is opt-in. Th
 All commands except dev accept `--json`. Exit 0 means success with possible warnings, 1 indicates a conflict, a missing connection, a visual failure or a confirmed check error, and 2 indicates invalid input or an execution error.
 
 For a recognized mount import with a readable module, doctor JSON includes optional `template` evidence. `file` identifies the entry and `record` is `matched`, `absent` or `invalid`. When available, `generation` identifies a matching source layout and `kind` distinguishes demo and persistent templates. A `reason` explains an inconclusive match. Use the top-level `status` and `storage` for the wiring decision. A matching record alone cannot establish connectivity. See [diagnostic details](doctor.ko.md).
+
+## Incremental generation
+
+Create one generator per project in a persistent Node build. The directory is resolved when the generator is created. Use the synchronous call before each rebuild.
+
+```js
+import { createGenerator } from "dslyx/generate";
+
+const generator = createGenerator("./dsh-example");
+function beforeRebuild() {
+  const plan = generator.run({ write: true });
+  if (plan.blocked) throw new Error("Review conflicting surface outputs");
+  return generator.watch();
+}
+```
+
+`run()` defaults to a dry run and returns the usual generation plan. Invalid declarations or duplicate registrations throw. Only `write: true` updates owned outputs. Handle blocked plans before bundling. This API does not apply connection patches or remove them.
+
+`watch()` returns fresh arrays of absolute `watchFiles` and `watchDirs` for the last attempt. Refresh subscriptions after every call, including errors, so that corrections trigger another build. It does not start a watcher. Releasing the generator drops its in-memory cache.
 
 ## Browser modules
 

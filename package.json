@@ -54,9 +54,10 @@
     "./pages": "./src/pages.mjs",
     "./settings": "./src/settings.mjs",
     "./host": "./src/host.mjs",
+    "./generate": "./src/generator.mjs",
     "./tsdown": "./src/tsdown.mjs"
   },
-  "version": "1.19.0",
+  "version": "1.20.0",
   "license": "UNLICENSED",
   "description": "Multilingual settings and project tooling for DeepSeek Harness web plugins",
   "repository": {

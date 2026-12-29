@@ -1,3 +1,4 @@
+import { createGenerator } from "dslyx/generate";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -443,4 +444,81 @@ test("connection reverses two missing root members at one insertion point", asyn
   assert.equal(actual.dslyx.surfaces, true);
   generate(dir, { ...removeConnection, apply: generate(dir, removeConnection).token });
   assert.deepEqual(snapshot(dir), before);
+});
+
+test("incremental generation matches clean output across topology, edits, and ownership changes", (t) => {
+  const dir = project(t);
+  const session = createGenerator(dir);
+  const check = () => {
+    const plain = generate(dir);
+    assert.deepEqual(session.run(), plain);
+    assert.deepEqual(session.run(write), {
+      ...plain,
+      written: plain.changes.filter((c) => ["create", "replace"].includes(c.status)).length,
+    });
+    assert.equal(generate(dir, write).written, 0);
+    assert.equal(session.run(write).written, 0);
+  };
+  check();
+  put(dir, "surfaces/foo/sidebar.tsx", page());
+  assert.throws(() => session.run(write), /both/);
+  put(dir, "surfaces/foo/main.tsx", view);
+  check();
+  put(dir, "surfaces/foo/sidebar.tsx", page('label:"one"'));
+  check();
+  put(dir, "surfaces/foo/sidebar.tsx", page('label:"two"'));
+  check();
+  renameSync(join(dir, "surfaces/foo"), join(dir, "surfaces/bar"));
+  check();
+  assert.ok(session.watch().watchDirs.includes(join(dir, "surfaces/bar")));
+  assert.ok(!session.watch().watchDirs.includes(join(dir, "surfaces/foo")));
+  const file = "dslyx/surfaces.mjs";
+  const clean = get(dir, file);
+  put(dir, file, clean + "// changed");
+  assert.equal(session.run(write).blocked, true);
+  assert.equal(get(dir, file), clean + "// changed");
+  put(dir, file, clean);
+  const ownership = ".dslyx/surfaces.json";
+  const original = get(dir, ownership);
+  const bad = JSON.parse(original);
+  bad.files[file] = "0".repeat(64);
+  put(dir, ownership, JSON.stringify(bad));
+  assert.equal(session.run(write).blocked, true);
+  put(dir, ownership, original);
+  rmSync(join(dir, "surfaces"), { recursive: true });
+  check();
+  assert.deepEqual(session.run().surfaces, []);
+});
+
+test("warm graph rechecks unresolved imports, collisions and same-size source changes", (t) => {
+  const dir = project(t);
+  put(
+    dir,
+    "client.mjs",
+    'import {attach} from "./helper"; export function apply(ctx){attach(ctx)}',
+  );
+  put(dir, "surfaces/demo/composer.tsx", page());
+  const session = createGenerator(dir);
+  session.run(write);
+  assert.ok(session.watch().watchFiles.includes(join(dir, "helper.js")));
+  const add = (id) =>
+    put(
+      dir,
+      "helper.js",
+      'export function attach(ctx){ctx.slots.register({name:"conversation.input.right",id:"' +
+        id +
+        '"},View)}',
+    );
+  add("demo");
+  assert.throws(() => session.run(write), /Duplicate slot/);
+  add("safe");
+  assert.deepEqual(session.run(), generate(dir));
+  add("demo");
+  assert.throws(() => session.run(write), /Duplicate slot/);
+  rmSync(join(dir, "helper.js"));
+  assert.deepEqual(session.run(), generate(dir));
+  put(dir, "client.js", "export function apply(ctx){}");
+  assert.equal(session.run().entry, null);
+  put(dir, "package.json", '{"dslyx":{"surfaces":false}}');
+  assert.throws(() => session.run(write), /Opt in/);
 });
