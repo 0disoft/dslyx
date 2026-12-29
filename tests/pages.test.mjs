@@ -123,3 +123,23 @@ test("review links share a visible item index and exclude hidden targets", (t) =
     assert.ok(reads <= 2 * items.length, "review lookups repeatedly scanned the field list");
   }
 });
+
+test("search translates repeated labels once per query and respects locale changes", () => {
+  const items = Array.from({ length: 100 }, (_, i) => ({
+    id: "field-" + i, label: "amount", description: "hint", display: "row-" + i,
+  }));
+  const categories = [{ id: "rules", label: "group", items }];
+  const calls = [];
+  let labels = { group: "검사", amount: "금액", hint: "한도" };
+  const translate = (key) => {
+    calls.push(key);
+    return labels[key];
+  };
+  const matches = searchItems(categories, "검사 금액 한도 ＲＯＷ-９", translate);
+  assert.deepEqual(matches.map(({ item }) => item), items.filter((item) => item.display.startsWith("row-9")));
+  assert.ok(matches.every(({ category }) => category === categories[0]));
+  assert.deepEqual(calls.sort(), ["amount", "group", "hint"]);
+  labels = { group: "Rules", amount: "Amount", hint: "Limit" };
+  assert.deepEqual(searchItems(categories, "금액", translate), []);
+  assert.equal(searchItems(categories, "rules amount limit", translate).length, items.length);
+});

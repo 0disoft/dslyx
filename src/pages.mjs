@@ -41,15 +41,24 @@ export function searchItems(categories, query, translate) {
   const normalize = (text) => text.normalize("NFKC").toLowerCase();
   const terms = normalize(query.trim()).split(/\s+/);
   if (!terms[0]) return [];
-  return categories.flatMap((category) =>
-    category.items.flatMap((item) => {
-      const fields = [category.id, translate(category.label), item.id, translate(item.label)];
-      if (item.display) fields.push(item.display);
-      if (item.description) fields.push(translate(item.description));
-      const text = normalize(fields.join(" "));
-      return terms.every((term) => text.includes(term)) ? [{ category, item }] : [];
-    }),
-  );
+  const matches = [];
+  const labels = new Map();
+  function label(key) {
+    if (!labels.has(key)) labels.set(key, translate(key));
+    return labels.get(key);
+  }
+  for (const category of categories) {
+    if (!category.items.length) continue;
+    const prefix = category.id + " " + label(category.label) + " ";
+    for (const item of category.items) {
+      let text = prefix + item.id + " " + label(item.label);
+      if (item.display) text += " " + item.display;
+      if (item.description) text += " " + label(item.description);
+      const normalized = normalize(text);
+      if (terms.every((term) => normalized.includes(term))) matches.push({ category, item });
+    }
+  }
+  return matches;
 }
 
 export function moveIndex(key, index, count) {
