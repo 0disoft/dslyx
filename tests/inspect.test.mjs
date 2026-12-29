@@ -447,3 +447,28 @@ test("verify shares a source scan only within one check and inspect pair", async
     syncBuiltinESMExports();
   }
 });
+
+test("repeated translator calls keep lexical scope, routes and per-call arguments", (t) => {
+  const root = project(t, {
+    "client.ts": [
+      'import {tr} from "./barrel.ts";',
+      'tr("title", {who: "A"});',
+      '{ const tr = locale.bind("other"); tr("note"); }',
+      'function unrelated(tr) { tr("ignored"); }',
+      'tr("title");',
+    ].join("\n"),
+    "barrel.ts": 'export {tr} from "./locale.ts";',
+    "locale.ts": input,
+    "words.js": words,
+  });
+  const calls = inspectProject(root).translations;
+  assert.deepEqual(calls.map((c) => [c.line, c.namespace, c.key, c.via.map((s) => s.target)]), [
+    [2, "menu", "title", ["barrel.ts", "locale.ts"]],
+    [3, "other", "note", []],
+    [5, "menu", "title", ["barrel.ts", "locale.ts"]],
+  ]);
+  assert.notEqual(calls[0].via, calls[2].via);
+  assert.notEqual(calls[0].binding, calls[2].binding);
+  const missing = check(root).diagnostics.filter((d) => d.code === "missing-argument");
+  assert.deepEqual(missing.map((d) => [d.file, d.line]), [["client.ts", 5]]);
+});

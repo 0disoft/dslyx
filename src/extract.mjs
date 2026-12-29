@@ -136,6 +136,33 @@ export function extract(root, observe = undefined) {
       dictionary(null, file.slice(7, -5), statement.expression, true);
       continue;
     }
+    const translators = new Map();
+    function translatorFor(callee) {
+      // A lexical binding distinguishes shadowed names and separate import routes.
+      const binding = ts.isIdentifier(callee) ? graph.lookup(callee) : undefined;
+      const cached = translators.get(binding);
+      if (cached) return cached;
+      const { node: fn, via } = graph.trace(callee, binding);
+      if (!fn) return;
+      const bound = ts.isCallExpression(fn) && localeMethod(fn.expression, "bind");
+      const local = ts.isIdentifier(fn) ? graph.lookup(fn) : undefined;
+      const simple = ts.isIdentifier(fn) && (local?.translator || (!local && fn.text === "t"));
+      if (
+        !bound && !simple &&
+        !(observe && ts.isPropertyAccessExpression(callee) && callee.getText() === "store.t")
+      )
+        return;
+      const dynamicNamespace = bound && literal(fn.arguments[0]) === undefined;
+      if (dynamicNamespace) graph.report(fn, "dynamic-namespace");
+      const result = {
+        via,
+        binding: bound ? location(fn) : undefined,
+        dynamicNamespace,
+        ns: bound ? namespace(fn.arguments[0]) : null,
+      };
+      if (bound && binding) translators.set(binding, result);
+      return result;
+    }
     walk(source, (node) => {
       if (
         observe &&
@@ -166,22 +193,8 @@ export function extract(root, observe = undefined) {
         }
         return;
       }
-      const trace = graph.trace(callee);
-      const fn = trace.node;
-      if (!fn) return;
-      const bound = ts.isCallExpression(fn) && localeMethod(fn.expression, "bind");
-      const local = ts.isIdentifier(fn) ? graph.lookup(fn) : undefined;
-      const simple = ts.isIdentifier(fn) && (local?.translator || (!local && fn.text === "t"));
-      if (bound && literal(fn.arguments[0]) === undefined) graph.report(fn, "dynamic-namespace");
-      if (
-        !first ||
-        !(
-          bound ||
-          (observe && ts.isPropertyAccessExpression(callee) && callee.getText() === "store.t") ||
-          simple
-        )
-      )
-        return;
+      const translator = translatorFor(callee);
+      if (!first || !translator) return;
       const params = resolve(second);
       let args = !second
         ? []
@@ -204,10 +217,10 @@ export function extract(root, observe = undefined) {
       }
       calls.push({
         ...location(node),
-        via: trace.via,
-        binding: bound ? location(fn) : undefined,
-        dynamicNamespace: bound && literal(fn.arguments[0]) === undefined,
-        ns: bound ? namespace(fn.arguments[0]) : null,
+        via: translator.via.map((step) => ({ ...step })),
+        binding: translator.binding && { ...translator.binding },
+        dynamicNamespace: translator.dynamicNamespace,
+        ns: translator.ns,
         key: literal(first),
         expression: first.getText(),
         args,
