@@ -241,3 +241,78 @@ test("a partial persistent vendor upgrade never mixes a local runtime with a new
     assert.deepEqual(snapshot(dir), before);
   }
 });
+
+test("explain separates runtime provenance, target controls and manual select sites", async (t) => {
+  const dir = await earlier(t);
+  const data = record(dir);
+  data.generatedBy = "1.10.0";
+  data.files[vendor].version = "1.23.0";
+  save(dir, manifest, JSON.stringify(data));
+  save(dir, "currency.tsx", [
+    'const comment = "<select />";',
+    'const field = <select><option>private-label</option></select>;',
+    'React.createElement("select", {});',
+    'renderSelect(React, props);',
+    'throw Error("never execute this source");',
+  ].join("\n"));
+  save(dir, "invalid.ts", "const broken = ;");
+  const before = snapshot(dir);
+  const plain = command(dir);
+  assert.equal(Object.hasOwn(plain, "explanation"), false);
+  const { explanation, ...preview } = command(dir, ["--explain"]);
+  assert.deepEqual(plain, preview);
+  assert.equal(explanation.target, version);
+  const runtime = explanation.modules.find((m) => m.file === vendor);
+  assert.equal(runtime.generatedBy, "1.10.0");
+  assert.equal(runtime.from, "1.23.0");
+  assert.equal(runtime.action, "replace");
+  assert.equal(runtime.nativeOptionColors, "after-rebuild");
+  assert.deepEqual(runtime.controls, ["LanguagePicker", "Field(select)"]);
+  assert.deepEqual(explanation.modules.find((m) => m.file === schema).controls, []);
+  assert.deepEqual(explanation.sites.map((s) => [s.file, s.line, s.kind]), [
+    ["currency.tsx", 2, "native"], ["currency.tsx", 3, "native"], ["currency.tsx", 4, "manual"],
+  ]);
+  assert.deepEqual(explanation.incomplete, ["invalid.ts"]);
+  assert.doesNotMatch(JSON.stringify(explanation), /private-label/);
+  const human = spawnSync(process.execPath, ["bin/dslyx.mjs", "update", dir, "--explain"],
+    { encoding: "utf8" });
+  assert.equal(human.status, 0, human.stderr);
+  assert.match(human.stdout, /generated 1\.10\.0, last installed 1\.23\.0/);
+  assert.match(human.stdout, /currency\.tsx:2:\d+ · native select · manual review/);
+  assert.match(command(dir, ["--explain", "--write"], 2).error, /read-only/);
+  assert.match(command(dir, ["--explain", "--restore", "abc"], 2).error, /read-only/);
+  assert.deepEqual(snapshot(dir), before);
+  const applied = command(dir, ["--write"]);
+  assert.ok(applied.backup);
+  const after = command(dir, ["--explain"]).explanation.modules.find((m) => m.file === vendor);
+  assert.equal(after.generatedBy, "1.10.0");
+  assert.equal(after.from, version);
+  assert.equal(after.action, "keep");
+  assert.equal(after.nativeOptionColors, "in-vendor");
+  assert.equal(command(dir, ["--write"]).written, 0);
+  assert.equal(command(dir, ["--restore", applied.backup, "--write"]).written, applied.written);
+  for (const [file, bytes] of before) if (bytes) assert.deepEqual(read(dir, file), bytes);
+});
+
+test("explain respects a blocked vendor set and leaves direct-only controls unmanaged", async (t) => {
+  const dir = await earlier(t);
+  save(dir, vendor, "// local runtime");
+  const before = snapshot(dir);
+  const { explanation, ...result } = command(dir, ["--explain"], 1);
+  assert.deepEqual(result, command(dir, [], 1));
+  assert.equal(explanation.modules.find((m) => m.file === vendor).action, "manual");
+  assert.equal(explanation.modules.find((m) => m.file === vendor).nativeOptionColors, "unconfirmed");
+  assert.equal(explanation.modules.find((m) => m.file === schema).action, "blocked");
+  assert.deepEqual(snapshot(dir), before);
+
+  const direct = root(t);
+  save(direct, "package.json", "{}");
+  save(direct, "client.ts", 'React.createElement("select", {});');
+  const original = snapshot(direct);
+  const report = command(direct, ["--explain"]);
+  assert.deepEqual(report.changes, []);
+  assert.deepEqual(report.explanation.modules, []);
+  assert.equal(report.explanation.sites[0].kind, "native");
+  assert.equal(command(direct, ["--write"]).written, 0);
+  assert.deepEqual(snapshot(direct), original);
+});

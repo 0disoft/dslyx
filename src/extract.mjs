@@ -4,12 +4,12 @@ import { readOptionalFile } from "./check-file.mjs";
 import { join } from "node:path";
 
 import { createGraph, isSource, skip, location, walk, unwrap } from "./modules.mjs";
-function* files(root, dir = "") {
+export function* projectFiles(root, dir = "") {
   const entries = readdirSync(join(root, dir), { withFileTypes: true });
   for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name, "en"))) {
     if (entry.name.startsWith(".")) continue;
     const file = dir ? dir + "/" + entry.name : entry.name;
-    if (entry.isDirectory() && !skip.has(entry.name)) yield* files(root, file);
+    if (entry.isDirectory() && !skip.has(entry.name)) yield* projectFiles(root, file);
     if (entry.isFile() && (/^locale\/[^/]+\.json$/.test(file) || isSource(file))) yield file;
   }
 }
@@ -30,7 +30,7 @@ export function extract(root, observe = undefined) {
     calls = [],
     unknown = [];
   const sources = new Map();
-  for (const file of files(root)) {
+  for (const file of projectFiles(root)) {
     // A regular entry disappearing or becoming a link invalidates this scan.
     const content = readOptionalFile(join(root, file));
     if (content === undefined) throw Error("File changed during check: " + file);

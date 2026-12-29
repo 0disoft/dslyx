@@ -15,7 +15,7 @@ function load(dir, file) {
   return readFileSync(path);
 }
 
-async function planUpdate(dir, changes, replacements) {
+async function planUpdate(dir, changes, replacements, generations) {
   let blocked = false;
   for (const feature of features) {
     const path = recordPath(feature);
@@ -46,6 +46,7 @@ async function planUpdate(dir, changes, replacements) {
     const persistent =
       data?.persistent ??
       (feature === "settings" && !!stat(safePath(dir, "dslyx/vendor/schema.mjs")));
+    generations?.set(feature, { generatedBy: data?.generatedBy ?? null, persistent });
     const outputs = await featureFiles(feature, persistent);
     if (
       data &&
@@ -126,7 +127,10 @@ async function planRestore(dir, id, changes, replacements) {
   }
 }
 
-export async function update(directory, { write = false, restore = "" } = {}) {
+export async function update(directory, { write = false, restore = "", explain = false } = {}) {
+  if (explain && (write || restore))
+    throw Error("--explain is a read-only update preview. Run --write or --restore separately.");
+  const generations = explain ? new Map() : undefined;
   const dir = resolve(directory);
   if (!stat(dir)?.isDirectory() || !stat(safePath(dir, "package.json"))?.isFile())
     throw Error("Expected a project with package.json");
@@ -136,8 +140,14 @@ export async function update(directory, { write = false, restore = "" } = {}) {
   if (restore) {
     await planRestore(dir, restore, changes, replacements);
     blocked = changes.some((c) => c.status === "conflict");
-  } else blocked = await planUpdate(dir, changes, replacements);
-  const result = { dir, version, changes, blocked, written: 0, backup: null };
+  } else blocked = await planUpdate(dir, changes, replacements, generations);
+  const preview = { dir, version, changes, blocked };
+  const result = {
+    ...preview, written: 0, backup: null,
+    ...(generations
+      ? { explanation: (await import("./update-explain.mjs")).explainUpdate(preview, generations) }
+      : {}),
+  };
   if (!write || blocked || !replacements.length) return result;
   const description = json({
     nonce: randomUUID(),

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.30.0 · Private evaluation
+
+- Add a read-only update --explain preview. Compare initial generator and installed module versions with the local target, identify bundled controls and mark direct select sites for manual review. Existing update and restore output stays unchanged.
+
 ## 1.29.0 · Private evaluation
 
 - Export renderSelect and SelectProps from dslyx/react. Existing Field controls use the same native option rendering. Standalone callers retain their draft, focus, inheritance and persistence logic.

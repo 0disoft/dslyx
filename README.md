@@ -10,7 +10,7 @@
 
 A toolkit in development for multilingual settings pages in DeepSeek Harness plugins.
 
-Version 1.29.0 is a private evaluation candidate. See the [changelog](CHANGELOG.md) and check the receipt for the exact archive and environment tested. No public license has been granted for the framework or generated files.
+Version 1.30.0 is a private evaluation candidate. See the [changelog](CHANGELOG.md) and check the receipt for the exact archive and environment tested. No public license has been granted for the framework or generated files.
 
 [API reference](docs/api.md) · [Agent examples](docs/agent-examples.md) · [Support matrix and recovery guide](docs/release.ko.md) · [License review](NOTICE.md)
 
@@ -22,7 +22,7 @@ In an empty project with the trusted archive and Node 26, run the following comm
 
 ```sh
 npm init -y
-npm install --save-dev --ignore-scripts ./dslyx-1.29.0.tgz
+npm install --save-dev --ignore-scripts ./dslyx-1.30.0.tgz
 npm exec --offline -- dslyx create dsh-demo --template settings
 npm exec --offline -- dslyx check dsh-demo
 cd dsh-demo
@@ -104,7 +104,7 @@ Check the reported apply location, existing React binding and bundling steps bef
 
 ## Update generated files
 
-Preview with `node bin/dslyx.mjs update ../dsh-existing`. Add `--write` to replace verified vendor files and save a backup. Keep the feature records in `.dslyx/` with the project. User sources, edited vendor files and untracked legacy files are preserved. Use `update ../dsh-existing --restore BACKUP_ID` to review a restore before adding `--write`. See [ownership, recovery and manual comparison](docs/update.ko.md).
+Use `node bin/dslyx.mjs update ../dsh-existing --explain` to see vendor versions, affected controls and manual select sites without writing files. Replace `--explain` with `--write` to replace verified vendor files and save a backup. Keep the feature records in `.dslyx/` with the project. User sources, edited vendor files and untracked legacy files are preserved. Use `update ../dsh-existing --restore BACKUP_ID` to review a restore before adding `--write`. See [ownership, recovery and manual comparison](docs/update.ko.md).
 
 ## Preview a settings panel
 

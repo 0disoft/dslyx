@@ -67,3 +67,27 @@ git diff --no-index -- ../dsh-example/dslyx "$scratch/dslyx"
 ```
 
 `git diff --no-index`는 차이가 있으면 종료 코드 1을 반환한다. 필요한 변경만 직접 병합한다. 비교본의 생성 기록을 원본에 복사하지 않는다.
+
+## 1.30 · 업데이트 영향 미리보기
+
+```sh
+dslyx update ../dsh-example --explain
+dslyx update ../dsh-example --explain --json
+```
+
+현재 CLI가 만들 파일과 프로젝트를 대조한다. 프로젝트 코드는 실행하지 않는다. 기존 미리보기 결과에만 설명을 추가한다. 적용하려면 --explain을 빼고 --write로 다시 실행한다. --explain과 --write 또는 --restore를 함께 쓰면 쓰기 전에 종료 코드 2로 거부한다. 일반 미리보기와 마찬가지로 차단된 계획은 1, 정상 계획은 0이다.
+
+JSON의 `explanation.target`은 설치된 CLI 버전이다. `modules`의 generatedBy는 기능을 처음 생성한 버전, from은 파일별 마지막 설치 기록이다. 로컬 수정본의 실제 버전은 기록만으로 확정할 수 없다. status는 기존 파일 판정과 같고 action은 아래처럼 읽는다.
+
+|action|의미|
+|---|---|
+|replace|적용 시 관리 파일을 교체한다. 새 번들 사용에는 플러그인 재빌드가 필요하다.|
+|keep|설치된 파일이 대상과 같다. 버전 문자열만 다르면 다시 쓰지 않는다.|
+|manual|로컬 수정, 기록 누락, 파일 유실 등으로 자동 교체하지 않는다.|
+|blocked|파일 자체는 교체 가능하지만 묶음 전체가 차단됐다.|
+
+`controls`는 대상 런타임에 포함된 공통 컨트롤이다. 언어 선택기 LanguagePicker와 영속 설정의 Field(select)를 구분한다. 특정 화면에서 실제로 렌더링되는지까지 증명하지 않는다. 타입 선언과 호스트 스키마는 이 목록이 비어 있다. `nativeOptionColors`가 after-rebuild이면 적용하고 다시 빌드해야 옵션 색상 보호를 사용할 수 있다. in-vendor는 현재 관리 파일에 이미 포함됐다는 뜻이며 unconfirmed는 적용 여부를 수동으로 확인해야 한다.
+
+`sites`에는 JSX select와 문자열 select를 받는 createElement·h 호출 후보, renderSelect 직접 호출의 파일·행·열이 표시된다. 직접 만든 선택기는 vendor 갱신으로 교체되지 않는다. [독립 선택기 도입](pilot-select.ko.md)을 참고한다. 소스와 빌드 산출물이 함께 있으면 양쪽에 위치가 표시될 수 있다. 위치 수는 화면의 선택기 개수가 아니다.
+
+소스 검사는 기존 추출기의 JS·TS 범위를 따른다. 숨김 경로, 링크, 의존성, vendor, 테스트, dist·lib·build 등은 제외한다. 2 MiB를 넘거나 읽기·구문 분석이 실패한 파일은 incomplete에 남긴다. 디렉터리 순회가 중단되면 점(.)으로 표시한다. 별칭, 동적 태그, 사용자 정의 렌더러와 화면 연결은 직접 확인한다. 사이트가 없다는 결과만으로 보호 적용을 판단하지 않는다.

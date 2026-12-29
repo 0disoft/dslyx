@@ -1,4 +1,4 @@
-# dslyx API · 1.29.0
+# dslyx API · 1.30.0
 
 [Repeatable settings](rows.ko.md) are opt-in. Add a category with `repeat: {rows: "rulesById", order: "ruleOrder"}` for staged editing with stable row keys. Existing 1.0 projects need no changes. Use `editor.target(columnId, rowKey)` for repeated cells. A row removal and a field reset have distinct storage operations.
 
@@ -23,7 +23,7 @@ ES modules, Node 26 for the CLI. Browser modules use the React instance supplied
 |`dslyx compat <dir> [--host executable] [--run --trust-build] [--timeout ms] [--json]`|Compare static contracts. Repeat --host for multiple versions. Explicit execution runs trusted code in temporary profiles. [Compatibility reports](compat.ko.md).|
 |`dslyx inspect [dir] --json`|Trace local ESM imports, slot registrations and translation definitions. Review unresolved references even on exit 0. [Report fields and limits](inspect.ko.md).|
 |`dslyx doctor [dir]`|Inspect settings wiring and distinguish demo controls from verified static connections.|
-|`dslyx update [dir] [--restore ID]`|Preview a vendor update or restoration. Pass `--write` to apply it with a backup. A partial update of an unverifiable persistent vendor set is blocked with exit 1.|
+|`dslyx update [dir] [--restore ID]`|Preview a vendor update or restoration. Use [`--explain`](update.ko.md) alone or with `--json` for read-only module and select impact. Pass `--write` to apply it with a backup. A partial update of an unverifiable persistent vendor set is blocked with exit 1.|
 |`dslyx check [dir] --playground [--locale en]`|Run trusted code in a local preview and correlate lookups with static results. Exit status follows the static findings.|
 |`dslyx visual [dir] [--full]`|Check a trusted settings project. Replay with `--case ID` or save failure evidence with `--out dir`.|
 |`dslyx dev [entry.jsx or project directory] --port 5173`|Start the loopback Playground. Open a trusted JSX component or [select a template or generated project screen](playground.ko.md). Stop with Ctrl+C.|

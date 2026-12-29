@@ -8,7 +8,7 @@ const usage =
   "Usage: dslyx check [directory] [--json] [--playground [--locale en]] | dslyx dev [entry.jsx|project-directory] [--port 5173] [--experimental-fields | --generate]\n" +
   "  dslyx verify <directory> [--strict-surfaces] [--baseline report.json] [--previous path] [--replay case.json] [--host executable --run --trust-build [--timeout ms]] [--json]\n" +
   "  dslyx visual [directory] [--full | --case ID] [--out directory] [--json]\n" +
-  "  dslyx update [directory] [--restore ID] [--write] [--json]\n" +
+  "  dslyx update [directory] [--explain | [--restore ID] [--write]] [--json]\n" +
   "  dslyx replay <case.json> [--json] | dslyx replay --fingerprint <definition.mjs> [--json]\n" +
   "  dslyx schema diff <old> <new> [--json]\n" +
   "  dslyx compat <directory> [--host executable] [--run --trust-build] [--timeout ms] [--json]\n" +
@@ -91,6 +91,7 @@ try {
         json: { type: "boolean" },
         write: { type: "boolean" },
         restore: { type: "string" },
+        explain: { type: "boolean" },
       },
     });
     if (positionals.length > 1 || values.restore === "") throw Error(usage);
@@ -108,6 +109,10 @@ try {
         console.log(
           "No ownership record for some files. Generate a separate reference project and compare manually.",
         );
+      if (result.explanation) {
+        const { formatExplanation } = await import("../src/update-explain.mjs");
+        console.log(formatExplanation(result.explanation));
+      }
       if (result.backup)
         console.log(
           "Preview restore: dslyx update",
