@@ -30,12 +30,33 @@ try {
   await page.getByText("변경 없음 · 0 B").waitFor();
   await input("필드 검색").fill("limit");
   await page.locator(".row").click();
+  const impact = page.getByRole("region", { name: "저장 영향" });
+  await input("기본값").fill("20");
+  await input("최댓값").fill("20");
+  await impact.getByText("저장값 확인 1건").waitFor();
+  await impact.getByText("상속값 변경 1건").waitFor();
+  await button("패치 검토").click();
+  await page.locator("footer:focus").waitFor();
+  for (const width of [1100, 360]) {
+    await page.setViewportSize({ width, height: 830 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await impact.screenshot({ path: out + "/impact-" + width + ".png" });
+  }
+  await page.setViewportSize({ width: 1100, height: 830 });
+  await input("필드 검색").fill("mode");
+  await page.locator(".row").click();
+  await button("limit 필드로 이동 · 저장값 확인").click();
+  assert.equal(await input("필드 검색").inputValue(), "");
+  assert.equal(await input("기본값").inputValue(), "20");
+  await input("최댓값").fill("100");
   await input("기본값").fill("35");
   await page.locator("pre").waitFor();
+  assert.equal(await impact.locator('[data-risk="high"]').count(), 0);
   assert.equal(await page.locator(".delta strong").textContent(), "35");
   await button("이 필드 복원").click();
   await page.getByText("변경 없음 · 0 B").waitFor();
   assert.equal(await input("기본값").inputValue(), "10");
+  assert.equal(await impact.count(), 0);
   await page.locator(".group").first().click();
   await button("+ number").click();
   await page.locator(".group").last().click();
@@ -67,6 +88,8 @@ try {
   writeFileSync(file, original + "\n");
   await button("패치 다운로드").click();
   await page.getByText(/원본이 변경/).waitFor();
+  assert.equal(await impact.count(), 0);
+  assert.ok(await button("패치 다운로드").isDisabled());
   writeFileSync(file, original);
   const run = (cmd, ...args) =>
     execFileSync(cmd, args, { cwd: entry, timeout: 120000, stdio: "inherit" });

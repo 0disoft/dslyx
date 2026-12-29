@@ -63,7 +63,73 @@ function display(value) {
   if (Array.isArray(value)) return value.map((o) => o.value + " · " + o.label).join(", ");
   return value === "" ? "빈 문자열" : String(value);
 }
-function Comparison({ before, field, restore }) {
+const risks = {
+  high: "저장값 확인",
+  inherited: "상속값 변경",
+  compatible: "호환 변경",
+  display: "표시 변경",
+};
+const descriptions = {
+  "range-narrowed": "숫자 조건이 바뀌어 기존 값이 허용 범위를 벗어날 수 있습니다.",
+  "range-widened": "허용하는 숫자 범위가 넓어집니다.",
+  "length-narrowed": "기존 문구가 새 길이 제한을 초과할 수 있습니다.",
+  "length-widened": "더 긴 문구를 입력할 수 있습니다.",
+  "text-required": "기존에 비워 둔 값은 새 필수 입력 조건을 충족하지 못합니다.",
+  "text-optional": "값을 비워 둘 수 있습니다.",
+  "options-removed": "사라진 선택값을 저장한 경우 대체할 값을 확인하세요.",
+  "options-added": "새로 사용할 수 있는 선택값이 있습니다.",
+  "option-presentation": "선택지의 이름이나 순서가 바뀝니다.",
+  "default-changed": "상속한 값만 새 기본값으로 바뀝니다.",
+  "field-added": "새 필드에 기본값이 적용됩니다.",
+  "field-presentation": "필드의 표시 정보가 바뀝니다.",
+  "layout-changed": "화면의 필드 배치가 바뀝니다.",
+};
+
+function Impact({ impact, groups, choose }) {
+  const positions = new Map();
+  groups.forEach((group, a) =>
+    group.items.forEach(({ field }, b) => positions.set(field.id, [a, b])),
+  );
+  return (
+    <section className="impact" aria-label="저장 영향">
+      <div className="tools">
+        <h2>저장 영향</h2>
+        <small>설정 정의만 비교합니다. 실제 사용자 저장값은 조회하지 않습니다.</small>
+      </div>
+      {Object.entries(risks).map(
+        ([risk, title]) =>
+          impact.counts[risk] > 0 && (
+            <div className="impact-group" key={risk} data-risk={risk}>
+              <h3>
+                {title} {impact.counts[risk]}건
+              </h3>
+              <ul>
+                {impact.changes
+                  .filter((row) => row.risk === risk)
+                  .map(({ code, id }, index) => (
+                    <li key={index}>
+                      {positions.has(id) && (
+                        <button
+                          onClick={() => choose(...positions.get(id))}
+                          aria-label={id + " 필드로 이동 · " + title}
+                        >
+                          {id}
+                        </button>
+                      )}
+                      <span>{descriptions[code] ?? code}</span>
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          ),
+      )}
+      {!impact.changes.length && <p>저장 규칙과 표시 정보의 차이가 없습니다.</p>}
+    </section>
+  );
+}
+
+function Comparison({ before, field, restore, impact }) {
+  const effects = impact?.changes.filter((row) => row.id === field.id);
   return (
     <section className="comparison">
       <div className="tools">
@@ -98,13 +164,21 @@ function Comparison({ before, field, restore }) {
             ))}
         </tbody>
       </table>
-      <p>
-        {!before
-          ? "새 필드는 원본에 없습니다."
-          : same(before, field)
-            ? "원본과 같은 값입니다."
-            : "기본값과 제약 변경이 기존 설정에 미칠 영향을 확인하세요."}
-      </p>
+      {effects?.length ? (
+        effects.map(({ risk, code }) => (
+          <p key={code} data-risk={risk}>
+            <b>{risks[risk]}</b> · {descriptions[code] ?? code}
+          </p>
+        ))
+      ) : (
+        <p>
+          {!before
+            ? "새 필드는 원본에 없습니다."
+            : same(before, field)
+              ? "원본과 같은 값입니다."
+              : "기본값과 제약 변경이 기존 설정에 미칠 영향을 확인하세요."}
+        </p>
+      )}
     </section>
   );
 }
@@ -133,6 +207,7 @@ function Editor({ model }) {
     requestAnimationFrame(() => form.current?.focus());
   }
   const patch = result.groups === groups ? result.patch : "";
+  const impact = patch && result.impact;
   const draft = { groups, hash: model.hash };
   useEffect(() => {
     let active = true;
@@ -210,11 +285,17 @@ function Editor({ model }) {
       </label>
     );
   }
-  async function download() {
+  async function confirmPatch(download) {
     wait(true);
     try {
       const data = await request(draft);
-      if (data.patch !== patch) throw Error("패치가 달라졌습니다. 새로고침하세요.");
+      if (data.patch !== patch || !same(data.impact, impact))
+        throw Error("패치 또는 저장 영향이 달라졌습니다. 새로고침 후 다시 확인하세요.");
+      if (!download) {
+        review.current.focus();
+        review.current.scrollIntoView({ block: "start" });
+        return;
+      }
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([patch], { type: "text/plain" }));
       a.download = "dslyx-fields.patch";
@@ -226,6 +307,27 @@ function Editor({ model }) {
       wait(false);
     }
   }
+  useEffect(() => {
+    if (!patch || busy) return;
+    let controller;
+    function recheck() {
+      controller?.abort();
+      controller = new AbortController();
+      const { signal } = controller;
+      request(draft, signal)
+        .then((data) => {
+          if (!signal.aborted) show({ ...data, groups });
+        })
+        .catch((e) => {
+          if (!signal.aborted) show({ error: e.message, groups });
+        });
+    }
+    window.addEventListener("focus", recheck);
+    return () => {
+      window.removeEventListener("focus", recheck);
+      controller?.abort();
+    };
+  }, [groups, model, patch, busy]);
   const error = result.groups === groups && result.error;
   let target;
   if (error)
@@ -262,10 +364,15 @@ function Editor({ model }) {
           >
             변경 취소
           </button>
-          <button onClick={() => (alert.current ?? review.current).focus()}>
+          <button
+            disabled={busy}
+            onClick={() =>
+              patch ? confirmPatch(false) : (alert.current ?? review.current).focus()
+            }
+          >
             {error ? "오류 확인" : "패치 검토"}
           </button>
-          <button className="primary" disabled={!patch || busy} onClick={download}>
+          <button className="primary" disabled={!patch || busy} onClick={() => confirmPatch(true)}>
             패치 다운로드
           </button>
         </div>
@@ -279,7 +386,10 @@ function Editor({ model }) {
             {result.groups !== groups
               ? "검사 중…"
               : patch
-                ? "패치 " + new TextEncoder().encode(patch).length + " B"
+                ? (impact?.counts.high ? "저장값 확인 " + impact.counts.high + "건 · " : "") +
+                  "패치 " +
+                  new TextEncoder().encode(patch).length +
+                  " B"
                 : "변경 없음 · 0 B"}
           </span>
         )}
@@ -513,12 +623,29 @@ function Editor({ model }) {
             <Comparison
               field={field}
               before={before}
+              impact={impact || undefined}
               restore={() => edit((list) => (list[i].field = structuredClone(before)))}
             />
           )}
         </div>
       </fieldset>
       <footer ref={review} tabIndex={-1} aria-label="변경 패치">
+        {impact && (
+          <Impact
+            impact={impact}
+            groups={groups}
+            choose={(a, b) => {
+              search("");
+              choose(a, b);
+            }}
+          />
+        )}
+        {patch && !impact && (
+          <p role="alert">
+            저장 영향을 판정하지 못했습니다. 패치 적용 전 원본과 변경된 정의를 dslyx schema diff로
+            비교하세요.
+          </p>
+        )}
         <h3>
           변경 패치 <code>dslyx/definition.mjs</code>
         </h3>

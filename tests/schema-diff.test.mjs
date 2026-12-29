@@ -331,3 +331,42 @@ test("a populated hostOnly object needs review without masking a known constrain
   assert.ok(report.review.some((r) => r.code === "host-only"));
   assert.ok(report.changes.some((r) => r.code === "range-narrowed"));
 });
+
+test("CLI preserves both storage risk and inheritance changes on the same field", (t) => {
+  const dir = root(t);
+  const before = join(dir, "before.mjs");
+  const after = join(dir, "after.mjs");
+  const source = readFileSync("templates/definition.mjs", "utf8");
+  writeFileSync(before, source);
+  writeFileSync(after, source.replace("max: 100", "max: 20").replace("default: 10", "default: 20"));
+  const cli = spawnSync(
+    process.execPath,
+    ["bin/dslyx.mjs", "schema", "diff", before, after, "--json"],
+    { encoding: "utf8" },
+  );
+  assert.equal(cli.status, 1, cli.stderr);
+  const addr = { id: "limit", key: "limit", path: ["limit"] };
+  assert.deepEqual(JSON.parse(cli.stdout), {
+    status: "high",
+    counts: { high: 1, inherited: 1, compatible: 0, display: 0, review: 0 },
+    changes: [
+      {
+        risk: "high",
+        code: "range-narrowed",
+        before: addr,
+        after: addr,
+        from: { min: 1, max: 100, integer: true },
+        to: { min: 1, max: 20, integer: true },
+      },
+      {
+        risk: "inherited",
+        code: "default-changed",
+        before: addr,
+        after: addr,
+        explicit: "unchanged-by-default",
+        inherited: "uses-new-default",
+      },
+    ],
+    review: [],
+  });
+});

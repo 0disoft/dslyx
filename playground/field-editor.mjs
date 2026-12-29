@@ -6,6 +6,7 @@ import { safePath } from "../src/project-files.mjs";
 import { readOptionalFile } from "../src/check-file.mjs";
 import { digest } from "../src/ownership.mjs";
 import { unwrap, createGraph, walk, mutationRoot } from "../src/modules.mjs";
+import { compareSchemas } from "../src/schema-diff.mjs";
 import { readSchema } from "../src/schema-source.mjs";
 import { common } from "../src/messages.mjs";
 import { createConfig } from "../src/schema.mjs";
@@ -87,7 +88,7 @@ function inspect(root, hash = undefined) {
   const source = snapshot(root);
   if (hash !== undefined)
     check(hash === source.hash, "원본이 변경되었습니다. 새로고침 후 다시 편집하세요.");
-  const schema = readSchema(safePath(root, file));
+  const schema = readSchema(safePath(root, file), source.text);
   check(!schema.partial && !schema.review.length);
   const tree = declaration(file, source.text, "categories");
   literal(tree);
@@ -120,6 +121,7 @@ function inspect(root, hash = undefined) {
   }));
   return {
     source,
+    schema,
     tree,
     categories,
     custom,
@@ -175,9 +177,13 @@ const limits = {
   select: ["options"],
   toggle: [],
 };
-export function fieldPatch(root, { hash, groups }) {
+export function fieldPatch(root, draft) {
+  return previewFields(root, draft).patch;
+}
+
+export function previewFields(root, { hash, groups }) {
   check(typeof hash === "string");
-  const { model, tree, categories, source, custom, reserved } = inspect(root, hash);
+  const { model, tree, categories, source, schema, custom, reserved } = inspect(root, hash);
   check(Array.isArray(groups) && groups.length === categories.length);
   const edits = [];
   categories.forEach((category, g) => {
@@ -252,9 +258,31 @@ export function fieldPatch(root, { hash, groups }) {
   // Runs validateCategories and validates every default with the shared host rules.
   createConfig(z, categories);
   const result = replace(source.text, edits);
-  if (result === source.text) return "";
+  if (result === source.text) return { patch: "", impact: null };
   literal(declaration(file, result, "categories"));
-  return createTwoFilesPatch("a/" + file, "b/" + file, source.text, result, "", "");
+  const next = readSchema(safePath(root, file), result);
+  check(!next.partial && !next.review.length);
+  const patch = createTwoFilesPatch("a/" + file, "b/" + file, source.text, result, "", "");
+  check(snapshot(root).hash === hash, "원본이 변경되었습니다. 새로고침 후 다시 편집하세요.");
+  let report;
+  try {
+    report = compareSchemas(schema, next);
+  } catch {
+    // Only the optional comparison may fail open. Parsing and locks ran above.
+    return { patch, impact: null };
+  }
+  const { status, counts, changes } = report;
+  // Keep paths, option values and other schema details out of the extra summary.
+  const impact = {
+    status,
+    counts,
+    changes: changes.map(({ risk, code, after, before }) => ({
+      risk,
+      code,
+      id: after?.id ?? before?.id ?? null,
+    })),
+  };
+  return { patch, impact };
 }
 
 export async function respondFields(root, req, res) {
@@ -269,7 +297,7 @@ export async function respondFields(root, req, res) {
       chunks.push(part);
     }
     const draft = JSON.parse(Buffer.concat(chunks).toString());
-    res.end(JSON.stringify({ patch: fieldPatch(root, draft) }));
+    res.end(JSON.stringify(previewFields(root, draft)));
   } catch (error) {
     res.writeHead(400).end(JSON.stringify({ error: error.message }));
   }

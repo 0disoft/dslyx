@@ -72,8 +72,10 @@ function constraints(a, b, emit) {
   }
 }
 export function schemaDiff(before, after) {
-  const old = readSchema(before),
-    next = readSchema(after);
+  return compareSchemas(readSchema(before), readSchema(after));
+}
+
+export function compareSchemas(old, next) {
   const review = [
     ...old.review.map((r) => ({ ...r, side: "old" })),
     ...next.review.map((r) => ({ ...r, side: "new" })),

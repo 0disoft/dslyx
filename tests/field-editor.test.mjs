@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 import { request } from "node:http";
 import { once } from "node:events";
@@ -173,4 +174,54 @@ test("shutdown cancels a field patch with an unfinished body", { timeout: 15000 
   for (const cause of socketErrors) assert.equal(cause.code, "ECONNRESET");
   assert.equal(error.code, "ECONNRESET");
   assert.equal(readFileSync(file, "utf8"), text);
+});
+
+test("preview matches the CLI on the applied patch and discards stale impact", async (t) => {
+  const { root, file, text } = await fixture(t);
+  const server = await serve({ entry: root, fields: true, port: 0 });
+  t.after(() => server.close());
+  const url = server.url + "fields.json";
+  const draft = await (await fetch(url)).json();
+  const post = () =>
+    fetch(url, {
+      method: "POST",
+      headers: { origin: new URL(url).origin, "content-type": "application/json" },
+      body: JSON.stringify(draft),
+    });
+  assert.deepEqual(await (await post()).json(), { patch: "", impact: null });
+  const limit = draft.groups[1].items[0].field;
+  limit.max = 20;
+  limit.default = 20;
+  draft.groups[0].items[0].field.label = "settings.limit";
+  draft.groups[0].items[1].field.options[1].value = "private-choice";
+  const response = await post();
+  assert.equal(response.status, 200);
+  const { patch, impact } = await response.json();
+  assert.equal(readFileSync(file, "utf8"), text);
+  assert.ok(!JSON.stringify(impact).includes("private-choice"));
+  const after = join(root, "after.mjs");
+  writeFileSync(after, applyPatch(text, patch));
+  const cli = spawnSync(
+    process.execPath,
+    ["bin/dslyx.mjs", "schema", "diff", file, after, "--json"],
+    { encoding: "utf8" },
+  );
+  assert.equal(cli.status, 1, cli.stderr);
+  const report = JSON.parse(cli.stdout);
+  assert.deepEqual(impact.counts, { high: 2, inherited: 1, compatible: 1, display: 1, review: 0 });
+  assert.deepEqual(impact, {
+    status: report.status,
+    counts: report.counts,
+    changes: report.changes.map((change) => ({
+      risk: change.risk,
+      code: change.code,
+      id: change.after.id,
+    })),
+  });
+  writeFileSync(file, text + "\n");
+  const stale = await post();
+  assert.equal(stale.status, 400);
+  const body = await stale.json();
+  assert.deepEqual(Object.keys(body), ["error"]);
+  assert.match(body.error, /원본이 변경/);
 });

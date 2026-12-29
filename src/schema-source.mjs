@@ -5,11 +5,7 @@ import { createGraph, location, walk, mutationRoot } from "./modules.mjs";
 import { readOptionalFile } from "./check-file.mjs";
 import { safePath } from "./project-files.mjs";
 import { wiring } from "./doctor.mjs";
-import {
-  validateCategories,
-  validateCategoryBindings,
-  validateFieldFlags,
-} from "./categories.mjs";
+import { validateCategories, validateCategoryBindings, validateFieldFlags } from "./categories.mjs";
 import { validate } from "./fields.mjs";
 
 const dynamic = Symbol("dynamic");
@@ -20,11 +16,14 @@ function incomplete(value) {
   );
 }
 
-function reader(root, review) {
+function reader(root, review, definitionFile, definitionText) {
   const cache = new Map();
   function load(file) {
     if (cache.has(file)) return cache.get(file);
-    const text = readOptionalFile(safePath(root, file));
+    const text =
+      file === definitionFile && definitionText !== undefined
+        ? definitionText
+        : readOptionalFile(safePath(root, file));
     if (text === undefined) return;
     const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
     if (source["parseDiagnostics"].length) throw Error("Invalid syntax in " + file);
@@ -109,13 +108,13 @@ function reader(root, review) {
   return { load, graph, exported, hostOnly, mutated };
 }
 
-export function readSchema(input) {
+export function readSchema(input, definitionText = undefined) {
   const path = resolve(input);
   const project = lstatSync(path).isDirectory();
   const root = project ? path : dirname(path);
   const file = project ? "dslyx/definition.mjs" : basename(path);
   const review = [];
-  const { load, exported, graph, hostOnly, mutated } = reader(root, review);
+  const { load, exported, graph, hostOnly, mutated } = reader(root, review, file, definitionText);
   const source = load(file);
   if (!source) throw Error("Expected a regular schema definition: " + file);
   const categories = exported(source, "categories");

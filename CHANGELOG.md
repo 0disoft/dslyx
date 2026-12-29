@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.34.0 · Private evaluation
+
+- Preview the storage impact of a field patch with the same static comparison as `dslyx schema diff`. Follow a finding to its field and recheck the source before downloading. No project code runs and no user profiles are read.
+
 ## 1.33.0 · Private evaluation
 
 - Bind browser, adoption and desktop checks to one frozen candidate. Report technical readiness, default adoption and publication separately. Missing or mismatched evidence keeps the decision on hold.
