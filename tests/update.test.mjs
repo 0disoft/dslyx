@@ -409,3 +409,25 @@ test("a partial restore backs up only the outstanding changes and can itself be 
   assert.equal(undo.written, 2);
   for (const [file, bytes] of partial) if (bytes) assert.deepEqual(read(dir, file), bytes);
 });
+
+test("restore validates vendor paths without loading the bundler", async (t) => {
+  const dir = await earlier(t);
+  const before = snapshot(dir);
+  const { backup } = await update(dir, { write: true });
+  const guard = `
+    import { registerHooks } from "node:module";
+    registerHooks({
+      resolve(specifier, context, next) {
+        if (specifier === "esbuild") throw Error("Restore must not rebuild vendor bundles");
+        return next(specifier, context);
+      },
+    });
+  `;
+  const result = spawnSync(process.execPath, [
+    "--import", "data:text/javascript," + encodeURIComponent(guard),
+    "bin/dslyx.mjs", "update", dir, "--restore", backup, "--write", "--json",
+  ], { encoding: "utf8" });
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.equal(JSON.parse(result.stdout).written, 3);
+  for (const [file, bytes] of before) if (bytes) assert.deepEqual(read(dir, file), bytes);
+});

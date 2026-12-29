@@ -1,4 +1,4 @@
-import { features } from "./features.mjs";
+import { features, vendorPaths } from "./features.mjs";
 import { parseProjectJson } from "./check-file.mjs";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -102,7 +102,7 @@ async function planUpdate(dir, changes, replacements, generations) {
   return blocked;
 }
 
-async function planRestore(dir, id, changes, replacements) {
+function planRestore(dir, id, changes, replacements) {
   if (!isDigest(id)) throw Error("Expected a backup ID");
   const base = ".dslyx/backups/" + id + "/";
   const plan = load(dir, base + "plan.json");
@@ -111,7 +111,7 @@ async function planRestore(dir, id, changes, replacements) {
   const { rows } = parseProjectJson(plan.toString(), base + "plan.json");
   const allowed = new Set(features.map(recordPath));
   for (const feature of features) {
-    for (const file of Object.keys(await featureFiles(feature, feature === "settings")))
+    for (const file of Object.values(vendorPaths(feature, feature === "settings")))
       if (owner(file) === "vendor") allowed.add(file);
   }
   if (!Array.isArray(rows) || !rows.length) throw Error("Invalid backup");
@@ -139,7 +139,7 @@ export async function update(directory, { write = false, restore = "", explain =
     replacements = [];
   let blocked;
   if (restore) {
-    await planRestore(dir, restore, changes, replacements);
+    planRestore(dir, restore, changes, replacements);
     blocked = changes.some((c) => c.status === "conflict");
   } else blocked = await planUpdate(dir, changes, replacements, generations);
   const preview = { dir, version, changes, blocked };

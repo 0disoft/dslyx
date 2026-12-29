@@ -1,4 +1,4 @@
-import { layouts, features } from "./features.mjs";
+import { layouts, features, vendorPaths } from "./features.mjs";
 import { recordPath, record } from "./ownership.mjs";
 import { common } from "./messages.mjs";
 import { clientSource } from "../templates/client.mjs";
@@ -86,10 +86,11 @@ export async function featureFiles(feature, persistent) {
     write: false,
     minify: true,
   });
-  const files = { ["dslyx/vendor/" + feature + ".mjs"]: result.outputFiles[0].text };
+  const paths = vendorPaths(feature, persistent);
+  const files = { [paths.runtime]: result.outputFiles[0].text };
   if (persistent) {
     files["dslyx/definition.mjs"] = template("definition");
-    files["dslyx/vendor/contract.d.mts"] = readFileSync(
+    files[paths.contract] = readFileSync(
       join(root, "templates/contract.d.mts"),
       "utf8",
     ).replace(
@@ -106,10 +107,10 @@ export async function featureFiles(feature, persistent) {
       write: false,
       minify: true,
     });
-    files["dslyx/vendor/schema.mjs"] = schema.outputFiles[0].text;
+    files[paths.schema] = schema.outputFiles[0].text;
   }
   if (feature === "language") {
-    files["dslyx/vendor/language.d.mts"] =
+    files[paths.language] =
       `export function language(ctx: unknown, React: unknown, id: string, messages?: Record<string, Record<string, string>>): {
   store: { t(key: string): string; setLanguage(locale: string): void };
   LanguagePicker: (props: { store: unknown; label?: string }) => import("react").ReactElement;
