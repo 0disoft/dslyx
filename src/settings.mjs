@@ -1,3 +1,4 @@
+import { callbackState } from "./callback-state.mjs";
 import { rowPresent } from "./bindings.mjs";
 import { lastSave } from "./restore.mjs";
 import { planReview } from "./conflicts.mjs";
@@ -15,33 +16,18 @@ function ready(view) {
 export function flatCallbackForm(initial, write) {
   if (!ready(initial) || typeof write !== "function")
     throw TypeError("Expected a ready snapshot and write callback");
-  let view = initial;
-  const listeners = new Set();
-  function accept(next) {
+  const state = callbackState(initial, (next) => {
     if (!ready(next)) throw TypeError("Expected a ready snapshot");
-    if (next.revision <= view.revision) return false;
-    view = next;
-    for (const listener of listeners) listener();
-    return true;
-  }
+  });
   return {
-    accept,
-    getSnapshot: () => view,
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
+    ...state.snapshots,
     async mutate(operations, expectedRevision) {
       if (operations.some((op) => op.path.length !== 1))
         throw Error("Flat callback requires one literal path segment");
-      if (!view.writable || expectedRevision !== view.revision) return false;
+      if (!state.canWrite(expectedRevision)) return false;
       const result = await write(structuredClone(operations), expectedRevision);
-      if (result.snapshot) accept(result.snapshot);
-      return (
-        result.ok === true &&
-        result.snapshot?.revision === view.revision &&
-        view.revision > expectedRevision
-      );
+      if (result.snapshot) state.snapshots.accept(result.snapshot);
+      return result.ok === true && state.confirms(result.snapshot, expectedRevision);
     },
   };
 }

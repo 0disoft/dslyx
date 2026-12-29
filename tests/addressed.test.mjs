@@ -403,3 +403,37 @@ test("lost acknowledgement and failed reload require review after reconnect", as
   assert.equal(editor.read(target), 42);
   assert.equal(writes, 1);
 });
+
+for (const flat of [false, true]) {
+  test((flat ? "flat" : "addressed") + " callback keeps the newest revision on late success", async () => {
+    const gate = Promise.withResolvers();
+    let writes = 0;
+    const write = () => {
+      writes++;
+      return gate.promise;
+    };
+    const form = flat ? flatCallbackForm(initial, write) : callbackForm("store", initial, write);
+    const revisions = [];
+    const unsubscribe = form.subscribe(() => revisions.push(form.getSnapshot().revision));
+    const op = { op: "set", path: ["a.b"], value: 42 };
+    const target = { namespace: "store", key: "literal" };
+    const save = (revision) =>
+      flat
+        ? form.mutate([op], revision)
+        : form.commit({ revision, operations: [{ ...op, target }] });
+    const pending = save(1);
+    const latest = { ...initial, revision: 3, value: { ...base, "a.b": 99 }, user: { "a.b": 99 } };
+    assert.equal(form.accept(latest), true);
+    const snapshot = { ...initial, revision: 2, value: { ...base, "a.b": 42 }, user: { "a.b": 42 } };
+    gate.resolve(flat ? { ok: true, snapshot } : { outcome: "applied", snapshot });
+    assert.equal(await pending, flat ? false : "unknown");
+    assert.equal(form.getSnapshot(), latest);
+    assert.equal(form.accept({ ...latest }), false);
+    assert.equal(await save(2), flat ? false : "refused");
+    unsubscribe();
+    assert.equal(form.accept({ ...latest, revision: 4, writable: false }), true);
+    assert.equal(await save(4), flat ? false : "refused");
+    assert.deepEqual(revisions, [3]);
+    assert.equal(writes, 1);
+  });
+}

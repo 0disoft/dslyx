@@ -1,3 +1,4 @@
+import { callbackState } from "./callback-state.mjs";
 import { rowBindings, validateGroups } from "./rows.mjs";
 import { rowPresent, bindings, identity, project } from "./bindings.mjs";
 
@@ -24,42 +25,26 @@ export function hostForm(namespace, form) {
 }
 
 export function callbackForm(namespace, initial, write) {
-  let view = initial;
-  const listeners = new Set();
   function check(next) {
     if (next?.status !== "ready" || !Number.isSafeInteger(next.revision) || !next.value)
       throw Error("Expected a ready snapshot");
   }
   check(initial);
   if (typeof write !== "function") throw TypeError("Expected a write callback");
-  function accept(next) {
-    check(next);
-    if (next.revision <= view.revision) return false;
-    view = next;
-    for (const fn of listeners) fn();
-    return true;
-  }
+  const state = callbackState(initial, check);
   return {
     namespace: scope(namespace),
-    accept,
-    getSnapshot: () => view,
-    subscribe(fn) {
-      listeners.add(fn);
-      return () => listeners.delete(fn);
-    },
+    ...state.snapshots,
     async commit(request) {
       if (
-        !view.writable ||
-        view.revision !== request.revision ||
+        !state.canWrite(request.revision) ||
         request.operations.some((op) => op.target.namespace !== namespace)
       )
         return "refused";
       const result = await write(structuredClone(request));
-      if (result.snapshot) accept(result.snapshot);
+      if (result.snapshot) state.snapshots.accept(result.snapshot);
       if (result.outcome === "refused") return "refused";
-      return result.outcome === "applied" &&
-        result.snapshot?.revision === view.revision &&
-        view.revision > request.revision
+      return result.outcome === "applied" && state.confirms(result.snapshot, request.revision)
         ? "applied"
         : "unknown";
     },
