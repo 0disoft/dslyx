@@ -4,6 +4,7 @@ import ts from "typescript";
 import { safePath, writeChanges } from "./scaffold.mjs";
 import { digest, isDigest, version } from "./ownership.mjs";
 import { connectionGuide } from "./generate-guide.mjs";
+import { connectionChanges, receipt } from "./connection.mjs";
 import { wiring } from "./doctor.mjs";
 
 const names = new Map([
@@ -237,10 +238,25 @@ function commit(dir, changes, files) {
   rmdirSync(temp);
 }
 
-export function generate(directory, { write = false, rollback = false } = {}) {
+export function generate(
+  directory,
+  { write = false, rollback = false, connect = false, apply = undefined } = {},
+) {
+  if ((connect && write) || (apply !== undefined && (!connect || !isDigest(apply))))
+    throw Error(
+      "Use --connect [--rollback] to preview, then repeat with --apply <reviewed SHA-256>. Do not use --write.",
+    );
   const dir = resolve(directory);
   if (!stat(dir)?.isDirectory()) throw Error("Expected a project directory");
-  if (!rollback && JSON.parse(read(dir, "package.json") ?? "{}")?.dslyx?.surfaces !== true)
+  const saved = connect || rollback ? read(dir, receipt) : undefined;
+  if (rollback && saved !== undefined && !connect)
+    throw Error("Preview --connect --rollback before removing managed connections.");
+  if (saved === "") throw Error("Empty connection receipt.");
+  if (
+    !connect &&
+    !rollback &&
+    JSON.parse(read(dir, "package.json") ?? "{}")?.dslyx?.surfaces !== true
+  )
     throw Error("Opt in with dslyx.surfaces = true in package.json before generating");
   const prior = read(dir, record);
   const data = prior === undefined ? null : JSON.parse(prior);
@@ -253,11 +269,10 @@ export function generate(directory, { write = false, rollback = false } = {}) {
       !outputs.every((f) => isDigest(data.files[f])))
   )
     throw Error("Invalid surface ownership record: " + record);
-  const project = rollback ? null : wiring(dir);
+  const project = rollback && !connect ? null : wiring(dir);
   const { entry, info, pkg } = project ?? { entry: null, info: null, pkg: null };
-  const next = project
-    ? connectionGuide(project)
-    : ["Remove the mountSurfaces call and import from your client."];
+  const guide = project && connectionGuide(project);
+  const next = guide?.next ?? ["Remove the mountSurfaces call and import from your client."];
   const surfaces = rollback ? [] : discover(dir, info?.registrations ?? []);
   const files = rollback ? {} : render(surfaces);
   const changes = [...outputs, record].map((file) => {
@@ -279,6 +294,69 @@ export function generate(directory, { write = false, rollback = false } = {}) {
     return { file, status, expected };
   });
   const blocked = changes.some((c) => c.status === "conflict");
+  if (connect) {
+    const created = changes.every((c) => c.status === "create");
+    const ready = !!saved || created || changes.every((c) => c.status === "unchanged");
+    const plan =
+      !blocked &&
+      ready &&
+      connectionChanges(project, guide.site, surfaces, saved, rollback, created);
+    if (!plan) {
+      if (apply) throw Error("No matching connection plan. Preview again.");
+      const reason = rollback
+        ? "No removable connection."
+        : "Manual review required. Check the build, slots, entry and generated outputs.";
+      return {
+        dir,
+        entry,
+        surfaces,
+        changes: [],
+        blocked: true,
+        written: 0,
+        patches: [],
+        next: [reason, ...(rollback ? [] : next)],
+      };
+    }
+    if (rollback && !plan.created) changes.length = 0;
+    changes.push(...plan.changes);
+    Object.assign(files, plan.files);
+    const pending = changes.filter((c) => ["create", "replace", "remove"].includes(c.status));
+    const token = pending.length
+      ? digest(
+          JSON.stringify({
+            dir,
+            rollback,
+            changes,
+            files,
+            views: surfaces.map((s) => digest(read(dir, s.file))),
+            build: plan.build,
+            data: plan.data,
+          }),
+        )
+      : null;
+    if (apply && token !== apply)
+      throw Error("Connection plan changed. Preview again before applying.");
+    if (apply) commit(dir, pending, files);
+    return {
+      dir,
+      entry,
+      surfaces,
+      changes,
+      blocked: false,
+      written: apply ? pending.length : 0,
+      patches: plan.patches,
+      token: apply ? null : token,
+      next: [
+        apply
+          ? rollback
+            ? "Connection removed."
+            : "Connection applied. Rebuild and verify --strict-surfaces."
+          : token
+            ? "Review the diff and repeat with --apply " + token
+            : "No changes.",
+      ],
+    };
+  }
   const pending = changes.filter((c) => ["create", "replace", "remove"].includes(c.status));
   const written = write && !blocked ? pending.length : 0;
   if (written) commit(dir, pending, files);

@@ -323,3 +323,124 @@ test("ambiguous entries, invalid syntax, shadowed names and dynamic contexts get
   put(dir, "client.js", "export function apply(ctx){}");
   assert.match(generate(dir).next.join("\n"), /client.mjs, client.js/);
 });
+
+const connect = { connect: true };
+const removeConnection = { ...connect, rollback: true };
+async function connectionProject(t) {
+  const dir = project(t);
+  rmSync(join(dir, "package.json"));
+  await scaffold("create", dir, "settings", true);
+  put(dir, "surfaces/tools/sidebar.tsx", page());
+  put(dir, "surfaces/tools/main.tsx", view);
+  return dir;
+}
+
+test("reviewed connection preserves directives, comments, CRLF and exact original bytes", async (t) => {
+  const dir = await connectionProject(t);
+  const source = get(dir, "client.mjs")
+    .replace("import", '"use strict";\n// client header\nimport')
+    .replace("mount(ctx", '"use strict";\n        // keep this mount\n        mount(ctx')
+    .replaceAll("\n", "\r\n");
+  put(dir, "client.mjs", source);
+  const before = snapshot(dir);
+  const preview = generate(dir, connect);
+  assert.deepEqual(snapshot(dir), before);
+  assert.equal(preview.patches.length, 2);
+  assert.match(preview.token, /^[a-f0-9]{64}$/);
+  assert.throws(() => generate(dir, { ...connect, write: true }), /--apply/);
+  assert.throws(() => generate(dir, { apply: preview.token }), /--connect/);
+  assert.deepEqual(snapshot(dir), before);
+  assert.equal(generate(dir, { ...connect, apply: preview.token }).written, 7);
+  const text = get(dir, "client.mjs");
+  assert.match(text, /^"use strict";\r\n\/\/ client header\r\nimport \{ mountSurfaces/);
+  assert.match(
+    text,
+    /"use strict";\r\n        mountSurfaces\(ctx, React\);\r\n        \/\/ keep this mount/,
+  );
+  assert.equal(inspectProject(dir).registrations.filter((r) => r.id === "tools").length, 2);
+  assert.equal(JSON.parse(get(dir, "package.json")).dslyx.surfaces, true);
+  const linked = snapshot(dir);
+  const again = generate(dir, connect);
+  assert.equal(again.token, null);
+  assert.deepEqual(again.patches, []);
+  assert.throws(() => generate(dir, rollback), /--connect --rollback/);
+  assert.deepEqual(snapshot(dir), linked);
+  const removal = generate(dir, removeConnection);
+  assert.equal(removal.patches.length, 2);
+  assert.deepEqual(snapshot(dir), linked);
+  generate(dir, { ...removeConnection, apply: removal.token });
+  assert.deepEqual(snapshot(dir), before);
+});
+
+test("source edits invalidate approval before connection and prevent destructive removal", async (t) => {
+  const dir = await connectionProject(t);
+  for (const file of ["client.mjs", "package.json", "build.mjs", "surfaces/tools/main.tsx"]) {
+    const plan = generate(dir, connect);
+    const saved = get(dir, file);
+    put(dir, file, saved + "\n");
+    const edited = snapshot(dir);
+    assert.throws(() => generate(dir, { ...connect, apply: plan.token }), /changed/);
+    assert.deepEqual(snapshot(dir), edited);
+    put(dir, file, saved);
+  }
+  generate(dir, { ...connect, apply: generate(dir, connect).token });
+  const removal = generate(dir, removeConnection);
+  put(dir, "client.mjs", get(dir, "client.mjs") + "// user edit\n");
+  const edited = snapshot(dir);
+  assert.throws(() => generate(dir, { ...removeConnection, apply: removal.token }), /changed/);
+  assert.deepEqual(snapshot(dir), edited);
+});
+
+test("ambiguous entries, conditional registration, shadowing and unsupported builds get no patch", async (t) => {
+  const dir = await connectionProject(t);
+  const initial = get(dir, "client.mjs");
+  const reject = () => {
+    const before = snapshot(dir);
+    const plan = generate(dir, connect);
+    assert.equal(plan.blocked, true);
+    assert.deepEqual(plan.patches, []);
+    assert.equal(plan.token, undefined);
+    assert.deepEqual(snapshot(dir), before);
+  };
+  put(dir, "client.js", "export function apply(ctx){}");
+  reject();
+  rmSync(join(dir, "client.js"));
+  put(dir, "client.mjs", initial.replace("mount(ctx", "if (enabled) mount(ctx"));
+  reject();
+  put(dir, "client.mjs", initial.replace("mount(ctx", "const mountSurfaces = custom; mount(ctx"));
+  reject();
+  put(dir, "client.mjs", initial);
+  put(dir, "build.mjs", get(dir, "build.mjs").replace("bundle: true", "bundle: false"));
+  reject();
+});
+
+test("only missing manifest members are inserted, including settings injection", async (t) => {
+  const dir = await connectionProject(t);
+  const pkg = JSON.parse(get(dir, "package.json"));
+  pkg.dslyx = { custom: true };
+  pkg.dsh.client.inject = ["custom"];
+  put(dir, "package.json", JSON.stringify(pkg));
+  put(dir, "surfaces/tools/settings.tsx", page('namespace:"prefs"'));
+  const before = snapshot(dir);
+  generate(dir, { ...connect, apply: generate(dir, connect).token });
+  const actual = JSON.parse(get(dir, "package.json"));
+  assert.deepEqual(actual.dslyx, { custom: true, surfaces: true });
+  assert.deepEqual(actual.dsh.client.inject, ["custom", "@deepseek-ai/dsh-client-ui-settings"]);
+  generate(dir, { ...removeConnection, apply: generate(dir, removeConnection).token });
+  assert.deepEqual(snapshot(dir), before);
+});
+
+test("connection reverses two missing root members at one insertion point", async (t) => {
+  const dir = await connectionProject(t);
+  const pkg = JSON.parse(get(dir, "package.json"));
+  delete pkg.dsh;
+  put(dir, "package.json", JSON.stringify(pkg));
+  put(dir, "surfaces/tools/settings.tsx", page('namespace:"prefs"'));
+  const before = snapshot(dir);
+  generate(dir, { ...connect, apply: generate(dir, connect).token });
+  const actual = JSON.parse(get(dir, "package.json"));
+  assert.deepEqual(actual.dsh.client.inject, ["@deepseek-ai/dsh-client-ui-settings"]);
+  assert.equal(actual.dslyx.surfaces, true);
+  generate(dir, { ...removeConnection, apply: generate(dir, removeConnection).token });
+  assert.deepEqual(snapshot(dir), before);
+});

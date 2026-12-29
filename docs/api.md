@@ -1,4 +1,4 @@
-# dslyx API · 1.18.0
+# dslyx API · 1.19.0
 
 [Repeatable settings](rows.ko.md) are opt-in. Add a category with `repeat: {rows: "rulesById", order: "ruleOrder"}` for staged editing with stable row keys. Existing 1.0 projects need no changes. Use `editor.target(columnId, rowKey)` for repeated cells. A row removal and a field reset have distinct storage operations.
 
@@ -13,6 +13,7 @@ ES modules, Node 26 for the CLI. Browser modules use the React instance supplied
 |`dslyx verify <dir> [--strict-surfaces] [--baseline report.json] [--previous path] [--replay case.json] [--host executable --run --trust-build [--timeout ms]] [--json]`|Collect [schemaVersion 1 evidence](verify.ko.md) without writes. For generated surfaces, the optional connections stage becomes required with --strict-surfaces. Only explicitly requested hosts contribute runtime evidence. Repeat replay and host options for multiple cases or hosts. Unrequested checks are skipped. Exit priority is 2, 1, 3, 0.|
 |`dslyx verify <dir> --baseline before.json [--json]`|Compare check diagnostics by relative file, namespace, key, locale, rule and severity. The comparison stage reports counts and positions for both snapshots. It never suppresses failures. Use the same tool version, schema, package identity, check configuration and verification options.|
 |`dslyx check [dir] --json`|Read source and locale files without executing the plugin. Inspect errors, warnings, calls, allowed and diagnostics. Dynamic calls may require runtime verification.|
+|`dslyx generate [dir] --connect [--rollback] [--apply sha256] [--json]`|Review unified diffs in `patches` and a plan digest in `token`. Supply the digest explicitly to apply the same plan. A blocked plan has no digest. A clean rerun has no patches and a null digest. Keep the connection receipt for a separately reviewed rollback.|
 |`dslyx generate [dir] [--rollback] [--write] [--json]`|Preview or apply opt-in multi-surface registration and declarations. Read the ordered instructions in `next` for the apply location, React binding and build requirements. Ambiguous entries require manual review. Rollback removes verified generated outputs. See [surface conventions](generate.ko.md).|
 |`dslyx dev <settings-directory> --experimental-fields`|Open the experimental local editor for static settings templates. Download a validated patch for dslyx/definition.mjs. Changes stay in memory until refresh.|
 |`dslyx replay <case.json> [--json]`|Validate a [format 1 case](replay.ko.md) and its local synthetic fixture before running the settings editor. Exit 1 at the first failed step, 2 on invalid input.|

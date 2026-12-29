@@ -12,7 +12,7 @@ const usage =
   "  dslyx replay <case.json> [--json] | dslyx replay --fingerprint <definition.mjs> [--json]\n" +
   "  dslyx schema diff <old> <new> [--json]\n" +
   "  dslyx compat <directory> [--host executable] [--run --trust-build] [--timeout ms] [--json]\n" +
-  "  dslyx generate [directory] [--write] [--rollback] [--json]\n" +
+  "  dslyx generate [directory] [--write | --connect [--apply sha256]] [--rollback] [--json]\n" +
   "  dslyx inspect [directory] [--json]\n" +
   "  dslyx doctor [directory] [--json]\n" +
   "  dslyx create dsh-name --template settings|list|custom [--dry-run] [--json]\n" +
@@ -222,6 +222,8 @@ try {
       options: {
         json: { type: "boolean" },
         write: { type: "boolean" },
+        connect: { type: "boolean" },
+        apply: { type: "string" },
         rollback: { type: "boolean" },
       },
     });
@@ -232,7 +234,10 @@ try {
     else {
       for (const { slot, id, file } of result.surfaces) console.log(slot, id, file);
       for (const { file, status } of result.changes) console.log(status, file);
-      if (result.blocked)
+      if ("patches" in result) {
+        for (const patch of result.patches) console.log(patch);
+        for (const line of result.next) console.log(line);
+      } else if (result.blocked)
         console.log("Conflict. No files written. Review untracked or edited outputs.");
       else {
         console.log(

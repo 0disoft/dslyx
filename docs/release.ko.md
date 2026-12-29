@@ -1,4 +1,4 @@
-# dslyx 1.18.0 공개 판단과 복구
+# dslyx 1.19.0 공개 판단과 복구
 
 [1.3 마지막 저장에서 한 항목 복원](restore.ko.md)
 
@@ -13,6 +13,10 @@
 - 검사 대상은 Node 26, Linux x64의 DSH 웹 0.4.0-alpha.1과 0.4.0-rc.1이다. 실제로 검증한 플랫폼과 버전은 해당 SHA-512의 receipt.json으로 확인한다. Windows·macOS는 같은 바이트의 검사 영수증이 있을 때만 패키지 검사 통과로 인정한다. 데스크톱 앱과 다른 DSH 버전에는 이 결과를 적용하지 않는다.
 - 공개 전에는 세 운영체제의 패키지 검사, 두 호스트의 상태 전이, npm 게시 계정 및 이름, 프레임워크와 생성물의 배포 조건, 소유자의 명시적 배포 승인을 확인한다. 조건이 남으면 private 및 UNLICENSED를 유지한다. 공개용 메타데이터가 달라지면 새 후보를 고정해 다시 검증한다.
 - 후보 준비 시 npm 공개 레지스트리의 dslyx 조회는 404였고 현재 계정 조회는 401이었다. 이름 점유 가능성과 게시 권한이 확인되지 않았다. 잠금 파일 기준 npm audit 결과는 알려진 취약점 0건이다. 생성된 제품이나 DSH 전체에 대한 검사 결과는 아니다.
+
+## 1.19.0 연결 및 제거
+
+Natural Korean 1.72.0과 ChatGPT Connect 0.51.3 복제본에서 개요와 연결 정보 화면을 추가했다. 각 프로젝트의 진입점과 package.json 직접 편집은 2개에서 0개로 줄었다. 생성기가 수정한 파일은 2개이며 화면 작성, 변경 검토, 빌드 비용은 별도다. 각 4개 슬롯의 정적 연결, 원래 빌드, 타입 검사, 재실행 변경 0건, 제거 후 두 파일의 원본 바이트 일치를 확인했다. ChatGPT Connect의 기존 meta.description 누락은 남아 있다. CI Diet와 VibeSign에는 패치를 제안하지 않았다. [검토 및 복구 절차](generate.ko.md)를 따른다.
 
 ## 1.18.0 이전 보고서와 진단 비교
 
@@ -118,7 +122,7 @@ npm ci --ignore-scripts
 npm run typecheck
 npm test
 npm run freeze
-export DSLYX_CANDIDATE="$PWD/artifacts/release/1.18.0/$(git rev-parse --short=12 HEAD)/candidate"
+export DSLYX_CANDIDATE="$PWD/artifacts/release/1.19.0/$(git rev-parse --short=12 HEAD)/candidate"
 npm run test:package
 export DSLYX_PREVIOUS=/path/to/stage11/dslyx-0.1.0-rc.3.tgz
 npm run test:package -- /path/to/alpha/dsh /path/to/rc/dsh

@@ -82,6 +82,11 @@ function factoryReact(factory) {
 
 // Only suggest edits at a single resolved apply body. No project imports are executed.
 export function connectionGuide(project) {
+  const result = analyzeConnection(project);
+  return Array.isArray(result) ? { next: result, site: null } : result;
+}
+
+function analyzeConnection(project) {
   const { entry, files, info } = project;
   const site = info?.applySite();
   const apply = site?.apply;
@@ -199,5 +204,16 @@ export function connectionGuide(project) {
   next.push(
     "Inside apply at " + where + ", call once: " + call + "(" + ctx + ", " + binding + ");",
   );
-  return next;
+  return {
+    next,
+    site:
+      builder ||
+      info.uncertain ||
+      entry !== file ||
+      !info.services?.includes("slots") ||
+      apply.asteriskToken ||
+      (factory && !runtime)
+        ? null
+        : { ast, body: apply.body, runtime, binding, path, mount, ctx, call },
+  };
 }

@@ -8,7 +8,7 @@
 
 A toolkit in development for multilingual settings pages in DeepSeek Harness plugins.
 
-Version 1.18.0 is a private evaluation candidate. See the [changelog](CHANGELOG.md) and check the receipt for the exact archive and environment tested. No public license has been granted for the framework or generated files.
+Version 1.19.0 is a private evaluation candidate. See the [changelog](CHANGELOG.md) and check the receipt for the exact archive and environment tested. No public license has been granted for the framework or generated files.
 
 [API reference](docs/api.md) · [Agent examples](docs/agent-examples.md) · [Support matrix and recovery guide](docs/release.ko.md) · [License review](NOTICE.md)
 
@@ -20,7 +20,7 @@ In an empty project with the trusted archive and Node 26, run the following comm
 
 ```sh
 npm init -y
-npm install --save-dev --ignore-scripts ./dslyx-1.18.0.tgz
+npm install --save-dev --ignore-scripts ./dslyx-1.19.0.tgz
 npm exec --offline -- dslyx create dsh-demo --template settings
 npm exec --offline -- dslyx check dsh-demo
 cd dsh-demo
@@ -83,6 +83,8 @@ Run `dslyx compat ../dsh-example --json` to compare static wiring with the pinne
 
 ## Generate multiple surfaces
 
+After adding your surface files, run `dslyx generate ../dsh-existing --connect` to preview a connection on a supported bundled client. Review the diff, then repeat with `--apply <sha256>` using the displayed digest. Keep `.dslyx/connection.json` for removal. Preview the inverse with `--connect --rollback` and use its own digest to apply it. If the client requires manual review, use the following workflow.
+
 Set `"dslyx": { "surfaces": true }` in the target package.json. Add `surfaces/<id>/settings.tsx`, a `sidebar.tsx` and `main.tsx` pair, or `composer.tsx`. Each file exports a default function. Export a literal `const meta` in every file except main. Settings require an explicit storage namespace.
 
 ```sh
@@ -90,7 +92,7 @@ dslyx generate ../dsh-existing
 dslyx generate ../dsh-existing --write
 ```
 
-Check the reported apply location, existing React binding and bundling steps before wiring the client once. If the CLI requests manual review, inspect the listed files first. Regenerate after adding, moving or removing files. The CLI keeps the entry point and user components untouched. [Examples, host React and rollback](docs/generate.ko.md)
+Check the reported apply location, existing React binding and bundling steps before wiring the client once. If the CLI requests manual review, inspect the listed files first. Regenerate after adding, moving or removing files. The ordinary --write mode leaves your entry point and components untouched. [Examples, host React and rollback](docs/generate.ko.md)
 
 ## Update generated files
 

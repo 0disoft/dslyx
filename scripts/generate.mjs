@@ -59,6 +59,26 @@ export default function Component({id}: {id:SurfaceId}) {
   run("npm", ["run", "build"]);
   run(process.execPath, ["scripts/check.mjs"]);
   assert.match(readFileSync(join(cwd, "lib/client.js"), "utf8"), /activity/);
+  // Review and apply a connection over an existing, unmodified set of outputs.
+  writeFileSync(entry, source);
+  const originalManifest = readFileSync(pkg, "utf8");
+  const connect = generate(cwd, { connect: true });
+  assert.equal(connect.blocked, false);
+  assert.equal(connect.patches.length, 2);
+  generate(cwd, { connect: true, apply: connect.token });
+  assert.equal(generate(cwd, { connect: true }).token, null);
+  assert.equal(inspectProject(cwd).registrations.filter((r) => r.id === "activity").length, 4);
+  run("node_modules/.bin/tsc", ["-p", "tsconfig.surfaces.json"]);
+  run("npm", ["run", "build"]);
+  run(process.execPath, ["scripts/check.mjs"]);
+  const remove = generate(cwd, { connect: true, rollback: true });
+  generate(cwd, { connect: true, rollback: true, apply: remove.token });
+  assert.equal(readFileSync(entry, "utf8"), source);
+  assert.equal(readFileSync(pkg, "utf8"), originalManifest);
+  assert.equal(
+    generate(cwd).changes.every((c) => c.status === "unchanged"),
+    true,
+  );
   console.log("dsh-kit surface declarations, inspect, tsdown build and plugin checks passed");
 } catch (error) {
   console.error(error.stdout, error.stderr);

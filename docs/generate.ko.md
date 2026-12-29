@@ -1,6 +1,6 @@
 # 한 플러그인에 여러 화면 연결하기
 
-대상 프로젝트의 `package.json`에 `"dslyx": { "surfaces": true }`를 병합한다. 기존 `dsh` 설정은 유지한다. 기존 단일 화면을 그대로 쓰는 프로젝트에는 이 설정이 필요 없다.
+직접 연결할 때는 대상 프로젝트의 `package.json`에 `"dslyx": { "surfaces": true }`를 병합한다. 기존 `dsh` 설정은 유지한다. 기존 단일 화면을 그대로 쓰는 프로젝트에는 이 설정이 필요 없다.
 
 ## 화면 파일 만들기
 
@@ -23,6 +23,32 @@ export default function Settings({ React, namespace }) {
 ```
 
 `composer.tsx` 또는 `sidebar.tsx`에서는 `export const meta = {};`로 기본값을 쓸 수 있다. label 기본값은 ID, order 기본값은 90이다. order에는 음이 아닌 안전한 정수 리터럴을 넣는다. meta는 문자열과 숫자를 직접 적은 객체여야 한다. 모든 컴포넌트는 인수가 최대 하나인 동기 default 함수 선언으로 작성한다.
+
+## 1.19.0 · 연결 변경 검토와 적용
+
+화면 파일을 준비한 뒤 아래 명령을 실행한다. 이 방식에서는 활성화 설정을 미리 적지 않아도 된다.
+
+```sh
+dslyx generate ./dsh-example --connect
+# 표시된 변경 내용을 읽고 해당 계획의 64자리 확인값을 SHA256 변수에 넣는다.
+dslyx generate ./dsh-example --connect --apply "$SHA256"
+dslyx verify ./dsh-example --strict-surfaces
+```
+
+첫 명령은 파일을 쓰지 않는다. JSON에서는 `patches`에 사용자 파일의 변경 내용, `changes`에 생성물과 기록을 포함한 파일 목록, `token`에 확인값이 나온다. 변경 내용을 공유할 때는 주변 코드가 포함된다는 점에 주의한다. 확인값은 프로젝트와 계획에 종속된다. 원본이나 빌드 설정, 화면 파일이 바뀌면 새 계획을 검토한다. 적용 후 같은 명령을 다시 실행하면 변경이 없고 확인값은 null이다. `--write`와 함께 쓸 수 없다.
+
+진입점과 apply가 같은 파일에 있고 slots 주입과 기존 번들 경로가 확인되는 경우를 지원한다. dsh-kit의 tsdown 구조와 build.mjs 또는 scripts/client.mjs에서 직접 esbuild로 클라이언트를 묶는 구성을 검사한다. 기존 React 바인딩을 재사용하거나 필요한 import를 삽입한다. 설정 화면은 필요한 경우 dsh.client.inject에 설정 서비스를 추가한다. 명시적으로 끈 surfaces 설정은 자동 변경하지 않는다.
+
+별도 로더 작업, 동적 등록, 모호한 진입점, 기존 생성물 충돌 등으로 계획을 제시할 수 없으면 쓰지 않는다. 수동 안내와 기존 생성물 상태를 확인한다. 적용 후 프로젝트의 빌드와 타입 검사를 직접 실행한다. 생성기 자체는 프로젝트 코드를 실행하지 않는다.
+
+### 연결 제거
+
+```sh
+dslyx generate ./dsh-example --connect --rollback
+dslyx generate ./dsh-example --connect --rollback --apply "$SHA256"
+```
+
+제거 계획에 표시된 새 확인값으로 SHA256 변수를 갱신한다. `.dslyx/connection.json`에는 원본과 연결 후 파일의 지문, 삽입 위치와 문구가 기록된다. 이 파일을 보존한다. 연결 시 만든 등록 파일과 소유권 기록만 함께 제거한다. 이전부터 존재한 생성물과 직접 작성한 화면은 유지한다. 연결 후 진입점이나 package.json을 수정했다면 자동 제거를 중단한다. 현재 변경을 보존하고 버전 관리 기록과 비교해 직접 정리한다.
 
 ## 생성 후 한 번 연결하기
 
@@ -76,7 +102,7 @@ import { mountSurfaces } from "./dslyx/surfaces.mjs";
 
 생성 대상은 `dslyx/surfaces.mjs`, `dslyx/surfaces.d.mts`, `dslyx/surface-host.mjs`다. `.dslyx/surfaces.json`에 각 파일의 SHA-256을 기록한다. 기록과 파일을 함께 관리한다. 사용자 파일이나 수정된 생성물이 있으면 전체 쓰기를 중단한다. 변경분을 별도 보존한 뒤 원본과 대조한다.
 
-직접 추가한 import와 호출을 먼저 제거한다. 아래 명령으로 삭제 대상을 검토한 뒤 적용한다. 활성화 설정을 이미 제거했어도 복구할 수 있다. 사용자 TSX와 기존 단일 화면 생성물은 남는다.
+아래 절차는 수동으로 연결한 경우에만 사용한다. 직접 추가한 import와 호출을 먼저 제거한다. 아래 명령으로 삭제 대상을 검토한 뒤 적용한다. 활성화 설정을 이미 제거했어도 복구할 수 있다. 사용자 TSX와 기존 단일 화면 생성물은 남는다.
 
 ```sh
 dslyx generate ./dsh-example --rollback

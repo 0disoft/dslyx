@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.19.0 · Private evaluation
+
+- Preview client imports, a single mount call and manifest additions with `generate --connect`. Only an explicit `--apply` with the reviewed plan digest writes these changes.
+- Preview removal with `--connect --rollback`. Preserve pre-existing generated outputs and refuse restoration over edited sources.
+
 ## 1.18.0 · Private evaluation
 
 - Compare check diagnostics with a saved verify report using `--baseline report.json`. Count existing, added and resolved occurrences separately for errors and warnings. Line and column changes alone do not create regressions.
