@@ -54,13 +54,11 @@ const properties = {
   integer: "정수만",
   maxLength: "최대 길이",
   required: "필수 입력",
-  options: "선택지",
 };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 function display(value) {
   if (value === undefined) return "—";
   if (typeof value === "boolean") return value ? "켜짐" : "꺼짐";
-  if (Array.isArray(value)) return value.map((o) => o.value + " · " + o.label).join(", ");
   return value === "" ? "빈 문자열" : String(value);
 }
 const risks = {
@@ -164,6 +162,22 @@ function Comparison({ before, field, restore, impact }) {
             ))}
         </tbody>
       </table>
+      {field.options &&
+        ["원본", "초안"].map((title, index) => {
+          const options = index ? field.options : before?.options;
+          if (!options) return null;
+          return (
+            <div className="choice-summary" key={title}>
+              <small>선택지 · {title}</small>
+              {options.map((o, n) => (
+                <div key={n}>
+                  <span>{display(o.value)}</span>
+                  <small>{o.label}</small>
+                </div>
+              ))}
+            </div>
+          );
+        })}
       {effects?.length ? (
         effects.map(({ risk, code }) => (
           <p key={code} data-risk={risk}>
@@ -251,6 +265,22 @@ function Editor({ model }) {
     search("");
     choose(g, items.length);
   }
+  function changeOptions(n, by) {
+    edit((list, f) => {
+      const { origins } = list[i];
+      if (n === undefined) {
+        f.options.push({ value: "", label: "" });
+        origins?.push(null);
+      } else if (by) {
+        f.options.splice(n + by, 0, ...f.options.splice(n, 1));
+        if (origins) origins.splice(n + by, 0, ...origins.splice(n, 1));
+      } else {
+        const [removed] = f.options.splice(n, 1);
+        origins?.splice(n, 1);
+        if (removed.value === f.default) delete f.default;
+      }
+    });
+  }
   function move(by) {
     edit((list) => list.splice(i + by, 0, ...list.splice(i, 1)));
     select(i + by);
@@ -335,7 +365,10 @@ function Editor({ model }) {
       group.items.some(({ field: x, index }, b) => {
         if (
           (index === null && (!x.id || !x.label || !x.binding.key || !x.binding.path[0])) ||
-          (x.id && error.includes("for " + x.id + ":"))
+          (x.id &&
+            (error.includes("for " + x.id + ":") ||
+              error.endsWith("for " + x.id) ||
+              error.startsWith(x.id + " · ")))
         ) {
           target = [a, b];
           return true;
@@ -550,6 +583,27 @@ function Editor({ model }) {
                           <option value="false">끄기</option>
                         </select>
                       </label>
+                    ) : field.type === "select" ? (
+                      <label>
+                        기본값
+                        <select
+                          aria-label="기본값"
+                          value={field.options.findIndex((o) => o.value === field.default)}
+                          onChange={(e) => {
+                            const value = field.options[e.target.value].value;
+                            edit((_, f) => (f.default = value));
+                          }}
+                        >
+                          <option value="-1" disabled>
+                            기본값 선택
+                          </option>
+                          {field.options.map((o, n) => (
+                            <option key={n} value={n}>
+                              {o.value || "(빈 문자열)"}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
                     ) : (
                       input("default", "기본값", field.type === "number" ? "number" : "text")
                     )}
@@ -586,34 +640,57 @@ function Editor({ model }) {
                       {field.type === "number" ? "정수만 허용" : "필수 입력"}
                     </label>
                   )}
-                  {field.options?.map((option, n) => (
-                    <div className="inputs" key={n}>
-                      <Input
-                        title={"선택값 " + (n + 1)}
-                        value={option.value}
-                        set={(v) => edit((_, f) => (f.options[n].value = v))}
-                      />
-                      {label(
-                        option.label,
-                        (v) => edit((_, f) => (f.options[n].label = v)),
-                        "선택지 번역 키 " + (n + 1),
+                  {field.options && (
+                    <section className="choices" aria-label="선택지">
+                      <div className="heading">
+                        <h2>선택지</h2>
+                        {!entry.fixedOptions && (
+                          <button onClick={() => changeOptions()}>+ 선택지</button>
+                        )}
+                      </div>
+                      {entry.fixedOptions && (
+                        <p>행 사이에 주석이 있어 개수와 순서는 코드에서 변경하세요.</p>
                       )}
-                    </div>
-                  ))}
-                  {fresh && field.options && (
-                    <>
-                      <button
-                        onClick={() => edit((_, f) => f.options.push({ value: "", label: "" }))}
-                      >
-                        + 선택지
-                      </button>
-                      <button
-                        disabled={field.options.length === 1}
-                        onClick={() => edit((_, f) => f.options.pop())}
-                      >
-                        마지막 선택지 제거
-                      </button>
-                    </>
+                      {field.options.map((option, n) => (
+                        <div className="inputs choice" key={n}>
+                          <Input
+                            title={"선택값 " + (n + 1)}
+                            value={option.value}
+                            set={(v) => edit((_, f) => (f.options[n].value = v))}
+                          />
+                          {label(
+                            option.label,
+                            (v) => edit((_, f) => (f.options[n].label = v)),
+                            "선택지 번역 키 " + (n + 1),
+                          )}
+                          {!entry.fixedOptions && (
+                            <div className="actions">
+                              <button
+                                aria-label={`선택지 ${n + 1} 위로`}
+                                disabled={!n}
+                                onClick={() => changeOptions(n, -1)}
+                              >
+                                위로
+                              </button>
+                              <button
+                                aria-label={`선택지 ${n + 1} 아래로`}
+                                disabled={n === field.options.length - 1}
+                                onClick={() => changeOptions(n, 1)}
+                              >
+                                아래로
+                              </button>
+                              <button
+                                aria-label={`선택지 ${n + 1} 삭제`}
+                                disabled={field.options.length === 1}
+                                onClick={() => changeOptions(n)}
+                              >
+                                삭제
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </section>
                   )}
                 </>
               )}
@@ -624,7 +701,9 @@ function Editor({ model }) {
               field={field}
               before={before}
               impact={impact || undefined}
-              restore={() => edit((list) => (list[i].field = structuredClone(before)))}
+              restore={() =>
+                edit((list) => (list[i] = structuredClone(model.groups[g].items[entry.index])))
+              }
             />
           )}
         </div>

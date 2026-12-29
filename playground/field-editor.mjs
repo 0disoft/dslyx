@@ -104,12 +104,18 @@ function inspect(root, hash = undefined) {
     schema.messages?.ko,
   );
   const categories = structuredClone(schema.categories);
-  const groups = categories.map((c) => ({
+  const groups = categories.map((c, g) => ({
     id: c.id,
     repeat: !!c.repeat,
     items: c.items.map((field, index) => ({
       field,
       index,
+      ...(field.type === "select" && {
+        origins: field.options.map((_, i) => i),
+        fixedOptions: ambiguousOptions(
+          prop(unwrap(prop(unwrap(tree.elements[g]), "items").elements[index]), "options"),
+        ),
+      }),
       reason: c.repeat
         ? "반복 그룹"
         : custom.includes(field.id)
@@ -149,7 +155,60 @@ function append(list, parts, space = " ") {
       (list.hasTrailingComma ? "," : ""),
   ];
 }
-function render(node, old, field) {
+// Comments inside a row travel with it. Between rows, ownership is ambiguous.
+function ambiguousOptions(array) {
+  if (!array || !ts.isArrayLiteralExpression(array)) return true;
+  const text = array.getSourceFile().text;
+  let cursor = array.getStart() + 1;
+  for (const row of array.elements) {
+    if (/[^,\s]/.test(text.slice(cursor, row.getStart()))) return true;
+    cursor = row.end;
+  }
+  return /[^,\s]/.test(text.slice(cursor, array.end - 1));
+}
+
+function renderOptions(array, old, options, origins) {
+  const rows = array.elements;
+  check(Array.isArray(origins) && origins.length === options.length, "선택지 원본을 확인하세요.");
+  const seen = new Set();
+  const parts = options.map((option, i) => {
+    const origin = origins[i];
+    if (origin === null) return JSON.stringify(option);
+    check(
+      Number.isInteger(origin) && rows[origin] && !seen.has(origin),
+      "선택지 원본이 잘못되었습니다.",
+    );
+    seen.add(origin);
+    const row = rows[origin];
+    const edits = [];
+    for (const k of ["label", "value"]) {
+      if (old[origin][k] === option[k]) continue;
+      const token = prop(unwrap(row), k);
+      check(token);
+      edits.push([token.getStart(), token.end, JSON.stringify(option[k])]);
+    }
+    return replace(row.getText(), edits, row.getStart());
+  });
+  const edits = [];
+  for (const [i, row] of rows.entries()) {
+    if (i === parts.length) {
+      edits.push([rows[i - 1].end, rows.at(-1).end, ""]);
+      break;
+    }
+    edits.push([row.getStart(), row.end, parts[i]]);
+  }
+  if (parts.length > rows.length) {
+    const indent = array.getSourceFile().text.slice(array.getStart() + 1, rows[0].getStart());
+    edits.push([
+      rows.at(-1).end,
+      rows.at(-1).end,
+      "," + indent + parts.slice(rows.length).join("," + indent),
+    ]);
+  }
+  return replace(array.getText(), edits, array.getStart());
+}
+
+function render(node, old, field, origins) {
   const edits = [],
     extra = [];
   function change(obj, key, value) {
@@ -161,11 +220,11 @@ function render(node, old, field) {
     if (equal(old[key], field[key])) continue;
     if (key === "options") {
       const options = prop(node, key);
-      check(field.options.length === old.options.length, "기존 선택지 개수는 코드에서 변경하세요.");
-      field.options.forEach((option, i) => {
-        for (const k of ["label", "value"])
-          if (old.options[i][k] !== option[k]) change(unwrap(options.elements[i]), k, option[k]);
-      });
+      edits.push([
+        options.getStart(),
+        options.end,
+        renderOptions(options, old.options, field.options, origins),
+      ]);
     } else change(node, key, field[key]);
   }
   if (extra.length) edits.push(append(node.properties, extra));
@@ -193,7 +252,7 @@ export function previewFields(root, { hash, groups }) {
     const nodes = prop(unwrap(tree.elements[g]), "items").elements;
     const seen = new Set(),
       extra = [];
-    category.items = items.map(({ index, field }, i) => {
+    category.items = items.map(({ index, field, origins }, i) => {
       const previous = index === null ? null : original[index];
       check(!category.repeat || previous);
       if (index !== null) {
@@ -221,8 +280,24 @@ export function previewFields(root, { hash, groups }) {
         check(!reserved.includes(field.binding.path?.[0]), "호스트 전용 저장 경로와 겹칩니다.");
       }
       const old = previous?.field ?? {};
+      if (field.type === "select") {
+        check(
+          Array.isArray(field.options) && field.options.length,
+          "선택지를 하나 이상 남겨 주세요.",
+        );
+        check(
+          field.options.some(
+            (o) => o?.value === field.default && typeof field.default === "string",
+          ),
+          field.id + " · 목록에서 새 기본값을 선택하세요.",
+        );
+        if (previous?.fixedOptions)
+          check(
+            equal(origins, previous.origins),
+            "주석이 있는 목록은 선택지 개수와 순서를 변경할 수 없습니다.",
+          );
+      }
       check(Object.hasOwn(field, "default"), "기본값을 입력하세요.");
-      if (field.type === "select") check(Array.isArray(field.options), "선택지가 필요합니다.");
       check(
         Object.keys(old).every((k) => Object.hasOwn(field, k)) &&
           Object.keys(field).every((k) => allowed.includes(k) || equal(old[k], field[k])),
@@ -239,7 +314,9 @@ export function previewFields(root, { hash, groups }) {
           check(Object.keys(option).every((k) => ["value", "label"].includes(k)));
           label(option.label);
         }
-      const output = previous ? render(unwrap(nodes[index]), old, field) : JSON.stringify(field);
+      const output = previous
+        ? render(unwrap(nodes[index]), old, field, origins)
+        : JSON.stringify(field);
       if (i < nodes.length) {
         const target = unwrap(nodes[i]);
         if (output !== target.getText()) edits.push([target.getStart(), target.end, output]);

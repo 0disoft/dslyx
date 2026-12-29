@@ -28,6 +28,42 @@ try {
   const button = (name) => page.getByRole("button", { name, exact: true });
   const input = (name) => page.getByLabel(name, { exact: true });
   await page.getByText("변경 없음 · 0 B").waitFor();
+  await input("필드 검색").fill("mode");
+  await page.locator(".row").click();
+  await button("선택지 2 위로").click();
+  await page
+    .locator(".comparison")
+    .getByText(/순서가 바뀝니다/)
+    .waitFor();
+  assert.equal(await input("선택값 1").inputValue(), "manual");
+  await button("선택지 2 삭제").click();
+  await page
+    .getByRole("alert")
+    .filter({ hasText: /새 기본값/ })
+    .waitFor();
+  assert.ok(await button("패치 다운로드").isDisabled());
+  assert.ok(await button("선택지 1 삭제").isDisabled());
+  await input("기본값").selectOption({ label: "manual" });
+  await button("+ 선택지").click();
+  await input("선택값 2").fill("third");
+  await input("선택지 번역 키 2").selectOption("common.auto");
+  await page
+    .locator(".comparison")
+    .getByText(/사라진 선택값/)
+    .waitFor();
+  await page
+    .locator(".comparison")
+    .getByText(/새로 사용할/)
+    .waitFor();
+  for (const width of [1100, 360]) {
+    await page.setViewportSize({ width, height: 830 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.screenshot({ path: out + "/choices-" + width + ".png", fullPage: true });
+  }
+  await page.setViewportSize({ width: 1100, height: 830 });
+  await button("이 필드 복원").click();
+  await page.getByText("변경 없음 · 0 B").waitFor();
+  assert.equal(await input("선택값 1").inputValue(), "auto");
   await input("필드 검색").fill("limit");
   await page.locator(".row").click();
   const impact = page.getByRole("region", { name: "저장 영향" });

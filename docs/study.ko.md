@@ -1,4 +1,4 @@
-# 1.34.0 교차 실험 진행표
+# 1.35.0 교차 실험 진행표
 
 기본 제공 전환은 보류 중이다. 아래 절차는 참여자를 모집하기 전에 고정한다. 자동 빌드, 파일 수와 테스트용 가상 기록은 실사용자 수에 포함하지 않는다.
 
@@ -8,7 +8,7 @@ Node 26과 깨끗한 후보 커밋을 사용한다. 조사 담당자는 최초 �
 
 ```sh
 npm run freeze
-form="$HOME/Downloads/dslyx-v1.34.0-$(git rev-parse --short=12 HEAD)-study.json"
+form="$HOME/Downloads/dslyx-v1.35.0-$(git rev-parse --short=12 HEAD)-study.json"
 npm run study -- init "$form" artifacts/ui/bench-9a3f0af1a99a-20261229 6
 ```
 
@@ -44,7 +44,7 @@ npm run --silent study -- report "$form"
 - [동일 후보 검사](release.ko.md) 후 로컬 영수증은 자동으로 읽는다. 추가 운영체제의 신뢰할 수 있는 receipt.json 경로를 명령 끝에 붙일 수 있다. 파일 자체는 실행자 신원을 증명하지 않는다.
 - 종료값 3은 실험 또는 기술 검증 보류, 1은 입력이나 실행 오류다. 0이어도 라이선스, npm 게시 권한, 소유자 승인을 별도로 확인할 때까지 공개는 보류한다. 미달 시 기존 기본값과 실험 옵션을 유지한다.
 
-## 1.34.0 후보 판정
+## 1.35.0 후보 판정
 
 아래는 Linux에서 저장소 루트 기준으로 실행하는 예시다. 호스트 고정 설치와 Chrome, Playwright Chromium·Firefox, [선택기 비교용 복제본](select-cost.ko.md)을 준비한다. 최초 freeze 출력의 경로와 SHA-512를 사용한다. CI 후보를 선택했다면 해당 커밋의 candidate 폴더에 CI 아카이브와 candidate.json을 함께 놓고 같은 해시를 지정한다. 서로 다른 바이트의 결과는 합산하지 않는다.
 

@@ -1,4 +1,4 @@
-# dslyx API · 1.34.0
+# dslyx API · 1.35.0
 
 [Repeatable settings](rows.ko.md) are opt-in. Add a category with `repeat: {rows: "rulesById", order: "ruleOrder"}` for staged editing with stable row keys. Existing 1.0 projects need no changes. Use `editor.target(columnId, rowKey)` for repeated cells. A row removal and a field reset have distinct storage operations.
 
@@ -16,7 +16,7 @@ ES modules, Node 26 for the CLI. Browser modules use the React instance supplied
 |`dslyx generate [dir] --connect [--rollback] [--apply sha256] [--json]`|Review unified diffs in `patches` and a plan digest in `token`. Supply the digest explicitly to apply the same plan. A blocked plan has no digest. A clean rerun has no patches and a null digest. Keep the connection receipt for a separately reviewed rollback.|
 |`dslyx generate [dir] [--rollback] [--write] [--json]`|Preview or apply opt-in multi-surface registration and declarations. Read the ordered instructions in `next` for the apply location, React binding and build requirements. Ambiguous entries require manual review. Rollback removes verified generated outputs. See [surface conventions](generate.ko.md).|
 |`dslyx dev <project> --generate [--port 5173]`|Refresh owned surface files on disk before preview builds. Requires dslyx.surfaces and cannot be combined with the field editor.|
-|`dslyx dev <settings-directory> --experimental-fields`|Open the experimental local editor for static settings templates. Review definition-level storage risks, inherited defaults and presentation changes before downloading a validated patch for dslyx/definition.mjs. Changes stay in memory until refresh.|
+|`dslyx dev <settings-directory> --experimental-fields`|Open the experimental local editor for static settings templates. Add, remove and reorder static select options. Comments between entries lock structural edits. Review definition-level storage risks, inherited defaults and presentation changes before downloading a validated patch for dslyx/definition.mjs. Changes stay in memory until refresh.|
 |`dslyx replay <case.json> [--json]`|Validate a [format 1 case](replay.ko.md) and its local synthetic fixture before running the settings editor. Exit 1 at the first failed step, 2 on invalid input.|
 |`dslyx replay --fingerprint <definition.mjs> [--json]`|Hash the static namespace and categories for the case definition guard.|
 |`dslyx schema diff <old> <new> [--json]`|Compare project directories or exported category definitions. Read status, counts, changes and review. High-risk changes exit 1. [Scope and rollback](schema-diff.ko.md).|

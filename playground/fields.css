@@ -452,3 +452,41 @@ th:first-child {
     margin-bottom: 6px;
   }
 }
+.choices {
+  container-type: inline-size;
+}
+.inputs.choice {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.choice .actions {
+  justify-content: flex-end;
+}
+.choice button {
+  padding-inline: 8px;
+}
+@container (min-width: 400px) {
+  .inputs.choice {
+    grid-template-columns: minmax(100px, 1fr) minmax(0, 2fr);
+    align-items: end;
+  }
+  .inputs.choice label:has(select) {
+    grid-column: 2;
+  }
+  .choice .actions {
+    grid-column: 1/-1;
+  }
+}
+.choice-summary {
+  margin-block: 16px;
+}
+.choice-summary > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+  margin-top: 5px;
+}

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.35.0 · Private evaluation
+
+- Edit existing static select choices in the experimental field editor. Reordering preserves row source and stored values. Removing a default requires a new selection. Ambiguous comments lock structural changes.
+
 ## 1.34.0 · Private evaluation
 
 - Preview the storage impact of a field patch with the same static comparison as `dslyx schema diff`. Follow a finding to its field and recheck the source before downloading. No project code runs and no user profiles are read.

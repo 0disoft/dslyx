@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { applyPatch } from "diff";
-import { openFields, fieldPatch } from "../playground/field-editor.mjs";
+import { openFields, fieldPatch, previewFields } from "../playground/field-editor.mjs";
 import { serve } from "../playground/server.mjs";
 import { scaffold } from "../src/scaffold.mjs";
 import { definition } from "../src/replay-case.mjs";
@@ -224,4 +224,83 @@ test("preview matches the CLI on the applied patch and discards stale impact", a
   const body = await stale.json();
   assert.deepEqual(Object.keys(body), ["error"]);
   assert.match(body.error, /원본이 변경/);
+});
+
+for (const eol of ["\n", "\r\n"]) {
+  test("choice origins, impact and reversible git patch " + JSON.stringify(eol), async (t) => {
+    const { root, file, text } = await fixture(t);
+    const source = text
+      .replace('value: "manual"', "value: /* manual */ 'manual'")
+      .replaceAll("\n", eol);
+    writeFileSync(file, source);
+    const draft = openFields(root);
+    const { field, origins } = draft.groups[0].items[1];
+    const codes = () => previewFields(root, draft).impact.changes.map((c) => c.code);
+    field.options.reverse();
+    origins.reverse();
+    assert.deepEqual(codes(), ["option-presentation"]);
+    field.options.unshift({ value: "third", label: "common.auto" });
+    origins.unshift(null);
+    assert.deepEqual(codes(), ["options-added"]);
+    function roundTrip() {
+      const patch = fieldPatch(root, draft);
+      const apply = (...args) => {
+        const r = spawnSync("git", ["apply", ...args, "-"], {
+          cwd: root,
+          input: patch,
+          encoding: "utf8",
+        });
+        assert.equal(r.status, 0, r.stderr);
+      };
+      apply();
+      assert.deepEqual(structuredClone(definition(file).categories[0].items[1]), field);
+      const output = readFileSync(file, "utf8");
+      assert.equal(output.split(eol).join("").includes("\n"), false);
+      apply("-R");
+      assert.equal(readFileSync(file, "utf8"), source);
+      return output;
+    }
+    assert.match(roundTrip(), /third[^\n]*\r?\n +\{ value: \/\* manual \*\/ 'manual'/);
+    field.options.splice(0, 1);
+    origins.splice(0, 1);
+    field.options[0].value = "revised";
+    assert.deepEqual(codes().sort(), ["options-added", "options-removed"]);
+    field.options.pop();
+    origins.pop();
+    assert.throws(() => fieldPatch(root, draft), /기본값/);
+    field.default = "revised";
+    assert.match(roundTrip(), /value: \/\* manual \*\/ "revised"/);
+  });
+}
+
+test("invalid choices and forged origins cannot produce a patch", async (t) => {
+  const { root, file, text } = await fixture(t);
+  const draft = openFields(root);
+  function reject(change, error) {
+    const next = structuredClone(draft);
+    const item = next.groups[0].items[1];
+    change(item.field.options, item.origins);
+    assert.throws(() => fieldPatch(root, next), error);
+  }
+  reject((o) => o.splice(0), /선택지/);
+  reject((o) => (o[1].value = "auto"), /unique/);
+  reject((o) => (o[1].label = "absent"), /번역 키/);
+  reject((o, ids) => {
+    o.reverse();
+    ids[0] = 1;
+  }, /원본/);
+  reject((o, ids) => {
+    o.reverse();
+    ids[0] = 9;
+  }, /원본/);
+  writeFileSync(file, text.replace("options: [", "options: [ // shared"));
+  const fixed = openFields(root);
+  const item = fixed.groups[0].items[1];
+  assert.ok(item.fixedOptions);
+  item.field.options[1].value = "edited";
+  assert.match(applyPatch(readFileSync(file, "utf8"), fieldPatch(root, fixed)), /\/\/ shared/);
+  item.fixedOptions = false;
+  item.origins.reverse();
+  item.field.options.reverse();
+  assert.throws(() => fieldPatch(root, fixed), /주석/);
 });
