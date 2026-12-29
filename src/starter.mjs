@@ -1,4 +1,5 @@
 import { validateCategories } from "./categories.mjs";
+import { rowProjection } from "./row-projection.mjs";
 import { expandRows, rowTools } from "./row-ui.mjs";
 import { withPanelStyles } from "./panel-styles.mjs";
 import { createEditor, hostForm } from "./settings.mjs";
@@ -188,7 +189,7 @@ export function persistent(
   messages,
   render,
   namespace = id,
-  { conflictReview = true } = {},
+  { conflictReview = true, experimentalRows = false } = {},
 ) {
   categories = validateCategories(categories);
   const { store } = language(ctx, React, id, messages);
@@ -207,6 +208,17 @@ export function persistent(
           React.createElement(Field, { editor, store, target: editor.target(item.id), controlId })),
     actions: ({ locate }) => React.createElement(Review, { editor, store, locate, conflictReview }),
   };
+  function useProjectedOptions() {
+    const view = useEditor(editor);
+    const projection = React.useMemo(() => rowProjection(editor, store), [editor, store]);
+    const changed = draftIds();
+    return {
+      ...controls,
+      flags: view.values,
+      changed,
+      projectRows: (page, expand) => projection.project(page, expand, view, changed),
+    };
+  }
   function useConditionalOptions() {
     const { values: flags, changes } = useEditor(editor);
     return { ...controls, flags, changed: new Set(changes.map((c) => c.id)) };
@@ -230,7 +242,9 @@ export function persistent(
   createSettingsUI(React).registerPages(ctx, {
     pages: [{ id, label: id, categories }],
     store,
-    options: conditional ? useConditionalOptions : useFlatOptions,
+    options: experimentalRows && !render && categories.some(c => c.repeat)
+      ? useProjectedOptions
+      : conditional ? useConditionalOptions : useFlatOptions,
     expand: categories.some((c) => c.repeat)
       ? (category) => expandRows(category, editor, store)
       : undefined,

@@ -233,10 +233,12 @@ export function createSettingsUI(React) {
     actions,
     expand = undefined,
     changed = undefined,
+    projectRows = undefined,
   }) {
     const { locale } = useLanguage(store);
     const prefix = React.useId();
-    const categories = visibleCategories(
+    const projected = projectRows?.(page, expand);
+    const categories = projected?.categories ?? visibleCategories(
       expand ? { ...page, categories: page.categories.map(expand) } : page,
       flags,
     );
@@ -280,11 +282,11 @@ export function createSettingsUI(React) {
       document.getElementById(tabId(next.id))?.focus();
     }
     const changes = (category) =>
-      changed &&
+      projected?.counts.get(category) ?? (changed &&
       category.items.reduce(
         (total, item) => total + Number(changed.has(item.id)),
         Number(changed.has(orderId(category))),
-      );
+      ));
     const title = store.t(page.label);
     return h(
       "section",
@@ -339,8 +341,8 @@ export function createSettingsUI(React) {
             "aria-labelledby": multiple ? tabId(category.id) : undefined,
             hidden: current.id !== category.id,
           },
-          category.items.map((item) =>
-            h(
+          category.items.map((item) => {
+            const build = () => h(
               "div",
               {
                 key: item.id,
@@ -360,8 +362,9 @@ export function createSettingsUI(React) {
                 item.description && h("small", null, store.t(item.description)),
               ),
               renderItem?.({ item, category, store, controlId: rowId(item.id) + "-control" }),
-            ),
-          ),
+            );
+            return projected && category.repeat ? projected.row(item, rowId(item.id), build) : build();
+          }),
         ),
       ),
       actions && h("footer", { className: "dslyx-actions" }, actions({ store, page, locate })),

@@ -104,6 +104,18 @@ function checkRows(dir, visual) {
       assert.deepEqual(row.screen, row.cli);
       console.log("Visual replay passed", name);
     }
+    // Run the same real UI against the generated vendor with no custom renderer.
+    writeFileSync(entry, `
+import { persistent } from "./vendor/settings.mjs";
+import { categories, messages } from "./definition.mjs";
+export function mount(ctx, React, id) {
+  persistent(ctx, React, id, categories, messages, undefined, id, { experimentalRows: true });
+}`);
+    for (const name of ["05-peer.json", "08-move-edit.json", "09-remove.json", "10-empty.json"]) {
+      const [row] = run(0, name).cases;
+      assert.deepEqual(row.screen, row.cli);
+      console.log("Projected replay passed", name);
+    }
     // Emit a real duplicate subscription notification after selecting "Use latest".
     const echoed = settings.replace("  persistent(", `
   const form = ctx.configForms.get(namespace);

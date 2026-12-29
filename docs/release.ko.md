@@ -1,6 +1,6 @@
-# dslyx 1.38.0 공개 판단과 복구
+# dslyx 1.39.0 공개 판단과 복구
 
-[1.38.0 동일 후보 판정과 실험 절차](study.ko.md)
+[1.39.0 동일 후보 판정과 실험 절차](study.ko.md)
 
 [1.3 마지막 저장에서 한 항목 복원](restore.ko.md)
 
@@ -16,7 +16,7 @@
 - 공개 전에는 세 운영체제의 패키지 검사, 두 호스트의 상태 전이, Chromium·Firefox 미리보기, Windows 데스크톱 실기, npm 게시 계정 및 이름, 프레임워크와 생성물의 배포 조건, 소유자의 명시적 배포 승인을 확인한다. 조건이 남으면 private 및 UNLICENSED를 유지한다. 공개용 메타데이터가 달라지면 새 후보를 고정해 다시 검증한다.
 - 후보 준비 시 npm 공개 레지스트리의 dslyx 조회는 404였고 현재 계정 조회는 401이었다. 이름 점유 가능성과 게시 권한이 확인되지 않았다. 잠금 파일 기준 npm audit 결과는 알려진 취약점 0건이다. 생성된 제품이나 DSH 전체에 대한 검사 결과는 아니다.
 
-## 1.38.0 채택 판단
+## 1.39.0 채택 판단
 
 [교차 실험 진행표](study.ko.md)에 따라 개발자 실측과 후보별 검사 결과를 분리한다. 두 교차 실험의 시간·오류 기준과 동일 후보의 기술 검증을 모두 충족할 때까지 기본 제공 전환을 보류한다. 1.22.0의 번들 비교는 작업 시간의 근거로 사용하지 않는다.
 
@@ -168,7 +168,7 @@ npm ci --ignore-scripts
 npm run typecheck
 npm test
 npm run freeze
-export DSLYX_CANDIDATE="$PWD/artifacts/release/1.38.0/$(git rev-parse --short=12 HEAD)/candidate"
+export DSLYX_CANDIDATE="$PWD/artifacts/release/1.39.0/$(git rev-parse --short=12 HEAD)/candidate"
 npm run test:package
 export DSLYX_PREVIOUS=/path/to/stage11/dslyx-0.1.0-rc.3.tgz
 npm run test:package -- /path/to/alpha/dsh /path/to/rc/dsh

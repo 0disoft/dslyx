@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.39.0 · Private evaluation
+
+- Add an opt-in rendering experiment for repeated settings with built-in controls. Keep host validation, conflict decisions and the default rendering path intact.
+- Measure generated runtime performance separately from nested profile experiments. Report incomplete paint samples and keep adoption on hold when any comparison misses the thresholds.
+
 ## 1.38.0 · Private evaluation
 
 - Edit labels, defaults, constraints and options of existing built-in repeat columns in the experimental field editor. Impact summaries identify the affected group. Column order, conditions and storage bindings remain fixed. No row data is read or rewritten.

@@ -18,6 +18,7 @@
     "test:preview": "node scripts/preview-engines.mjs",
     "test:visual": "node scripts/visual/run.mjs",
     "test:visual:profiles": "node scripts/pilot/replay.mjs",
+    "bench:rows": "node --test tests/row-projection.test.mjs && node scripts/pilot/profile-bench.mjs --phases && node scripts/pilot/profile-bench.mjs --standard",
     "bench:profiles": "node --test tests/profile-projection.test.mjs && npm run test:visual:profiles && node scripts/pilot/profile-bench.mjs",
     "test:starters": "node scripts/starters.mjs",
     "bench:adoption": "node scripts/adoption.mjs",
@@ -68,7 +69,7 @@
     "./integer": "./src/integer.mjs",
     "./tsdown": "./src/tsdown.mjs"
   },
-  "version": "1.38.0",
+  "version": "1.39.0",
   "license": "UNLICENSED",
   "description": "Multilingual settings and project tooling for DeepSeek Harness web plugins",
   "repository": {

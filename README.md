@@ -6,13 +6,13 @@
 
 [Conflict review](docs/conflicts.ko.md) compares the original, draft and latest values by field and stable row key. Confirm choices first, then apply the remaining changes.
 
-[Repeatable settings](docs/rows.ko.md) are opt-in. Add a category with `repeat: {rows: "rulesById", order: "ruleOrder"}` for staged editing with stable row keys. Existing 1.0 projects need no changes. Use `editor.target(columnId, rowKey)` for repeated cells. A row removal and a field reset have distinct storage operations.
+[Repeatable settings](docs/rows.ko.md) are opt-in. Add a category with `repeat: {rows: "rulesById", order: "ruleOrder"}` for staged editing with stable row keys. Existing 1.0 projects need no changes. Use `editor.target(columnId, rowKey)` for repeated cells. A row removal and a field reset have distinct storage operations. The [large-group rendering experiment](docs/row-performance.ko.md) is off by default. Run `npm run bench:rows` to compare the generated runtime with and without reuse.
 
 A toolkit in development for multilingual settings pages in DeepSeek Harness plugins.
 
-Version 1.38.0 is a private evaluation candidate. See the [changelog](CHANGELOG.md) and check the receipt for the exact archive and environment tested. No public license has been granted for the framework or generated files.
+Version 1.39.0 is a private evaluation candidate. See the [changelog](CHANGELOG.md) and check the receipt for the exact archive and environment tested. No public license has been granted for the framework or generated files.
 
-The [nested profile evaluation](docs/scope-pilot.ko.md) runs from the source checkout. Its adapter, browser replay and rendering cache are experimental. Version 1.38.0 still uses namespace, key and optional row addresses. The installed CLI does not accept nested replay files.
+The [nested profile evaluation](docs/scope-pilot.ko.md) runs from the source checkout. Its adapter, browser replay and rendering cache are experimental. Version 1.39.0 still uses namespace, key and optional row addresses. The installed CLI does not accept nested replay files.
 
 [API reference](docs/api.md) · [Agent examples](docs/agent-examples.md) · [Support matrix and recovery guide](docs/release.ko.md) · [License review](NOTICE.md)
 
@@ -24,7 +24,7 @@ In an empty project with the trusted archive and Node 26, run the following comm
 
 ```sh
 npm init -y
-npm install --save-dev --ignore-scripts ./dslyx-1.38.0.tgz
+npm install --save-dev --ignore-scripts ./dslyx-1.39.0.tgz
 npm exec --offline -- dslyx create dsh-demo --template settings
 npm exec --offline -- dslyx check dsh-demo
 cd dsh-demo
