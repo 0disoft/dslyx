@@ -26,6 +26,26 @@ dslyx verify ../dsh-example --baseline before.json --json > after.json
 - 양쪽의 필수 검사 중 unknown이 남으면 신규 오류가 없는 비교도 unknown이다. 상세 목록은 `evidence.unknown.before`와 `after`에 남긴다. 선택 단계와 이전 비교 자체는 제외한다.
 - 도구 버전이나 보고서 형식, 패키지 이름(없으면 절대 경로), 검사 설정, 생성 옵션, 호스트·재생·스키마 검사 범위가 다르면 비교를 보류한다. 1.17 이하의 보고서에는 도구 버전과 범위가 없으므로 동일 버전으로 이전 소스를 다시 검사한다. 잘못된 JSON이나 불일치하는 진단 개수는 입력 오류다.
 
+## 단계별 회귀 요약
+
+1.40.0부터 `--baseline`에 `--stage-changes`를 함께 지정한다. 두 번 모두 같은 도구와 검사 대상을 사용한다. 아래 예시는 프로젝트의 이전 정의와 재생 케이스를 별도로 보관한 경우다.
+
+```sh
+dslyx verify ./plugin --previous ./release/definition.mjs --replay ./cases/save.json --json > before.json
+# 프로젝트를 수정한 다음 같은 조건으로 실행
+dslyx verify ./plugin --previous ./release/definition.mjs --replay ./cases/save.json --baseline before.json --stage-changes --json > after.json
+```
+
+`stages`에서 `id`가 `comparison`인 항목의 `evidence.stageChanges.stages`를 읽는다. 터미널에서는 `--json`을 생략하면 단계별 건수와 추가·해결 항목을 볼 수 있다.
+
+- `compared`는 비교를 수행했다는 뜻이다. `before`와 `after`는 단계의 실제 상태다. `counts.added`는 새 실패, `existing`은 기존 실패, `resolved`는 사라진 실패 건수다. `groups`에는 같은 진단의 전후 발생 수를 담는다. 경고는 기존 check 비교에 남는다.
+- `skipped`는 요청하지 않은 단계다. 예를 들어 호스트를 지정하지 않으면 compat는 실행되지 않는다. `unknown`은 양쪽 중 하나라도 판단할 증거가 부족한 경우다. 두 상태 모두 해결이나 통과로 집계하지 않는다.
+- 보고서·도구 버전 또는 범위가 다르면 전체 요약은 `incomparable`이다. 상세 비교에서는 같은 재생 파일 목록의 전달 순서를 무시한다. 파일 경로와 중복 횟수는 유지해야 한다. 재생 결과는 현재 실행의 단계 번호로 표시한다.
+- `schema`는 이전 정의의 지문을 기준으로 현재 프로젝트의 고위험 변경을 비교한다. 같은 파일명이라도 이전 정의가 바뀌면 `previous-changed`다. 재생 정의·시나리오·단계·합성 입력·시간 제한이 달라지면 `case-changed`, 호스트 버전이 바뀌면 `host-version-changed`다. 해당 단계만 비교 불가로 표시하며 일부 단계가 불명확하거나 비교 불가이면 전체 요약은 `partial`이다.
+- 프로젝트 상대 경로, 진단 코드와 대상, 재생 사례 지문과 실패 단계로 구분한다. 번역 대상은 네임스페이스·언어·키의 지문으로 표시한다. 새 요약에는 절대 경로와 합성 입력값을 복사하지 않는다. 기존 보고서의 명령과 원본 증거에는 경로나 설정값이 포함될 수 있다.
+
+예를 들어 기존 번역 오류 하나가 남아 있고 숫자 최댓값이 100에서 20으로 줄었다면 check의 existing은 1, schema의 added는 1이다. 번역 오류만 보는 기존 comparison은 pass일 수 있지만 전체 종료 코드는 1이다. 상세 요약은 필수 단계의 판정이나 공개 승인 절차를 대체하지 않는다. 손상된 JSON이나 모순된 건수는 종료 코드 2로 처리한다. 요약을 끄려면 `--stage-changes`만 빼고 실행한다.
+
 ## 생성한 화면의 연결 확인
 
 ```sh

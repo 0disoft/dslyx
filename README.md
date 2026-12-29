@@ -10,9 +10,9 @@
 
 A toolkit in development for multilingual settings pages in DeepSeek Harness plugins.
 
-Version 1.39.0 is a private evaluation candidate. See the [changelog](CHANGELOG.md) and check the receipt for the exact archive and environment tested. No public license has been granted for the framework or generated files.
+Version 1.40.0 is a private evaluation candidate. See the [changelog](CHANGELOG.md) and check the receipt for the exact archive and environment tested. No public license has been granted for the framework or generated files.
 
-The [nested profile evaluation](docs/scope-pilot.ko.md) runs from the source checkout. Its adapter, browser replay and rendering cache are experimental. Version 1.39.0 still uses namespace, key and optional row addresses. The installed CLI does not accept nested replay files.
+The [nested profile evaluation](docs/scope-pilot.ko.md) runs from the source checkout. Its adapter, browser replay and rendering cache are experimental. Version 1.40.0 still uses namespace, key and optional row addresses. The installed CLI does not accept nested replay files.
 
 [API reference](docs/api.md) · [Agent examples](docs/agent-examples.md) · [Support matrix and recovery guide](docs/release.ko.md) · [License review](NOTICE.md)
 
@@ -24,7 +24,7 @@ In an empty project with the trusted archive and Node 26, run the following comm
 
 ```sh
 npm init -y
-npm install --save-dev --ignore-scripts ./dslyx-1.39.0.tgz
+npm install --save-dev --ignore-scripts ./dslyx-1.40.0.tgz
 npm exec --offline -- dslyx create dsh-demo --template settings
 npm exec --offline -- dslyx check dsh-demo
 cd dsh-demo
@@ -73,7 +73,7 @@ Choose `check`, `language`, `settings`, `list` or `custom`. Conflicts block all 
 
 ## Verify a project
 
-Save `dslyx verify ../dsh-example --json > before.json` before editing. Run `dslyx verify ../dsh-example --baseline before.json` after editing to see which translation diagnostics changed. Existing errors still fail verification. Use the same dslyx version and verification options for both runs.
+Save `dslyx verify ../dsh-example --json > before.json` before editing. Run `dslyx verify ../dsh-example --baseline before.json` after editing to see which translation diagnostics changed. Add `--stage-changes` with `--baseline` for [per-stage regression counts](docs/verify.ko.md), including schema risks and replay failures. Existing errors still fail verification. Use the same dslyx version and verification options for both runs.
 
 For generated surfaces, `dslyx verify ../dsh-example --strict-surfaces` checks that the client actually reaches the generated registrations. Without a host this is a source check only. A successful generation plan alone does not establish a connection.
 

@@ -516,7 +516,12 @@ export function doctor(dir) {
   } = wiring(dir);
   const { settings = [], sidebar = [], forms = [], services = null } = info ?? {};
   const issues = [],
+    diagnostics = [],
     next = [];
+  function issue(code, path, message, targets = undefined) {
+    issues.push(message);
+    diagnostics.push({ code, file: path ?? "package.json", ...(targets && { targets }) });
+  }
   const kind = template && "kind" in template ? template.kind : undefined;
   const persistent = kind === "persistent";
   const demo = kind === "demo";
@@ -538,25 +543,41 @@ export function doctor(dir) {
     [...settings, ...sidebar].some((s) => !s.id);
   let storage = demo && !unknown ? "demo" : "unknown";
   if (sidebar.length) next.push("Keep the existing sidebar. Do not register it again.");
-  const conflict =
-    !info?.uncertain &&
-    [settings, sidebar].some((rows) =>
-      rows.some((r, i) => r.id && rows.slice(0, i).some((x) => x.id === r.id)),
-    );
-  if (conflict) issues.push("Duplicate registration in the same slot.");
+  const duplicates = [settings, sidebar].flatMap((rows, slot) => {
+    const seen = new Set();
+    const ids = [];
+    for (const { id } of rows) {
+      if (id && seen.has(id)) ids.push((slot ? "sidebar." : "settings.") + id);
+      seen.add(id);
+    }
+    return ids;
+  });
+  const conflict = !info?.uncertain && duplicates.length > 0;
+  if (conflict)
+    issue("duplicate-registration", entry, "Duplicate registration in the same slot.", duplicates);
   if (settings.length || source !== undefined || info?.hasImport) {
-    if (!settings.length && !unknown) issues.push("Settings module is not mounted in apply.");
+    if (!settings.length && !unknown)
+      issue("missing-mount", entry, "Settings module is not mounted in apply.");
     if (services && missing.length && (!unknown || settings.length))
-      issues.push("Add client inject services: " + missing.join(", "));
+      issue(
+        "missing-services",
+        entry,
+        "Add client inject services: " + missing.join(", "),
+        missing,
+      );
     if (!injected && (!unknown || settings.length))
-      issues.push("Append " + plugin + " to package.json dsh.client.inject.");
+      issue(
+        "missing-inject",
+        "package.json",
+        "Append " + plugin + " to package.json dsh.client.inject.",
+      );
   }
   if (mount) {
-    if (source === undefined) issues.push("Missing " + file);
+    if (source === undefined) issue("missing-module", file, "Missing " + file);
     else if (template && "reason" in template) {
       unknown = true;
       next.push(file + ": " + explanations[template.reason]);
-    } else if (!vendor) issues.push("Missing vendor module for " + file);
+    } else if (!vendor) issue("missing-vendor", file, "Missing vendor module for " + file);
   }
   if (persistent) {
     const host = kit ? "src/host/index.ts" : "index.js";
@@ -573,11 +594,19 @@ export function doctor(dir) {
     const namespace = Object.hasOwn(mount, "namespace") ? mount.namespace : mount.id;
     forms.push(namespace);
     if (!patch && pkg.dsh?.bundle?.patch === "./cordis.patch.yml")
-      issues.push("Check the missing cordis.patch.yml.");
+      issue("missing-patch", "cordis.patch.yml", "Check the missing cordis.patch.yml.");
     if (!read("dslyx/definition.mjs") || !read("dslyx/vendor/schema.mjs"))
-      issues.push("Missing shared definition or schema module.");
+      issue(
+        "missing-schema",
+        "dslyx/definition.mjs",
+        "Missing shared definition or schema module.",
+      );
     if (formId && formId !== namespace && namespace)
-      issues.push("Check the ConfigForm ID against cordis.patch.yml.");
+      issue(
+        "form-id-mismatch",
+        "cordis.patch.yml",
+        "Check the ConfigForm ID against cordis.patch.yml.",
+      );
     const hostAst = hostSource && parse(host, hostSource);
     if (
       !hostSource ||
@@ -591,7 +620,7 @@ export function doctor(dir) {
               s.name?.text === "Config"),
         ))
     )
-      issues.push("Check the host Config export in " + host);
+      issue("missing-config", host, "Check the host Config export in " + host);
     else if (
       hasConfig(host, hostSource, kit) &&
       formId &&
@@ -648,6 +677,7 @@ export function doctor(dir) {
     forms,
     storage,
     issues,
+    diagnostics,
     next,
   };
 }

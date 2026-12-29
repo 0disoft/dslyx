@@ -50,6 +50,7 @@ export async function verify(args) {
     args,
     allowPositionals: true,
     options: {
+      "stage-changes": { type: "boolean" },
       "strict-surfaces": { type: "boolean" },
       json: { type: "boolean" },
       baseline: { type: "string", multiple: true },
@@ -62,6 +63,8 @@ export async function verify(args) {
     },
   });
   const { baseline = [], host = [], replay: cases = [], previous = [], timeout = [] } = values;
+  if (values["stage-changes"] && !baseline.length)
+    throw Error("--stage-changes requires --baseline <report.json>.");
   if (
     positionals.length !== 1 ||
     !positionals[0] ||
@@ -113,9 +116,17 @@ export async function verify(args) {
   async function stage(id, argv, files, run) {
     const base = { id, required: true, command: ["dslyx", ...argv, "--json"] };
     try {
-      const { evidence, status, summary, rows = [], error = undefined } = await run();
+      const {
+        evidence,
+        status,
+        summary,
+        rows = [],
+        error = undefined,
+        basis = undefined,
+      } = await run();
       stages.push({
         ...base,
+        ...(basis && { basis }),
         status,
         summary,
         evidence,
@@ -196,10 +207,13 @@ export async function verify(args) {
       : dir;
     await stage("schema", ["schema", "diff", before, after], [before, after], async () => {
       if (after !== dir) safePath(dir, "dslyx/definition.mjs");
-      const { schemaDiff } = await import("./schema-diff.mjs");
-      const evidence = schemaDiff(before, after);
+      const { compareSchemas } = await import("./schema-diff.mjs");
+      const { readSchema } = await import("./schema-source.mjs");
+      const prior = readSchema(before);
+      const evidence = compareSchemas(prior, readSchema(after));
       return {
         evidence,
+        basis: digest(JSON.stringify(prior)),
         summary: evidence.status + " · " + evidence.changes.length + " changes",
         status: evidence.counts.high ? "fail" : evidence.review.length ? "unknown" : "pass",
         rows: evidence.review,
@@ -210,10 +224,15 @@ export async function verify(args) {
   for (const [index, path] of cases.entries()) {
     const file = resolve(path);
     await stage(index ? "replay-" + (index + 1) : "replay", ["replay", file], [file], async () => {
-      const { replay } = await import("./replay.mjs");
-      const evidence = await replay(file);
+      const { replayCase } = await import("./replay.mjs");
+      const { loadCase } = await import("./replay-case.mjs");
+      const spec = loadCase(file);
+      const evidence = await replayCase(spec);
       return {
         evidence,
+        basis: digest(
+          JSON.stringify([spec.fingerprint, spec.scenario, spec.steps, spec.inputs, spec.timeout]),
+        ),
         summary:
           "step" in evidence
             ? "Step " + evidence.step + " · " + evidence.reason
@@ -285,7 +304,7 @@ export async function verify(args) {
   if (baseline.length) {
     const file = resolve(baseline[0]);
     await stage("comparison", ["verify", ...args.filter((a) => a !== "--json")], [file], () =>
-      compareReport(file, { ...metadata, stages }),
+      compareReport(file, { ...metadata, stages }, !!values["stage-changes"]),
     );
   }
   return { ...report(stages), ...metadata };

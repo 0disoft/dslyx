@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
+import { stageChanges } from "./stage-changes.mjs";
 import { readOptionalFile } from "./check-file.mjs";
 
 function diagnostics(stages) {
@@ -68,15 +69,24 @@ function changes(before, after) {
   return { counts, groups: [...groups.values()] };
 }
 
-export function compareReport(file, current) {
+export function compareReport(file, current, detailed = false) {
   const text = readOptionalFile(file);
   if (!text) throw Error("Expected a regular, non-empty verify baseline: " + file);
   const baseline = JSON.parse(text);
-  const defer = (reason) => ({ status: "unknown", summary: reason, evidence: { reason } });
+  const defer = (reason) => ({
+    status: "unknown",
+    summary: reason,
+    evidence: { reason, ...(detailed && { stageChanges: { status: "incomparable", reason } }) },
+  });
   if (!Number.isInteger(baseline?.schemaVersion)) throw Error("Expected a verify report.");
   if (baseline.schemaVersion !== current.schemaVersion) return defer("schema-version-mismatch");
   if (baseline.toolVersion !== current.toolVersion) return defer("tool-version-mismatch");
-  if (!isDeepStrictEqual(baseline.scope, current.scope)) return defer("scope-mismatch");
+  const comparable = (scope) =>
+    detailed && Array.isArray(scope?.replay)
+      ? { ...scope, replay: [...scope.replay].sort() }
+      : scope;
+  if (!isDeepStrictEqual(comparable(baseline.scope), comparable(current.scope)))
+    return defer("scope-mismatch");
   const before = diagnostics(baseline.stages);
   const after = diagnostics(current.stages);
   if (!before || !after) return defer("check-unavailable");
@@ -97,9 +107,10 @@ export function compareReport(file, current) {
   );
   if (unresolved)
     summary.push("unknown: " + [...new Set([...unknown.before, ...unknown.after])].join(", "));
+  const extra = detailed ? { stageChanges: stageChanges(baseline, current) } : {};
   return {
     status: counts.error.added ? "fail" : unresolved ? "unknown" : "pass",
     summary: summary.join(" · "),
-    evidence: { counts, groups, unknown },
+    evidence: { counts, groups, unknown, ...extra },
   };
 }

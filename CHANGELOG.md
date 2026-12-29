@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.40.0 · Private evaluation
+
+- Add `verify --baseline before.json --stage-changes` to separate existing, added and resolved failures by stage. Compare replay cases independently of argument order and distinguish skipped, unknown and incomparable results. Required checks retain their exit priority.
+
 ## 1.39.0 · Private evaluation
 
 - Add an opt-in rendering experiment for repeated settings with built-in controls. Keep host validation, conflict decisions and the default rendering path intact.

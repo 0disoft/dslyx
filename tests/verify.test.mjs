@@ -439,3 +439,136 @@ test("a missing React argument does not establish generated component wiring", a
     assert.equal(result.exitCode, 3);
   }
 });
+
+const changeSet = (result) => stage(result, "comparison").evidence.stageChanges;
+const detail = (result, id) => stage(changeSet(result), id);
+
+test("stage changes separate a new schema regression from an existing check failure", async (t) => {
+  const { root, dir, file } = await setup(t);
+  const saved = join(root, "baseline.json"),
+    prior = join(root, "prior.mjs");
+  cpSync(file, prior);
+  const source = readFileSync(file, "utf8");
+  const review = join(dir, "review.js");
+  writeFileSync(
+    review,
+    'ctx.locale.register("demo", {en:{title:"raw-secret-text"},ko:{}});\nctx.locale.bind("demo")("title");',
+  );
+  const args = [dir, "--previous", prior];
+  const before = cli(1, ...args);
+  writeFileSync(saved, JSON.stringify(before));
+  writeFileSync(file, source.replace("max: 100", "max: 21"));
+  const flags = [...args, "--baseline", saved];
+  const plain = cli(1, ...flags);
+  assert.equal(changeSet(plain), undefined);
+  const next = cli(1, ...flags, "--stage-changes");
+  assert.equal(stage(next, "comparison").status, "pass");
+  assert.equal(stage(next, "schema").status, "fail");
+  assert.deepEqual(detail(next, "check").counts, { existing: 1, added: 0, resolved: 0 });
+  assert.equal(detail(next, "check").groups[0].file, "review.js");
+  assert.deepEqual(detail(next, "schema").groups, [
+    {
+      file: "dslyx/definition.mjs",
+      code: "range-narrowed",
+      target: "limit",
+      before: 0,
+      after: 1,
+      existing: 0,
+      added: 1,
+      resolved: 0,
+    },
+  ]);
+  for (const id of ["compat", "replay"]) assert.equal(detail(next, id).status, "skipped");
+  const summary = JSON.stringify(changeSet(next));
+  assert.ok(!summary.includes(root));
+  assert.ok(!summary.includes("raw-secret-text"));
+  assert.ok(!summary.includes('"max"'));
+  writeFileSync(saved, JSON.stringify(next));
+  writeFileSync(file, source);
+  rmSync(review);
+  const fixed = cli(0, ...flags, "--stage-changes");
+  for (const id of ["check", "schema"]) assert.equal(detail(fixed, id).counts.resolved, 1);
+  writeFileSync(prior, source.replace("max: 100", "max: 101"));
+  const mismatch = cli(1, ...flags, "--stage-changes");
+  assert.equal(stage(mismatch, "schema").status, "fail");
+  assert.equal(detail(mismatch, "schema").reason, "previous-changed");
+  assert.equal(detail(mismatch, "schema").counts, undefined);
+});
+
+test("case fingerprints survive replay flag reorder and reject different criteria", async (t) => {
+  const { root, dir } = await setup(t);
+  const saved = join(root, "baseline.json");
+  cpSync("docs/replay", join(root, "cases"), { recursive: true });
+  const a = join(root, "cases/01-save.json"),
+    b = join(root, "cases/02-cancel.json");
+  const spec = JSON.parse(readFileSync(a, "utf8"));
+  spec.steps.at(-1).operations = 2;
+  writeFileSync(a, JSON.stringify(spec));
+  const before = cli(1, dir, "--replay", a, "--replay", b);
+  writeFileSync(saved, JSON.stringify(before));
+  const args = [dir, "--baseline", saved, "--replay", b, "--replay", a];
+  assert.equal(stage(await verify(args), "comparison").evidence.reason, "scope-mismatch");
+  const next = cli(1, ...args, "--stage-changes");
+  assert.equal(detail(next, "replay").counts.existing, 0);
+  const failure = detail(next, "replay-2");
+  assert.equal(failure.caseFingerprint, stage(before, "replay").basis);
+  assert.equal(failure.groups[0].step, 3);
+  assert.equal(failure.groups[0].code, "expected-operations");
+  assert.equal(failure.counts.existing, 1);
+  assert.ok(!JSON.stringify(changeSet(next)).includes(root));
+  spec.steps.at(-1).operations = 1;
+  writeFileSync(a, JSON.stringify(spec));
+  const changed = cli(0, ...args, "--stage-changes");
+  assert.equal(detail(changed, "replay-2").status, "incomparable");
+  assert.equal(detail(changed, "replay-2").counts, undefined);
+});
+
+test("doctor codes, mismatched scopes and invalid baselines are never inferred from prose", async (t) => {
+  const { root, dir, manifest, pkg } = await setup(t);
+  const saved = join(root, "baseline.json");
+  const before = await verify([dir]);
+  const compare = async (data, ...flags) => {
+    writeFileSync(saved, JSON.stringify(data));
+    return verify([dir, "--stage-changes", "--baseline", saved, ...flags]);
+  };
+  await assert.rejects(verify([dir, "--stage-changes"]), /requires --baseline/);
+  const mismatch = await compare({ ...before, toolVersion: "0.1.2" });
+  assert.equal(changeSet(mismatch).reason, "tool-version-mismatch");
+  assert.equal(changeSet(await compare(before, "--strict-surfaces")).status, "incomparable");
+  pkg.dsh.client.inject = [];
+  writeFileSync(manifest, JSON.stringify(pkg));
+  const after = await compare(before);
+  assert.equal(after.exitCode, 1);
+  assert.equal(detail(after, "doctor").groups[0].code, "missing-inject");
+  assert.equal(detail(after, "doctor").counts.added, 1);
+  stage(after, "doctor").evidence.issues[0] = "different message";
+  assert.equal(detail(await compare(after), "doctor").counts.existing, 1);
+  stage(after, "doctor").evidence.diagnostics[0].file = "/private/tmp/project";
+  assert.equal((await compare(after)).exitCode, 2);
+  writeFileSync(saved, "{");
+  const broken = cli(2, dir, "--baseline", saved, "--stage-changes");
+  assert.equal(stage(broken, "doctor").status, "fail");
+  assert.ok(stage(broken, "comparison").error);
+});
+
+test("stage changes report unknown evidence and refuse damaged schema counts", async (t) => {
+  const { root, dir, file } = await setup(t);
+  const saved = join(root, "baseline.json"),
+    prior = join(root, "prior.mjs");
+  cpSync(file, prior);
+  const args = [dir, "--previous", prior];
+  const before = await verify(args);
+  writeFileSync(saved, JSON.stringify(before));
+  const client = join(dir, "client.mjs");
+  const source = readFileSync(client, "utf8");
+  writeFileSync(client, source.replace("mount(ctx", "if (enabled) mount(ctx"));
+  const partial = await verify([...args, "--baseline", saved, "--stage-changes"]);
+  assert.equal(partial.exitCode, 3);
+  assert.equal(detail(partial, "doctor").status, "unknown");
+  assert.equal(detail(partial, "doctor").counts, undefined);
+  writeFileSync(client, source);
+  stage(before, "schema").evidence.counts.high = 1;
+  writeFileSync(saved, JSON.stringify(before));
+  const corrupt = cli(2, ...args, "--baseline", saved, "--stage-changes");
+  assert.match(stage(corrupt, "comparison").error, /Invalid stage/);
+});

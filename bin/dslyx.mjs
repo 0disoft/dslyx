@@ -6,7 +6,7 @@ const args = process.argv.slice(2);
 const json = args.includes("--json");
 const usage =
   "Usage: dslyx check [directory] [--json] [--playground [--locale en]] | dslyx dev [entry.jsx|project-directory] [--port 5173] [--experimental-fields | --generate]\n" +
-  "  dslyx verify <directory> [--strict-surfaces] [--baseline report.json] [--previous path] [--replay case.json] [--host executable --run --trust-build [--timeout ms]] [--json]\n" +
+  "  dslyx verify <directory> [--strict-surfaces] [--baseline report.json [--stage-changes]] [--previous path] [--replay case.json] [--host executable --run --trust-build [--timeout ms]] [--json]\n" +
   "  dslyx visual [directory] [--full | --case ID | --replay case.json] [--out directory] [--json]\n" +
   "  dslyx update [directory] [--explain | [--restore ID] [--write]] [--json]\n" +
   "  dslyx replay <case.json> [--json] | dslyx replay --fingerprint <definition.mjs> [--json]\n" +
@@ -33,6 +33,27 @@ try {
           step.summary ?? step.reason ?? "",
         );
         if (step.id === "comparison") {
+          for (const stage of step.evidence?.stageChanges?.stages ?? []) {
+            const n = stage.counts;
+            console.log(
+              "  ",
+              stage.id,
+              n
+                ? n.added + " added, " + n.existing + " existing, " + n.resolved + " resolved"
+                : stage.status,
+              stage.reason ?? "",
+            );
+            for (const row of stage.groups ?? []) {
+              if (!row.added && !row.resolved) continue;
+              const location = row.step ? ["step " + row.step, row.action] : [row.file, row.target];
+              console.log(
+                "    ",
+                row.added ? "+" + row.added : "-" + row.resolved,
+                row.code,
+                ...location.filter(Boolean),
+              );
+            }
+          }
           for (const row of step.evidence?.groups ?? []) {
             if (!row.added && !row.resolved) continue;
             const delta = row.added ? "+" + row.added : "-" + row.resolved;
