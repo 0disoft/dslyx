@@ -1,3 +1,4 @@
+import { monitorForm, subscribeDiagnostics } from "./diagnostics.mjs";
 import { put } from "../src/bindings.mjs";
 import { createPeak } from "./peak.mjs";
 import { createI18n } from "../src/i18n.mjs";
@@ -55,9 +56,17 @@ export function scenarioForm(scenario, base) {
   };
 }
 
+function sampleSession(scenario) {
+  const monitor = monitorForm(scenarioForm(scenario, { enabled: true }));
+  const editor = createEditor({
+    form: monitor.form,
+    fields: [{ id: "enabled", type: "toggle", label: "feature" }],
+  });
+  return { monitor, editor };
+}
+
 export function makeModel(scenario) {
-  const form = scenarioForm(scenario, { enabled: true });
-  return createEditor({ form, fields: [{ id: "enabled", type: "toggle", label: "feature" }] });
+  return sampleSession(scenario).editor;
 }
 
 export function createSample(React) {
@@ -101,10 +110,14 @@ export function createSample(React) {
     );
   }
   const { Review, useEditor } = createFormUI(React);
-  return function Sample({ example, locale, theme, scenario, source, Custom }) {
+  return function Sample({ example, locale, theme, scenario, source, Custom, diagnostic }) {
     const peak = example === "peak";
     const words = sampleCopy[locale] ?? sampleCopy.en;
-    const editor = React.useMemo(() => makeModel(scenario), [scenario, example]);
+    const { monitor, editor } = React.useMemo(() => sampleSession(scenario), [scenario, example]);
+    React.useLayoutEffect(
+      () => subscribeDiagnostics(monitor, editor, diagnostic),
+      [monitor, editor, diagnostic],
+    );
     React.useEffect(() => () => editor.dispose(), [editor]);
     const state = useEditor(editor);
     const toggle = React.useRef(null);

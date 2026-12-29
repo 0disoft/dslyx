@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.10.0 · Private evaluation
+
+- Add opt-in Playground save diagnostics for the sample editor and generated persistent settings. Compare form requests, snapshots and outcomes with editor state transitions.
+- Keep the latest 500 sanitized events in memory. Export JSON without draft values, raw storage paths, exception text or stacks. Closing diagnostics discards the recording.
+
 ## 1.9.0 · Private evaluation
 
 - Add a read-only schema diff for settings projects and definition files. Distinguish storage and validation risks from changes to inherited defaults and presentation.

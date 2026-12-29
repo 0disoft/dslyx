@@ -1,3 +1,4 @@
+import { monitorForm, subscribeDiagnostics } from "./diagnostics.mjs";
 import { guard } from "./services.mjs";
 import { bindings, put } from "../src/bindings.mjs";
 import React from "react";
@@ -6,6 +7,15 @@ import { languageOf, track } from "./lookups.mjs";
 import { categories, messages } from "project-definition";
 import { mount } from "project-settings";
 import { scenarioForm } from "./sample.mjs";
+
+function ObservedActions({ monitor, diagnostic, children }) {
+  const editor = children?.props?.editor;
+  React.useLayoutEffect(
+    () => subscribeDiagnostics(monitor, editor, diagnostic),
+    [monitor, editor, diagnostic],
+  );
+  return children;
+}
 
 // Run the real settings entry inside the sandbox. No host process or user profile is loaded.
 function connect(locale, scenario, stress) {
@@ -18,7 +28,7 @@ function connect(locale, scenario, stress) {
   const fields = categories.filter((c) => !c.repeat).flatMap((c) => c.items);
   bindings(fields);
   for (const field of fields) put(base, field.binding.path, field.default);
-  const form = scenarioForm(scenario, base);
+  const monitor = monitorForm(scenarioForm(scenario, base));
   const listeners = new Set();
   const cleanup = [];
   let Panel;
@@ -30,7 +40,7 @@ function connect(locale, scenario, stress) {
         return () => listeners.delete(fn);
       },
     },
-    configForms: { get: () => form },
+    configForms: { get: () => monitor.form },
     effect(setup) {
       const dispose = setup();
       if (typeof dispose === "function") cleanup.push(dispose);
@@ -43,33 +53,40 @@ function connect(locale, scenario, stress) {
         if (slot.name === "settings.section") {
           if (Panel) throw Error("Expected one settings section");
           const expanded = new WeakSet();
-          Panel =
-            DSLYX_TRACE || stress === "long"
-              ? function TracedPage() {
-                  const element = view();
-                  const store = element.props.store;
-                  if (stress === "long" && !expanded.has(store)) {
-                    const translate = store.t;
-                    const labels = new Set(
-                      categories.flatMap((c) => c.items.map((item) => item.label)),
-                    );
-                    store.t = (key, params) => {
-                      const text = translate(key, params);
-                      return labels.has(key) || key === "common.apply"
-                        ? [text, text, text].join(" · ")
-                        : text;
-                    };
-                    expanded.add(store);
-                  }
-                  // Custom renderers close over this same sandbox store.
-                  store.t = track(
-                    store.t,
-                    (key) => languageOf(key, store.getSnapshot().locale, messages, common),
-                    true,
-                  );
-                  return element;
-                }
-              : view;
+          Panel = function TracedPage({ diagnostic }) {
+            const element = view();
+            if (!React.isValidElement(element)) return element;
+            const { store, actions } = element.props;
+            if (DSLYX_TRACE || stress === "long") {
+              if (stress === "long" && !expanded.has(store)) {
+                const translate = store.t;
+                const labels = new Set(
+                  categories.flatMap((c) => c.items.map((item) => item.label)),
+                );
+                store.t = (key, params) => {
+                  const text = translate(key, params);
+                  return labels.has(key) || key === "common.apply"
+                    ? [text, text, text].join(" · ")
+                    : text;
+                };
+                expanded.add(store);
+              }
+              // Custom renderers close over this same sandbox store.
+              store.t = track(
+                store.t,
+                (key) => languageOf(key, store.getSnapshot().locale, messages, common),
+                true,
+              );
+            }
+            if (!actions) return element;
+            return React.cloneElement(element, {
+              actions: (props) => (
+                <ObservedActions monitor={monitor} diagnostic={diagnostic}>
+                  {actions(props)}
+                </ObservedActions>
+              ),
+            });
+          };
         }
       },
     },
@@ -95,9 +112,9 @@ function connect(locale, scenario, stress) {
   };
 }
 
-export default function Project({ locale, scenario, stress }) {
+export default function Project({ locale, scenario, stress, diagnostic }) {
   const session = React.useMemo(() => connect(locale, scenario, stress), [scenario, stress]);
   React.useLayoutEffect(() => session.language(locale), [locale, session]);
   React.useEffect(() => session.dispose, [session]);
-  return <session.Panel />;
+  return <session.Panel diagnostic={diagnostic} />;
 }

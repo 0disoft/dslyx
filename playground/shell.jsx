@@ -1,3 +1,4 @@
+import { Timeline } from "./timeline.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { languages } from "../src/messages.mjs";
@@ -156,10 +157,23 @@ function App() {
   );
   const surface = s.surface ?? catalog[0]?.key;
   const active = catalog.find((row) => row.key === surface);
+  const [recording, record] = useState(false);
+  const toggle = useRef(null);
+  const supported = s.example !== "custom" || !DSLYX_PROJECT || active?.source === "persistent";
+  const diagnostic = useMemo(
+    () => (recording && supported ? crypto.randomUUID() : null),
+    [recording, supported, run, s.example, s.surface, s.scenario, s.stress],
+  );
+  useEffect(() => {
+    if (!supported) record(false);
+  }, [supported]);
   const reset = () => restart((n) => n + 1);
   const update = (changes) => set((old) => ({ ...old, ...changes }));
   const sync = () =>
-    frame.current?.contentWindow.postMessage({ type: "dslyx-preview", state: s }, "*");
+    frame.current?.contentWindow.postMessage(
+      { type: "dslyx-preview", state: { ...s, diagnostic } },
+      "*",
+    );
   useEffect(() => {
     const ro = new ResizeObserver(([entry]) => resize(Math.floor(entry.contentRect.width)));
     ro.observe(canvas.current);
@@ -188,7 +202,7 @@ function App() {
   useEffect(() => {
     history.replaceState(null, "", "/#" + id);
     sync();
-  }, [id]);
+  }, [id, diagnostic]);
   useEffect(() => {
     if (notice) {
       const timer = setTimeout(() => tell(""), 2400);
@@ -225,6 +239,42 @@ function App() {
 
         <b>Playground</b>
         <span className="tag">로컬 모의 환경 · 외부 연결 차단</span>
+        {supported && (
+          <div
+            role="tablist"
+            aria-label="작업 모드"
+            className="trace-toggle"
+            onKeyDown={(e) => {
+              if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+              e.preventDefault();
+              const toTrace =
+                e.key === "End" || (e.key !== "Home" && e.target.id === "preview-mode");
+              e.currentTarget.children[toTrace ? 1 : 0].focus();
+            }}
+          >
+            <button
+              role="tab"
+              ref={toggle}
+              id="preview-mode"
+              aria-selected={!diagnostic}
+              aria-controls="workspace"
+              tabIndex={diagnostic ? -1 : 0}
+              onClick={() => record(false)}
+            >
+              미리보기
+            </button>
+            <button
+              role="tab"
+              id="trace-mode"
+              aria-selected={!!diagnostic}
+              aria-controls="workspace"
+              tabIndex={diagnostic ? 0 : -1}
+              onClick={() => record(true)}
+            >
+              저장 진단
+            </button>
+          </div>
+        )}
         <button className="restart" onClick={reset}>
           <Icon id="reset" />
           재실행
@@ -394,43 +444,61 @@ function App() {
         </section>
       </aside>
       <main>
-        <div ref={canvas} className="canvas" data-theme={s.theme}>
-          {issue && <pre role="alert">{issue}</pre>}
-          <WidthRuler actual={actual} requested={s.width} change={update} />
-          {DSLYX_PROJECT && s.example === "custom" && (
-            <div className="tip" role="note" style={{ width: actual }}>
-              {active?.source === "kit" ? (
-                "신뢰하는 dsh-kit 코드만 실행하세요. 메인 화면과 등록 사전만 모의 실행합니다."
-              ) : active?.source !== "persistent" ? (
-                "신뢰하는 코드만 실행하세요. 화면 전환 시 초안이 초기화됩니다. 서비스와 권한은 실제 DSH에서 확인하세요."
-              ) : (
-                <>
-                  신뢰하는 코드만 실행하세요. 설정은 메모리에만 저장됩니다.
-                  {catalog.length > 1 && " 화면 전환 시 초안이 초기화됩니다."} DSH 등록·권한·저장은
-                  별도로 확인하세요.
-                  {s.stress === "long" &&
-                    " 긴 번역 검사 중입니다. 항목 이름과 적용 문구를 세 번 반복합니다."}
-                  {s.scenario === "empty" && " 저장된 사용자 값이 없어 기본값을 표시합니다."}
-                  {prompts[s.scenario] && " " + prompts[s.scenario].replace("스위치를", "값을")}
-                </>
-              )}
-            </div>
+        <div
+          className="workspace"
+          id="workspace"
+          role={supported ? "tabpanel" : undefined}
+          aria-labelledby={supported ? (diagnostic ? "trace-mode" : "preview-mode") : undefined}
+        >
+          <div ref={canvas} className="canvas" data-theme={s.theme}>
+            {issue && <pre role="alert">{issue}</pre>}
+            <WidthRuler actual={actual} requested={s.width} change={update} />
+            {DSLYX_PROJECT && s.example === "custom" && (
+              <div className="tip" role="note" style={{ width: actual }}>
+                {active?.source === "kit" ? (
+                  "신뢰하는 dsh-kit 코드만 실행하세요. 메인 화면과 등록 사전만 모의 실행합니다."
+                ) : active?.source !== "persistent" ? (
+                  "신뢰하는 코드만 실행하세요. 화면 전환 시 초안이 초기화됩니다. 서비스와 권한은 실제 DSH에서 확인하세요."
+                ) : (
+                  <>
+                    신뢰하는 코드만 실행하세요. 설정은 메모리에만 저장됩니다.
+                    {catalog.length > 1 && " 화면 전환 시 초안이 초기화됩니다."} DSH
+                    등록·권한·저장은 별도로 확인하세요.
+                    {s.stress === "long" &&
+                      " 긴 번역 검사 중입니다. 항목 이름과 적용 문구를 세 번 반복합니다."}
+                    {s.scenario === "empty" && " 저장된 사용자 값이 없어 기본값을 표시합니다."}
+                    {prompts[s.scenario] && " " + prompts[s.scenario].replace("스위치를", "값을")}
+                  </>
+                )}
+              </div>
+            )}
+            {s.example !== "custom" && prompts[s.scenario] && (
+              <div className="tip" role="note" style={{ width: actual }}>
+                {prompts[s.scenario]}
+              </div>
+            )}
+            <iframe
+              id="preview-panel"
+              sandbox="allow-scripts"
+              ref={frame}
+              key={run}
+              onLoad={sync}
+              title="플러그인 미리보기"
+              style={{ width: actual }}
+              src="/preview"
+            />
+          </div>
+          {diagnostic && (
+            <Timeline
+              key={diagnostic}
+              session={diagnostic}
+              frame={frame}
+              close={() => {
+                record(false);
+                toggle.current?.focus();
+              }}
+            />
           )}
-          {s.example !== "custom" && prompts[s.scenario] && (
-            <div className="tip" role="note" style={{ width: actual }}>
-              {prompts[s.scenario]}
-            </div>
-          )}
-          <iframe
-            id="preview-panel"
-            sandbox="allow-scripts"
-            ref={frame}
-            key={run}
-            onLoad={sync}
-            title="플러그인 미리보기"
-            style={{ width: actual }}
-            src="/preview"
-          />
         </div>
       </main>
       {notice && <div role="status">{notice}</div>}

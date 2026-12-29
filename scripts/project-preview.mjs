@@ -75,6 +75,10 @@ export async function projectPreview(root) {
     assert.equal(await field("한도").inputValue(), "72");
     assert.equal(await frame.locator("html").evaluate((n) => n.style.colorScheme), "dark");
     assert.equal(await page.locator("iframe").evaluate((n) => n.clientWidth), 320);
+    const trace = page.getByRole("region", { name: "저장 진단", exact: true });
+    await page.getByRole("tab", { name: "저장 진단" }).click();
+    await trace.locator('[data-state="draft"]').waitFor();
+    assert.equal(await field("추가").inputValue(), "private-draft");
     await click("현재 설정 저장");
     assert.equal(new URL(page.url()).search, "");
     assert.equal(
@@ -99,6 +103,30 @@ export async function projectPreview(root) {
     await button("Use inherited value · Limit").waitFor({ state: "detached" });
     assert.equal(await field("Limit").inputValue(), "10");
     assert.equal(await field("Extra").inputValue(), "private-draft");
+    await trace.getByText(/해제 · 대상/).waitFor();
+    const download = page.waitForEvent("download");
+    await click("JSON 내보내기");
+    const text = readFileSync(await (await download).path(), "utf8");
+    assert.doesNotMatch(text, /private-draft|limit|extra|stack|path|value/i);
+    const rows = JSON.parse(text);
+    assert.deepEqual(
+      rows.filter((row) => row.kind === "request").map((row) => row.op),
+      ["set", "set", "unset"],
+    );
+    assert.equal(
+      rows.filter((row) => row.kind === "result" && row.result === "accepted").length,
+      2,
+    );
+    assert.equal(
+      rows.findLast((row) => row.op === "unset").target,
+      rows.findLast((row) => row.op === "set").target,
+    );
+    await click("끄고 지우기");
+    await trace.waitFor({ state: "detached" });
+    assert.equal(await field("Extra").inputValue(), "private-draft");
+    await page.getByRole("tab", { name: "저장 진단" }).click();
+    await trace.locator('[data-state="ready"]').waitFor();
+    assert.equal(await trace.locator('[data-kind="request"]').count(), 0);
     for (const [scenario, recover] of [
       ["저장 오류", "Retry"],
       ["저장 충돌", "Keep draft on current version"],
@@ -108,11 +136,16 @@ export async function projectPreview(root) {
       assert.equal(await field("Extra").inputValue(), "seed");
       await field("Extra").fill("retry");
       await button("Apply").click();
+      await trace.locator('[data-state="refused"]').waitFor();
+      await trace
+        .locator(scenario === "저장 충돌" ? '[data-state="conflict"]' : '[data-state="failed"]')
+        .waitFor();
       await button(recover).click();
       if (scenario === "저장 충돌") await button("Apply").click();
       await button("Use inherited value · Extra").waitFor();
       assert.equal(await field("Extra").inputValue(), "retry");
     }
+    await click("끄고 지우기");
     await click("정상");
     const conditional = changed
       .replace('id: "advanced",', 'id: "advanced", when: {key:"enabled"},')

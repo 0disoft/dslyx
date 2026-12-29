@@ -173,24 +173,43 @@ async function mock(root) {
     await page.reload();
     await visible("Tarifvergleich");
     await page.getByLabel("언어").selectOption("ko");
+    const diagnostics = page.getByRole("region", { name: "저장 진단", exact: true });
+    await page.getByRole("tab", { name: "미리보기", exact: true }).press("ArrowRight");
+    await page.keyboard.press("Enter");
+    await diagnostics.locator('[data-kind="snapshot"]').waitFor();
     await click("빈 목록");
     await visible("등록된 항목이 없습니다.");
+    await toggle.click();
+    await preview.getByRole("button", { name: "적용", exact: true }).click();
+    await diagnostics.locator('[data-state="accepted"]').waitFor();
     await click("읽기 전용");
     await visible("읽기 전용");
     assert.ok(await toggle.isDisabled());
+    await diagnostics.locator('[data-state="readonly"]').waitFor();
+    assert.equal(await diagnostics.locator('[data-kind="request"]').count(), 0);
     for (const scenario of ["느린 응답", "저장 오류", "저장 충돌"]) {
       await click(scenario);
       await preview.getByRole("switch", { checked: true, disabled: false }).click();
       const apply = () => preview.getByRole("button", { name: "적용", exact: true }).click();
       await apply();
-      if (scenario === "느린 응답") await visible("적용 중…");
+      if (scenario === "느린 응답") {
+        await visible("적용 중…");
+        await diagnostics.locator('[data-kind="request"]').waitFor();
+        assert.equal(await diagnostics.locator('[data-kind="result"]').count(), 0);
+      } else {
+        await diagnostics.locator('[data-state="refused"]').waitFor();
+        await diagnostics.locator(scenario === "저장 충돌" ? '[data-state="conflict"]' : '[data-state="failed"]').waitFor();
+      }
       if (scenario === "저장 오류") await preview.getByRole("button", { name: "다시 시도" }).click();
       if (scenario === "저장 충돌") {
         await preview.getByRole("button", { name: "초안 유지" }).click();
         await apply();
       }
       await visible("저장됨");
+      await diagnostics.locator('[data-state="accepted"]').waitFor();
     }
+    await page.getByRole("tab", { name: "미리보기", exact: true }).click();
+    await diagnostics.waitFor({ state: "detached" });
     // Replay the conflict and take the discard path without resetting the editor again.
     await click("재실행");
     await preview.getByRole("switch", { checked: true, disabled: false }).click();

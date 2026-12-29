@@ -1,4 +1,4 @@
-# dslyx API · 1.9.0
+# dslyx API · 1.10.0
 
 [Repeatable settings](rows.ko.md) are opt-in. Add a category with `repeat: {rows: "rulesById", order: "ruleOrder"}` for staged editing with stable row keys. Existing 1.0 projects need no changes. Use `editor.target(columnId, rowKey)` for repeated cells. A row removal and a field reset have distinct storage operations.
 
@@ -20,6 +20,8 @@ ES modules, Node 26 for the CLI. Browser modules use the React instance supplied
 |`dslyx check [dir] --playground [--locale en]`|Run trusted code in a local preview and correlate lookups with static results. Exit status follows the static findings.|
 |`dslyx visual [dir] [--full]`|Check a trusted settings project. Replay with `--case ID` or save failure evidence with `--out dir`.|
 |`dslyx dev [entry.jsx or project directory] --port 5173`|Start the loopback Playground. Open a trusted JSX component or [select a template or generated project screen](playground.ko.md). Stop with Ctrl+C.|
+
+The Playground [save diagnostics tab](playground.ko.md#save-trace) is opt-in. The exported JSON array contains `seq`, `ms`, `kind` and `observed`. Request rows add `request`, `requested`, `target` and `op`. Result rows include the request number, requested revision and `result`. Editor rows add `state`. Targets are numeric aliases local to the recording. No public editor or adapter API changes are required.
 
 All commands except dev accept `--json`. Exit 0 means success with possible warnings, 1 indicates a conflict, a missing connection, a visual failure or a confirmed check error, and 2 indicates invalid input or an execution error.
 

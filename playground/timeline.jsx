@@ -1,0 +1,125 @@
+import { useLayoutEffect, useState, useRef } from "react";
+import { appendEvent, limit } from "./diagnostics.mjs";
+import "./timeline.css";
+
+const states = {
+  ready: "대기",
+  readonly: "읽기 전용",
+  unavailable: "사용 불가",
+  draft: "변경 있음",
+  saving: "저장 중",
+  conflict: "충돌",
+  uncertain: "결과 미확인",
+  failed: "저장 실패",
+  invalid: "입력 오류",
+};
+const results = {
+  accepted: "수락 (true)",
+  refused: "거부 (false)",
+  unknown: "반환값 미확인",
+  rejected: "비동기 예외",
+  exception: "호출 예외",
+};
+function describe(row) {
+  switch (row.kind) {
+    case "editor":
+      return states[row.state];
+    case "snapshot":
+      return "스냅샷";
+    case "request":
+      return (row.op === "set" ? "설정" : "해제") + " · 대상 " + row.target;
+    case "result":
+      return results[row.result];
+  }
+}
+function download(rows) {
+  const url = URL.createObjectURL(
+    new Blob([JSON.stringify(rows, null, 2)], { type: "application/json" }),
+  );
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "dslyx-settings-trace.json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+export function Timeline({ frame, session, close }) {
+  const [rows, setRows] = useState([]);
+  const body = useRef(null);
+  const follows = useRef(true);
+  useLayoutEffect(() => {
+    function receive({ source, data }) {
+      if (
+        source !== frame.current?.contentWindow ||
+        data?.type !== "dslyx-diagnostic" ||
+        data.session !== session
+      )
+        return;
+      setRows((previous) => appendEvent(previous, data.event));
+    }
+    window.addEventListener("message", receive);
+    return () => window.removeEventListener("message", receive);
+  }, [frame, session]);
+  useLayoutEffect(() => {
+    if (follows.current) body.current.scrollTop = body.current.scrollHeight;
+  }, [rows]);
+  const editor = rows.findLast((r) => r.kind === "editor");
+  return (
+    <div className="timeline" role="region" aria-label="저장 진단" id="settings-trace">
+      <div className="trace-tools">
+        <strong>저장 진단</strong>
+        <span role="status">편집기 · {editor ? states[editor.state] : "연결 중"}</span>
+        <span className="trace-count">
+          {rows.length} / {limit}건
+        </span>
+        <div className="trace-buttons">
+          <button disabled={!rows.length} onClick={() => download(rows)}>
+            JSON 내보내기
+          </button>
+          <button onClick={close}>끄고 지우기</button>
+        </div>
+      </div>
+      <div
+        className="trace-log"
+        ref={body}
+        tabIndex={0}
+        role="region"
+        aria-label="저장 이벤트 시간순 기록"
+        onScroll={({ currentTarget: n }) => {
+          follows.current = n.scrollHeight - n.scrollTop - n.clientHeight < 6;
+        }}
+      >
+        <table aria-label="설정 저장 기록">
+          <thead>
+            <tr>
+              <th>순번</th>
+              <th>경과</th>
+              <th>요청</th>
+              <th>구분</th>
+              <th>동작 · 결과</th>
+              <th>
+                버전 <span>요청 → 관찰</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.seq} data-kind={row.kind} data-state={row.state ?? row.result}>
+                <td>{row.seq}</td>
+                <td>+{row.ms} ms</td>
+                <td>{row.request ?? "—"}</td>
+                <td>{row.kind === "editor" ? "편집기" : "폼"}</td>
+                <td>{describe(row)}</td>
+                <td>
+                  {row.requested ?? "—"} → {row.observed ?? "—"}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p>
+        최근 500건만 보관하며 값과 경로는 기록하지 않습니다. 충돌 여부는 편집기 상태에서 확인하세요.
+      </p>
+    </div>
+  );
+}
