@@ -1,0 +1,279 @@
+import { lstatSync, readFileSync, readdirSync, mkdtempSync, unlinkSync, rmdirSync } from "node:fs";
+import { resolve, join, posix, basename } from "node:path";
+import ts from "typescript";
+import { safePath, writeChanges } from "./scaffold.mjs";
+import { digest, isDigest, version } from "./ownership.mjs";
+import { wiring } from "./doctor.mjs";
+
+const names = new Map([
+  ["settings", "settings.section"],
+  ["sidebar", "sidebar.panellist"],
+  ["main", "main"],
+  ["composer", "conversation.input.right"],
+]);
+const moduleFile = "dslyx/surfaces.mjs";
+const typesFile = "dslyx/surfaces.d.mts";
+const hostFile = "dslyx/surface-host.mjs";
+const record = ".dslyx/surfaces.json";
+const outputs = [moduleFile, typesFile, hostFile];
+const stat = (path) => lstatSync(path, { throwIfNoEntry: false });
+const identifier = /^[a-z0-9][a-z0-9._-]*$/;
+const json = (value) => JSON.stringify(value, null, 2);
+
+function read(dir, file) {
+  const path = safePath(dir, file);
+  const meta = stat(path);
+  if (!meta) return;
+  if (!meta.isFile()) throw Error("Expected a regular file: " + file);
+  return readFileSync(path, "utf8");
+}
+
+function metadata(file, text, kind, folder) {
+  const ast = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  function fail(message) {
+    return Error(file + ": " + message);
+  }
+  if (ast["parseDiagnostics"].length) throw fail("Invalid TSX");
+  const has = (node, flag) => node.modifiers?.some((m) => m.kind === flag);
+  const defaults = ast.statements.filter(
+    (s) => has(s, ts.SyntaxKind.DefaultKeyword) || ts.isExportAssignment(s),
+  );
+  const component = defaults[0];
+  if (
+    defaults.length !== 1 ||
+    !ts.isFunctionDeclaration(component) ||
+    !component.body ||
+    component.asteriskToken ||
+    has(component, ts.SyntaxKind.AsyncKeyword) ||
+    component.parameters.length > 1
+  )
+    throw fail("Use export default function View(props) { ... }");
+  const declarations = ast.statements.flatMap((s) =>
+    ts.isVariableStatement(s) && has(s, ts.SyntaxKind.ExportKeyword)
+      ? s.declarationList.declarations.filter((d) => d.name.getText() === "meta")
+      : [],
+  );
+  if (kind === "main") {
+    if (declarations.length) throw fail("Define meta on sidebar.tsx only");
+    return;
+  }
+  const decl = declarations[0];
+  if (
+    declarations.length !== 1 ||
+    !(decl.parent.flags & ts.NodeFlags.Const) ||
+    !decl.initializer ||
+    !ts.isObjectLiteralExpression(decl.initializer)
+  )
+    throw fail("Expected export const meta = { ... }");
+  const props = new Map();
+  for (const p of decl.initializer.properties) {
+    if (!ts.isPropertyAssignment(p)) throw Error(file + ": Expected literal metadata properties");
+    const key = p.name.getText().replace(/^(['"])(.*)\1$/, "$2");
+    const val = p.initializer;
+    if (
+      props.has(key) ||
+      !["id", "label", "order", ...(kind === "settings" ? ["namespace"] : [])].includes(key)
+    )
+      throw fail("Duplicate or unsupported metadata: " + key);
+    if (key === "order") {
+      if (!ts.isNumericLiteral(val) || !Number.isSafeInteger(Number(val.text)))
+        throw fail("Expected a non-negative integer order");
+      props.set(key, Number(val.text));
+    } else {
+      if (
+        !ts.isStringLiteral(val) ||
+        !val.text.trim() ||
+        (key !== "label" && !identifier.test(val.text))
+      )
+        throw fail("Expected a static " + key + " string");
+      props.set(key, val.text);
+    }
+  }
+  if (kind === "settings" && !props.has("namespace"))
+    throw fail("Specify a storage namespace independently of the settings id");
+  const id = props.get("id") ?? folder;
+  return {
+    id,
+    label: props.get("label") ?? id,
+    order: props.get("order") ?? 90,
+    ...(kind === "settings" ? { namespace: props.get("namespace") } : {}),
+  };
+}
+
+function discover(dir, existing) {
+  const root = join(dir, "surfaces");
+  if (!stat(root)) return [];
+  if (!stat(root).isDirectory()) throw Error("Unsafe surfaces directory");
+  const rows = [];
+  const generated = new Set();
+  const seen = new Set();
+  for (const { file, slot, id } of existing) {
+    const key = slot + ":" + id;
+    if (file === moduleFile) {
+      if (generated.has(key))
+        throw Error("Duplicate slot " + key + ". Call mountSurfaces only once.");
+      generated.add(key);
+    } else seen.add(key);
+  }
+  for (const folder of readdirSync(root).sort()) {
+    const path = join(root, folder);
+    const meta = stat(path);
+    if (meta.isSymbolicLink()) throw Error("Unsafe surface link: " + folder);
+    if (!meta.isDirectory()) continue;
+    const group = new Map();
+    for (const [kind, slot] of names) {
+      const file = "surfaces/" + folder + "/" + kind + ".tsx";
+      const text = read(dir, file);
+      if (text === undefined) continue;
+      if (!identifier.test(folder)) throw Error("Invalid surface directory: " + folder);
+      group.set(kind, { kind, slot, file, ...metadata(file, text, kind, folder) });
+    }
+    if (group.has("main") !== group.has("sidebar"))
+      throw Error("Expected both sidebar.tsx and main.tsx in surfaces/" + folder);
+    for (const row of group.values()) {
+      if (row.kind === "main") row.id = group.get("sidebar").id;
+      const key = row.slot + ":" + row.id;
+      if (seen.has(key)) throw Error("Duplicate slot " + key + " at " + row.file);
+      seen.add(key);
+      rows.push(row);
+    }
+  }
+  return rows;
+}
+
+function render(rows) {
+  const imports = ['import { registerSurfaces } from "./surface-host.mjs";'];
+  const calls = [];
+  rows.forEach(({ kind, file, id, label, order, namespace }, i) => {
+    imports.push("import View" + i + ' from "../' + file + '";');
+    if (kind === "main") return;
+    const view = (index) => "bind(View" + index + ", " + JSON.stringify({ id, namespace }) + ")";
+    const option =
+      kind === "sidebar"
+        ? "sidebar: { icon: " + view(i) + ", view: " + view(i + 1) + " }"
+        : kind + ": " + view(i);
+    calls.push(
+      "  registerSurfaces(ctx, { id: " +
+        JSON.stringify(id) +
+        ", label: " +
+        JSON.stringify(label) +
+        ", order: " +
+        order +
+        ", " +
+        option +
+        " });",
+    );
+  });
+  const header = "// Generated by dslyx generate. Edit surfaces/ and regenerate.\n";
+  const list = json(rows);
+  const source =
+    header +
+    imports.join("\n") +
+    "\nexport const surfaces = " +
+    list +
+    ";\n" +
+    "export function mountSurfaces(ctx, React) {\n" +
+    "  const bind = (View, props) => (hostProps) => React.createElement(View, { ...hostProps, ...props, ctx, React });\n" +
+    calls.join("\n") +
+    "\n}\n";
+  const types =
+    header +
+    "export declare const surfaces: readonly " +
+    list +
+    ";\n" +
+    'export type Surface = typeof surfaces[number];\nexport type SurfaceId = Surface["id"];\n' +
+    "export interface SurfaceProps<Context, Runtime> { ctx: Context; React: Runtime; id: SurfaceId; namespace?: string }\n" +
+    "export declare function mountSurfaces(ctx: { slots: { inject(name: string, setup: () => () => void): unknown; register(options: { name: string }, component: () => unknown): () => void } }, React: { createElement(view: () => null, props: object): unknown }): void;\n";
+  const files = {
+    [moduleFile]: source,
+    [typesFile]: types,
+    [hostFile]: readFileSync(new URL("./host.mjs", import.meta.url), "utf8"),
+  };
+  files[record] =
+    json({
+      format: 1,
+      generatedBy: version,
+      files: Object.fromEntries(outputs.map((file) => [file, digest(files[file])])),
+    }) + "\n";
+  return files;
+}
+
+function commit(dir, changes, files) {
+  const temp = mkdtempSync(join(dir, ".dslyx-generate-"));
+  const plan = changes.map((change, i) => ({ ...change, backup: basename(temp) + "/" + i }));
+  try {
+    writeChanges(dir, plan, files);
+  } catch (error) {
+    if (!readdirSync(temp).length) rmdirSync(temp);
+    throw error;
+  }
+  for (const { backup, expected } of plan) {
+    if (!expected) continue;
+    if (digest(read(dir, backup)) !== expected)
+      throw Error("Generated files committed. Preserved changed backup: " + backup);
+    unlinkSync(join(dir, backup));
+  }
+  rmdirSync(temp);
+}
+
+export function generate(directory, { write = false, rollback = false } = {}) {
+  const dir = resolve(directory);
+  if (!stat(dir)?.isDirectory()) throw Error("Expected a project directory");
+  if (!rollback && JSON.parse(read(dir, "package.json") ?? "{}")?.dslyx?.surfaces !== true)
+    throw Error("Opt in with dslyx.surfaces = true in package.json before generating");
+  const prior = read(dir, record);
+  const data = prior === undefined ? null : JSON.parse(prior);
+  if (
+    prior !== undefined &&
+    (data?.format !== 1 ||
+      typeof data.generatedBy !== "string" ||
+      !data.files ||
+      Object.keys(data.files).length !== outputs.length ||
+      !outputs.every((f) => isDigest(data.files[f])))
+  )
+    throw Error("Invalid surface ownership record: " + record);
+  const { entry, info, kit, pkg } = rollback
+    ? { entry: null, info: null, kit: false, pkg: null }
+    : wiring(dir);
+  const surfaces = rollback ? [] : discover(dir, info?.registrations ?? []);
+  const files = rollback ? {} : render(surfaces);
+  const changes = [...outputs, record].map((file) => {
+    const current = read(dir, file);
+    const expected = current === undefined ? undefined : digest(current);
+    const owned = file === record || (!!data && data.files[file] === expected);
+    const status =
+      current === undefined
+        ? rollback
+          ? "absent"
+          : "create"
+        : !owned
+          ? "conflict"
+          : rollback
+            ? "remove"
+            : current === files[file]
+              ? "unchanged"
+              : "replace";
+    return { file, status, expected };
+  });
+  const blocked = changes.some((c) => c.status === "conflict");
+  const pending = changes.filter((c) => ["create", "replace", "remove"].includes(c.status));
+  const written = write && !blocked ? pending.length : 0;
+  if (written) commit(dir, pending, files);
+  const path = posix.relative(posix.dirname(entry ?? "client.mjs"), moduleFile);
+  const next = rollback
+    ? ["Remove the mountSurfaces call and import from your client."]
+    : [
+        "Client entry: " + (entry ?? "choose the client entry manually"),
+        'import { mountSurfaces } from "' + (path.startsWith(".") ? path : "./" + path) + '";',
+        kit
+          ? 'Use import * as React from "react" with the shell runtime.'
+          : 'Use the host React instance from factory(require) via require("react").',
+        "Inject slots and call mountSurfaces(ctx, React) once inside apply(ctx).",
+      ];
+  if (
+    surfaces.some((row) => row.kind === "settings") &&
+    !pkg?.dsh?.client?.inject?.includes("@deepseek-ai/dsh-client-ui-settings")
+  )
+    next.push("Append @deepseek-ai/dsh-client-ui-settings to package.json dsh.client.inject.");
+  return { dir, entry, surfaces, changes, blocked, written, next };
+}

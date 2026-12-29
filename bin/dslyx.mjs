@@ -8,6 +8,7 @@ const usage =
   "Usage: dslyx check [directory] [--json] [--playground [--locale en]] | dslyx dev [entry.jsx|project-directory] [--port 5173]\n" +
   "  dslyx visual [directory] [--full | --case ID] [--out directory] [--json]\n" +
   "  dslyx update [directory] [--restore ID] [--write] [--json]\n" +
+  "  dslyx generate [directory] [--write] [--rollback] [--json]\n" +
   "  dslyx inspect [directory] [--json]\n" +
   "  dslyx doctor [directory] [--json]\n" +
   "  dslyx create dsh-name --template settings|list|custom [--dry-run] [--json]\n" +
@@ -87,6 +88,33 @@ try {
             ? result.written + " files written, including records."
             : "Preview only. No files written.",
       );
+    }
+    if (result.blocked) process.exitCode = 1;
+  } else if (args[0] === "generate") {
+    const { values, positionals } = parseArgs({
+      args: args.slice(1),
+      allowPositionals: true,
+      options: {
+        json: { type: "boolean" },
+        write: { type: "boolean" },
+        rollback: { type: "boolean" },
+      },
+    });
+    if (positionals.length > 1) throw Error(usage);
+    const { generate } = await import("../src/generate.mjs");
+    const result = generate(positionals[0] ?? ".", values);
+    if (json) console.log(JSON.stringify(result, null, 2));
+    else {
+      for (const { slot, id, file } of result.surfaces) console.log(slot, id, file);
+      for (const { file, status } of result.changes) console.log(status, file);
+      if (result.blocked)
+        console.log("Conflict. No files written. Review untracked or edited outputs.");
+      else {
+        console.log(
+          values.write ? result.written + " files changed." : "Preview only. No files written.",
+        );
+        for (const line of result.next) console.log(line);
+      }
     }
     if (result.blocked) process.exitCode = 1;
   } else if (args[0] === "inspect") {

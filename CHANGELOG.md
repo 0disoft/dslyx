@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0 · Private evaluation
+
+- Generate typed registrations from opt-in settings, sidebar/main and composer files. Pass host React and an explicit settings namespace to each settings view.
+- Check slot collisions and file ownership before writing. Provide entry-specific wiring instructions and verified rollback.
+- Trace generated registrations in inspect and doctor.
+
 ## 1.5.0 · Private evaluation
 
 - Add `dslyx inspect [dir] [--json]` with source locations for slot registrations, translation calls, dictionaries and unresolved references.

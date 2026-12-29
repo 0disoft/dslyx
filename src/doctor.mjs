@@ -5,6 +5,7 @@ import { createGraph, location, walk } from "./modules.mjs";
 import { digest, recordPath, validateRecord } from "./ownership.mjs";
 import { readOptionalFile } from "./check-file.mjs";
 
+const surfaceHost = readFileSync(new URL("./host.mjs", import.meta.url), "utf8");
 const plugin = "@deepseek-ai/dsh-client-ui-settings";
 const literal = (n) => (n && ts.isStringLiteralLike(n) ? n.text : undefined);
 const prop = (obj, key) => obj?.properties?.find((p) => p.name?.text === key);
@@ -69,6 +70,7 @@ function inspect(ast, path, graph) {
   let apply = root.node;
   let inject = graph.exported(ast, "inject").node;
   if (!apply && !graph.index(ast).exports.has("apply")) {
+    const surfaceHost = readFileSync(new URL("./host.mjs", import.meta.url), "utf8");
     const plugin = graph.exported(ast, "default");
     if (
       plugin.node &&
@@ -152,8 +154,10 @@ function inspect(ast, path, graph) {
       if (call === ctx + ".slots.inject" && value(args[0]) === "settings.section")
         settingsInject = true;
       if (
-        target.external === "dslyx/host" &&
-        target.symbol === "registerSurfaces" &&
+        ((target.external === "dslyx/host" && target.symbol === "registerSurfaces") ||
+          (origin === "dslyx/surface-host.mjs" &&
+            helper.name?.text === "registerSurfaces" &&
+            helper.getSourceFile().text === surfaceHost)) &&
         args[0]?.getText() === ctx
       ) {
         const options = graph.resolve(args[1]);

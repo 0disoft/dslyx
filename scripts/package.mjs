@@ -445,8 +445,37 @@ try {
     }
     npm(dir, "run", "build");
     assert.ok(readFileSync(join(dir, "lib/client.js"), "utf8").includes("__ModuleLoader__"));
+    if (layout === "custom") {
+      const pkg = join(dir, "package.json");
+      const manifest = JSON.parse(readFileSync(pkg, "utf8"));
+      writeFileSync(pkg, JSON.stringify({ ...manifest, dslyx: { surfaces: true } }));
+      const folder = join(dir, "surfaces", "actions");
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(
+        join(folder, "composer.tsx"),
+        'export const meta = {}; export default function Action({React}) { return <button>Sample action</button> }',
+      );
+      const generate = (...args) =>
+        JSON.parse(node(root, cli, "generate", dir, "--json", "--write", ...args));
+      const entry = join(dir, "client.mjs");
+      const source = readFileSync(entry, "utf8");
+      const generated = generate();
+      assert.equal(generated.written, 4);
+      assert.equal(readFileSync(entry, "utf8"), source);
+      writeFileSync(
+        entry,
+        generated.next[1] + "\n" + source.replace("apply(ctx) {", "apply(ctx) { mountSurfaces(ctx, React);"),
+      );
+      assert.equal(generate().written, 0);
+      npm(dir, "run", "build");
+      assert.match(readFileSync(join(dir, "lib/client.js"), "utf8"), /Sample action/);
+      writeFileSync(entry, source);
+      assert.equal(generate("--rollback").written, 4);
+      npm(dir, "run", "build");
+      assert.doesNotMatch(readFileSync(join(dir, "lib/client.js"), "utf8"), /Sample action/);
+    }
   }
-  console.log("Installed package, exports, preview, checker and 3 builds passed");
+  console.log("Installed package, exports, preview, checker, 3 templates and surface rollback passed");
   if (previous) prepareLegacy();
   const hostVersions = [];
   for (const [i, path] of process.argv.slice(2).entries()) {

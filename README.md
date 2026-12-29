@@ -8,7 +8,7 @@
 
 A toolkit in development for multilingual settings pages in DeepSeek Harness plugins.
 
-Version 1.5.0 is a private evaluation candidate. See the [changelog](CHANGELOG.md) and check the receipt for the exact archive and environment tested. No public license has been granted for the framework or generated files.
+Version 1.6.0 is a private evaluation candidate. See the [changelog](CHANGELOG.md) and check the receipt for the exact archive and environment tested. No public license has been granted for the framework or generated files.
 
 [API reference](docs/api.md) · [Agent examples](docs/agent-examples.md) · [Support matrix and recovery guide](docs/release.ko.md) · [License review](NOTICE.md)
 
@@ -20,7 +20,7 @@ In an empty project with the trusted archive and Node 26, run the following comm
 
 ```sh
 npm init -y
-npm install --save-dev --ignore-scripts ./dslyx-1.5.0.tgz
+npm install --save-dev --ignore-scripts ./dslyx-1.6.0.tgz
 npm exec --offline -- dslyx create dsh-demo --template settings
 npm exec --offline -- dslyx check dsh-demo
 cd dsh-demo
@@ -64,6 +64,17 @@ node bin/dslyx.mjs add ../dsh-existing --feature settings --write
 Choose `check`, `language`, `settings`, `list` or `custom`. Conflicts block all planned writes. If a write fails, the CLI attempts to remove files it just created and empty directories it added. Check any reported leftovers before retrying. Existing client code and package metadata stay untouched. For a new panel, import `mount` from the generated module and call `mount(ctx, React, NAME)` inside the client’s `apply`. Supply the slots and locale services and include the settings UI plugin in the client manifest. Run `doctor` again after wiring. A connected demo still needs a save adapter.
 
 [Integration steps and measurements](docs/starters.ko.md) · [Executable create-dsh-kit example](scripts/starters.mjs) · [Natural Korean pilot](docs/pilot.ko.md)
+
+## Generate multiple surfaces
+
+Set `"dslyx": { "surfaces": true }` in the target package.json. Add `surfaces/<id>/settings.tsx`, a `sidebar.tsx` and `main.tsx` pair, or `composer.tsx`. Each file exports a default function. Export a literal `const meta` in every file except main. Settings require an explicit storage namespace.
+
+```sh
+dslyx generate ../dsh-existing
+dslyx generate ../dsh-existing --write
+```
+
+Follow the printed import and call instructions once. Regenerate after adding, moving or removing files. The CLI keeps the entry point and user components untouched. [Examples, host React and rollback](docs/generate.ko.md)
 
 ## Update generated files
 

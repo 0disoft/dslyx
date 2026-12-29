@@ -217,10 +217,10 @@ export function writeChanges(dir, changes, files) {
   }
   try {
     for (const { file, status, backup, expected } of changes) {
-      if (status !== "create" && status !== "replace") continue;
+      if (status !== "create" && status !== "replace" && status !== "remove") continue;
       const path = safePath(dir, file);
       let mode;
-      if (status === "replace") {
+      if (status === "replace" || status === "remove") {
         const prior = safePath(dir, backup);
         ensureDirectory(dirname(prior));
         const current = stat(path);
@@ -236,6 +236,7 @@ export function writeChanges(dir, changes, files) {
         });
         if (!stat(prior)?.isFile() || digest(readFileSync(prior)) !== expected)
           throw Error("File changed during update: " + file);
+        if (status === "remove") continue;
       }
       ensureDirectory(dirname(path));
       const fd = openSync(path, "wx", mode);
