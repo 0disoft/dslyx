@@ -310,3 +310,38 @@ for (const changed of ["base", "value"]) {
     }
   });
 }
+
+for (const outcome of ["refused", "unknown", "throw"])
+  test("previous restore remains usable only after a definite refusal: " + outcome, async (t) => {
+    const ready = {
+      status: "ready", writable: true, revision: 1, base: initial, value: initial, user: {},
+    };
+    const calls = [];
+    const form = callbackForm("demo", ready, (request) => {
+      calls.push(request);
+      if (calls.length === 1)
+        return {
+          outcome: "applied",
+          snapshot: { ...ready, revision: 2, value: { ...initial, a: 20 }, user: { a: 20 } },
+        };
+      if (outcome === "throw") throw Error("response lost");
+      return { outcome };
+    });
+    const editor = createEditor({ fields, form });
+    t.after(editor.dispose);
+    editor.set(editor.target("a"), 20);
+    await save(editor);
+    assert.deepEqual(items(editor), [{ id: "a", changed: false }]);
+
+    editor.set(editor.target("b"), 30);
+    const refused = outcome === "refused";
+    assert.equal(await editor.save(), refused ? "refused" : "unknown");
+    assert.equal(editor.getSnapshot().uncertain, !refused);
+    editor.discard();
+    assert.deepEqual(items(editor), refused ? [{ id: "a", changed: false }] : []);
+    assert.equal(stage(editor, "a"), refused);
+    assert.equal(editor.read(editor.target("a")), refused ? 10 : 20);
+    assert.equal(editor.read(editor.target("b")), 10);
+    assert.equal(editor.getSnapshot().canSave, refused);
+    assert.equal(calls.length, 2);
+  });
