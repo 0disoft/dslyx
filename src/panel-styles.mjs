@@ -10,3 +10,8 @@ const panelStyles = `
 export function withPanelStyles(css) {
   return panelStyles + css;
 }
+
+// Standalone pickers have no panel stylesheet. System colors follow the
+// inherited color-scheme and leave native selection and forced colors intact.
+export const optionStyle = { color: "CanvasText", backgroundColor: "Canvas" };
+export const disabledOptionStyle = { ...optionStyle, color: "GrayText" };

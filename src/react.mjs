@@ -1,5 +1,5 @@
 import { orderId } from "./rows.mjs";
-import { withPanelStyles } from "./panel-styles.mjs";
+import { withPanelStyles, optionStyle } from "./panel-styles.mjs";
 import { definePages, visibleCategories, searchItems, moveIndex } from "./pages.mjs";
 import { languages } from "./messages.mjs";
 
@@ -30,6 +30,7 @@ export function createLanguageUI(React) {
       "select",
       {
         className,
+        "data-dslyx-select": "language",
         "aria-label": label ?? store.t("common.language"),
         lang: locale,
         value: preference,
@@ -38,10 +39,10 @@ export function createLanguageUI(React) {
       },
       h(
         "option",
-        { value: "auto" },
+        { value: "auto", style: optionStyle },
         store.t("common.auto") + (origin ? " · " + active.label + " (" + origin + ")" : ""),
       ),
-      languages.map(({ id, label }) => h("option", { key: id, value: id, lang: id }, label)),
+      languages.map(({ id, label }) => h("option", { key: id, value: id, lang: id, style: optionStyle }, label)),
     );
   }
   return { LanguagePicker, useLanguage };

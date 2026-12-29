@@ -1,3 +1,4 @@
+import { optionStyle, disabledOptionStyle } from "./panel-styles.mjs";
 import { useReview, reviewRows, reviewText } from "./review-ui.mjs";
 import { rowMessage, shortKey } from "./row-ui.mjs";
 // Product messages can override form.* in the same store as common.*.
@@ -103,10 +104,13 @@ export function createFormUI(React) {
         if (!known) while (matches(selected)) selected += "_";
         control = h(
           "select",
-          { ...props, value: selected, onChange },
-          !known && h("option", { value: selected, disabled: true }, String(value ?? "—") || "—"),
+          { ...props, "data-dslyx-select": "field", value: selected, onChange },
+          !known &&
+            h("option", { value: selected, disabled: true, style: disabledOptionStyle },
+              String(value ?? "—") || "—"),
           field.options.map((option) =>
-            h("option", { key: option.value, value: option.value }, store.t(option.label)),
+            h("option", { key: option.value, value: option.value, style: optionStyle },
+              store.t(option.label)),
           ),
         );
         break;

@@ -47,6 +47,7 @@ test("a retired selection remains distinct from the first valid option until edi
     const props = setup(t, field, old);
     const initial = renderToStaticMarkup(React.createElement(Field, props));
     assert.match(initial, /<option [^>]*disabled=""[^>]*selected="">(common.save|—)<\/option>/);
+    assert.match(initial, /style="color:GrayText;background-color:Canvas"/);
     assert.equal(props.editor.getSnapshot().changes.length, 0);
     props.editor.set("tone", "plain");
     assert.ok(props.editor.getSnapshot().canSave);
@@ -54,7 +55,7 @@ test("a retired selection remains distinct from the first valid option until edi
     assert.ok(review.includes(">" + (old ?? "—") + "</span>"));
     props.editor.set("tone", "");
     const empty = renderToStaticMarkup(React.createElement(Field, props));
-    assert.match(empty, /<option value="" selected="">Default<\/option>/);
+    assert.match(empty, /<option value="" style="color:CanvasText;background-color:Canvas" selected="">Default<\/option>/);
     assert.ok(!empty.includes("disabled"));
   }
 });
