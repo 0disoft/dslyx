@@ -416,6 +416,11 @@ function makeEditor(form, fields, mode) {
           if (form.rows?.order(id) && action === "keep") return false;
           selected.set(id, action);
         }
+        // Legacy rebase can only discard row insertions, never keep their dependent cells.
+        if (form.rows && reviewPlan.items.some(item =>
+          selected.get(item.id) === "keep" && form.rows.cells.has(item.id) &&
+          (item.parent || !item.canKeep)
+        )) return false;
         for (const [id, action] of selected) {
           if (action === "discard") draft.delete(id);
           else capture(id);

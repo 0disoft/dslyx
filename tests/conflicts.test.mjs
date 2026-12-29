@@ -315,3 +315,38 @@ test("peer edits of the same explicit cell are distinct from independent sibling
   assert.deepEqual(calls[1].ops, [{ path: ["rows", B, "score"], op: "set", value: 23 }]);
   assert.equal(a.read(a.target("score", A)), 55);
 });
+
+for (const kind of ["discarded insertion", "peer deletion"]) {
+  test("legacy rebase cannot retain a cell after " + kind, async (t) => {
+    const { a, b, calls, keys } = await seeded(t);
+    const added = kind === "discarded insertion";
+    const row = added ? a.addRow("rules") : keys[0];
+    const cell = a.target("score", row);
+    a.set(cell, 21);
+    a.set(a.target("budget"), 25);
+    if (added) b.set(b.target("limit"), 15);
+    else b.removeRow("rules", row);
+    assert.equal(await b.save(), "applied");
+    const s = a.getSnapshot();
+    const decisions = s.changes.map(({ target }) => ({
+      target,
+      action: target.key === "order" ? "discard" : "keep",
+    }));
+    assert.equal(a.rebase(s, decisions), false);
+    assert.equal(a.getSnapshot(), s);
+    assert.equal(s.conflict, true);
+    assert.equal(await a.save(), "refused");
+    assert.equal(calls.length, 1);
+    const store = { t: (key) => key, getSnapshot: () => ({ locale: "en" }) };
+    const html = renderToStaticMarkup(
+      React.createElement(createFormUI(React).Review, { editor: a, store, conflictReview: false }),
+    );
+    assert.match(html, /Row membership or order needs review/);
+    assert.equal(a.rebase(s, decisions.map(({ target }) => ({
+      target, action: target.key === "budget" ? "keep" : "discard",
+    }))), true);
+    assert.equal(await a.save(), "applied");
+    assert.deepEqual(calls[1].ops, [{ op: "set", path: ["budget"], value: 25 }]);
+    assert.ok(!a.rows("rules").some(r => r.key === row));
+  });
+}

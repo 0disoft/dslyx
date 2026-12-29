@@ -152,7 +152,10 @@ export function createFormUI(React) {
     const state = useEditor(editor);
     const { changes, conflict, pending, failure } = state;
     const plan = useReview(React, state, conflictReview);
-    const layoutConflict = !plan && conflict && changes.some((c) => editor.fields.get(c.id)?.order);
+    const layoutConflict = !plan && conflict && (
+      changes.some((c) => editor.fields.get(c.id)?.order) ||
+      state.review?.some((item) => !item.canKeep && editor.fields.get(item.id)?.sourceId)
+    );
     const label = (id) => {
       const f = editor.fields.get(id);
       return store.t(f?.label ?? id) + (f?.sourceId ? " · " + shortKey(f.binding.row) : "");
