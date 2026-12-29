@@ -383,3 +383,29 @@ test("a close failure during restore rolls back the full tree and leaves the bac
   assert.equal(restored.written, 3);
   for (const [file, bytes] of original) if (bytes) assert.deepEqual(read(dir, file), bytes);
 });
+
+test("a partial restore backs up only the outstanding changes and can itself be undone", async (t) => {
+  const dir = await earlier(t);
+  const original = snapshot(dir);
+  const { backup } = await update(dir, { write: true });
+  save(dir, vendor, read(dir, ".dslyx/backups/" + backup + "/" + vendor));
+  const partial = snapshot(dir);
+  const restore = await update(dir, { write: true, restore: backup });
+  assert.equal(restore.blocked, false);
+  assert.equal(restore.written, 2);
+  assert.equal(restore.changes.find((row) => row.file === vendor).status, "unchanged");
+  for (const [file, bytes] of original) if (bytes) assert.deepEqual(read(dir, file), bytes);
+  const base = ".dslyx/backups/" + restore.backup + "/";
+  const plan = JSON.parse(read(dir, base + "plan.json"));
+  assert.deepEqual(plan.rows.map((row) => row.file).sort(), [schema, manifest].sort());
+  assert.equal(fs.existsSync(join(dir, base, vendor)), false);
+  const complete = snapshot(dir);
+  const retry = await update(dir, { write: true, restore: backup });
+  assert.equal(retry.blocked, false);
+  assert.equal(retry.written, 0);
+  assert.equal(retry.backup, null);
+  assert.deepEqual(snapshot(dir), complete);
+  const undo = await update(dir, { write: true, restore: restore.backup });
+  assert.equal(undo.written, 2);
+  for (const [file, bytes] of partial) if (bytes) assert.deepEqual(read(dir, file), bytes);
+});
