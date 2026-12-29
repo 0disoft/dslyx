@@ -2,7 +2,7 @@ import { browserEngine } from "./browser.mjs";
 import { serve } from "./server.mjs";
 import { encode } from "./state.mjs";
 import { languages } from "../src/messages.mjs";
-import { inspect, checkButton } from "./measure.mjs";
+import { inspect, checkButton, checkOptions } from "./measure.mjs";
 import { statSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
@@ -39,6 +39,8 @@ async function exercise(page, state) {
     selector = ".dslyx-page";
   const fail = (code, target = selector) => ({ code, stage, selector: target });
   async function scan() {
+    const contrast = await checkOptions(panel);
+    if (contrast) return { code: "option-contrast", stage, ...contrast };
     const result = await panel.evaluate(inspect, state.width);
     if (result) return fail(result[0], result[1]);
     const cut = await panel.evaluate((root) => {

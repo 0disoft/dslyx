@@ -1,3 +1,4 @@
+import { checkThemes } from "./options.mjs";
 import { translationDemo } from "./translation.mjs";
 import { chromium } from "playwright-core";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -10,6 +11,7 @@ import { controls } from "./controls.mjs";
 const dir = "artifacts/visual";
 await mkdir(dir, { recursive: true });
 const results = [];
+const options = [];
 const server = await serve({ port: 0 });
 const extension = fileURLToPath(new URL("./zoom", import.meta.url));
 let context;
@@ -60,9 +62,11 @@ try {
     await page.waitForFunction(([w, z]) => Math.abs(innerWidth * z - w) <= 1, [base.width, factor]);
   }
   await setZoom(1.25);
+  await checkThemes(page, server.url, 1.25, options);
   for (const example of ["peak", "breeder"])
     await run({ ...cases[0], example, width: 480, theme: "dark" }, {}, 1.25);
   await setZoom(1);
+  await checkThemes(page, server.url, 1, options);
   for (const state of cases) await run(state);
   for (const control of controls) await run(cases[0], control);
   const failed = results.filter((r) => !r.ok).length;
@@ -70,6 +74,7 @@ try {
   if (failed) process.exitCode = 1;
   await translationDemo(page, dir);
 } finally {
+  await writeFile(dir + "/options.json", JSON.stringify(options, null, 2) + "\n");
   await writeFile(dir + "/report.json", JSON.stringify(results, null, 2) + "\n");
   await context?.close();
   await server.close();

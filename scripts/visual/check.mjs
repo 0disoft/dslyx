@@ -1,4 +1,4 @@
-import { inspect, checkButton } from "../../playground/measure.mjs";
+import { inspect, checkButton, checkOptions } from "../../playground/measure.mjs";
 import { common } from "../../src/messages.mjs";
 import { examples } from "../../playground/state.mjs";
 
@@ -24,6 +24,8 @@ export async function check(page, state, seed) {
     if (issue) return [issue[0], name, issue[1]];
   }
   await panel.waitFor();
+  const contrast = await checkOptions(panel);
+  if (contrast) return ["option-contrast", contrast.selector, contrast];
   if ((await panel.locator("h1").innerText()) !== examples[example]) return ["example", "h1", example];
   const data = example === "peak" ? "tbody td" : "dl dd";
   if ((await panel.locator(data).count()) !== (example === "peak" ? 48 : 3)) return ["content", data];

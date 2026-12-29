@@ -44,3 +44,51 @@ export function checkButton(el) {
   }
   if (document.activeElement !== el) return ["focus", document.activeElement?.outerHTML.slice(0, 120)];
 }
+
+// Serialized by Playwright. Never collect option labels, IDs or stored values.
+export function measureOptions(root) {
+  if (matchMedia("(forced-colors: active)").matches) return [];
+  function luminance(color) {
+    const rgb = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(color);
+    if (!rgb) return null;
+    const [r, g, b] = rgb.slice(1).map((channel) => {
+      const c = Number(channel) / 255;
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return r * 0.2126 + g * 0.7152 + b * 0.0722;
+  }
+  const records = [];
+  for (const kind of ["language", "field"]) {
+    const selector = 'select[data-dslyx-select="' + kind + '"]';
+    for (const select of root.querySelectorAll(selector)) {
+      if (!select.getClientRects().length || select.matches(":disabled")) continue;
+      const pairs = new Set();
+      for (const option of select.options) {
+        if (option.disabled) continue;
+        const { color, backgroundColor, colorScheme } = getComputedStyle(option);
+        const pair = color + "/" + backgroundColor;
+        if (pairs.has(pair)) continue;
+        pairs.add(pair);
+        const a = luminance(color), b = luminance(backgroundColor);
+        const ratio = a === null || b === null ? null :
+          (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+        records.push({
+          selector: selector + " > option",
+          colorScheme, color, backgroundColor, ratio,
+          reason: ratio === null ? "unmeasurable-pair" : ratio < 4.5 ? "low-contrast" : null,
+        });
+      }
+    }
+  }
+  return records;
+}
+
+export async function checkOptions(panel) {
+  const issue = (await panel.evaluate(measureOptions)).find((row) => row.reason);
+  if (!issue) return;
+  if (process.env.DSLYX_OPTION_DIAGNOSTICS === "warn") {
+    console.warn("option-contrast", JSON.stringify(issue));
+    return;
+  }
+  return issue;
+}

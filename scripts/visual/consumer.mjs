@@ -73,6 +73,7 @@ try {
   const path = join(dir, "dslyx/settings.mjs");
   const good = readFileSync(path, "utf8");
   for (const [code, css] of [
+    ["option-contrast", "select[data-dslyx-select=field] option{color:white!important;background:white!important}"],
     ["covered", ".dslyx-actions>button:last-child{pointer-events:none}"],
     [
       "clipped",
@@ -91,6 +92,12 @@ try {
     assert.equal(failure.issue.code, code, JSON.stringify(failure));
     assert.equal(failure.hash, example.cases[0].hash);
     assert.ok(failure.issue.selector);
+    if (code === "option-contrast") {
+      assert.equal(failure.issue.ratio, 1);
+      assert.equal(failure.issue.reason, "low-contrast");
+      assert.equal(failure.issue.color, failure.issue.backgroundColor);
+      assert.equal(failure.issue.colorScheme, "light");
+    }
     if (code === "covered")
       assert.equal(failure.issue.selector, ".dslyx-actions > button:last-of-type");
     assert.ok(existsSync(join(report.output, failure.screenshot)));
