@@ -413,3 +413,46 @@ test("cell saves scan the current order once and reject silent row replacement",
   assert.equal(await form.mutate(ops, 1), "refused");
   assert.deepEqual(writes, [[{ op: "set", path: ["byId", "r0", "amount"], value: 20 }]]);
 });
+
+test("multi-group saves scan edits linearly and check membership in the owning group", async () => {
+  const { bindForm } = await import("../src/addressed.mjs");
+  const value = {};
+  const groups = Array.from({ length: 32 }, (_, i) => {
+    const id = "g" + i;
+    const repeat = { rows: id + "Rows", order: id + "Order" };
+    value[repeat.rows] = { A: { amount: 10 }, B: { amount: 20 } };
+    value[repeat.order] = ["A", "B"];
+    return { ...group, id, repeat, items: [{ ...weight, id, binding: { key: id, path: ["amount"] } }] };
+  });
+  const writes = [];
+  const form = bindForm(hostForm("plugin", {
+    getSnapshot: () => ({ status: "ready", writable: true, revision: 1, value, user: value, base: {} }),
+    mutate(ops) {
+      writes.push(ops);
+      return true;
+    },
+  }), [], groups);
+  form.getSnapshot();
+  let reads = 0;
+  const edits = groups.map(({ id }) => ({
+    op: "set", value: 30,
+    get path() {
+      reads++;
+      return [id + ":A"];
+    },
+  }));
+  assert.equal(await form.mutate(edits, 1), "applied");
+  assert.ok(reads <= 4 * edits.length, "path reads: " + reads);
+  assert.deepEqual(writes[0], groups.map(({ repeat }) => ({
+    op: "set", path: [repeat.rows, "A", "amount"], value: 30,
+  })));
+  const remove = { op: "set", path: ["@order:g31"], value: '["B"]' };
+  assert.equal(await form.mutate([...edits, remove], 1), "refused");
+  assert.equal(writes.length, 1);
+  assert.equal(await form.mutate([edits[0], remove], 1), "applied");
+  assert.deepEqual(writes[1], [
+    { op: "unset", path: ["g31Rows", "A"] },
+    { op: "set", path: ["g31Order"], value: ["B"] },
+    { op: "set", path: ["g0Rows", "A", "amount"], value: 30 },
+  ]);
+});

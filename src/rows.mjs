@@ -81,6 +81,7 @@ export function rowState(view, group, collectOwned = true) {
 // order is a canonical string so snapshot comparison is independent of array identity.
 export function rowBindings(groups, register, unregister) {
   const indexes = new Map();
+  const byOrder = new Map();
   const cells = new Map();
   for (const group of groups) {
     const { order } = group.repeat;
@@ -98,6 +99,7 @@ export function rowBindings(groups, register, unregister) {
       owned: new Set(),
     };
     indexes.set(group.id, index);
+    byOrder.set(id, index);
     register({
       id,
       label: group.label,
@@ -238,20 +240,27 @@ export function rowBindings(groups, register, unregister) {
   }
   function operations(view, ops, targets) {
     const result = [];
+    const layouts = new Map();
+    const edits = new Map();
+    for (const op of ops) {
+      const id = op.path[0];
+      const cell = cells.get(id);
+      if (cell) {
+        if (!edits.has(cell.index)) edits.set(cell.index, []);
+        edits.get(cell.index).push(cell.key);
+      } else if (byOrder.has(id) && !layouts.has(id)) layouts.set(id, op);
+    }
     for (const index of indexes.values()) {
       const { group, id } = index;
       const { rows, order } = group.repeat;
-      const layout = ops.find((op) => op.path[0] === id);
+      const layout = layouts.get(id);
       const live = rowState(view, group, layout?.op === "set");
       if (!live) return null;
       const next = layout ? JSON.parse(layout.value) : live.sequence;
       const previous = live.members;
       const remaining = layout ? new Set(next) : previous;
       if (remaining.size !== next.length) return null;
-      for (const op of ops) {
-        const cell = cells.get(op.path[0]);
-        if (cell?.index === index && !remaining.has(cell.key)) return null;
-      }
+      for (const key of edits.get(index) ?? []) if (!remaining.has(key)) return null;
       if (!layout) continue;
       const target = targets.get(id);
       if (layout.op === "unset") {
@@ -288,14 +297,14 @@ export function rowBindings(groups, register, unregister) {
     operations,
     cells,
     layout(id) {
-      return [...indexes.values()].find((index) => index.id === id);
+      return byOrder.get(id);
     },
     active(id, values) {
       const cell = cells.get(id);
       return !cell || current(cell.index, values[cell.index.id]).members.has(cell.key);
     },
     order(id) {
-      return [...indexes.values()].some((i) => i.id === id);
+      return byOrder.has(id);
     },
   };
 }
