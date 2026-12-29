@@ -157,3 +157,22 @@ test("shared visibility conditions refer to declared toggles", () => {
     assert.throws(() => createConfig(z, [{ ...group(field)[0], when }]), /toggle ID for page.when/);
   }
 });
+
+test("storage paths cannot be both a field and a group in either declaration order", () => {
+  const field = (id, path) => ({
+    id,
+    label: id,
+    type: "number",
+    default: 4,
+    binding: { key: id, path },
+  });
+  const config = (items) => createConfig(z, [{ id: "general", label: "General", items }]);
+  const parent = field("parent", ["prefs"]);
+  const size = field("size", ["prefs", "size"]);
+  assert.throws(() => config([parent, size]), /Overlapping storage path for size/);
+  assert.throws(() => config([size, parent]), /Overlapping storage path for parent/);
+  const Config = config([field("width", ["prefs", "width"]), size]);
+  const { prefs } = Config({ prefs: { width: 8, size: 12 } });
+  assert.equal(prefs.width.get(), 8);
+  assert.equal(prefs.size.get(), 12);
+});

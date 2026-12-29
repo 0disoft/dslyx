@@ -44,9 +44,9 @@ export function bindings(fields) {
     }
     let node = root;
     for (const part of b.path) {
+      if (node.has(null)) throw Error("Overlapping storage path for " + field.id);
       if (!node.has(part)) node.set(part, new Map());
       node = node.get(part);
-      if (!(node instanceof Map)) throw Error("Overlapping storage path for " + field.id);
     }
     if (node.size) throw Error("Overlapping storage path for " + field.id);
     node.set(null, field);
