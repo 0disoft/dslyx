@@ -348,3 +348,38 @@ test("a matching plan digest cannot authorize restoring a user file alongside ve
   await assert.rejects(update(dir, { write: true, restore }), /Invalid backup entry/);
   assert.deepEqual(snapshot(dir), before);
 });
+
+test("a close failure during restore rolls back the full tree and leaves the backup reusable", async (t) => {
+  const dir = await earlier(t);
+  const original = snapshot(dir);
+  const previousRecord = read(dir, manifest);
+  const { backup } = await update(dir, { write: true });
+  const upgraded = snapshot(dir);
+  const write = fs.writeFileSync;
+  const close = fs.closeSync;
+  const failure = Error("delayed write error on close");
+  let recordFd;
+  const writer = t.mock.method(fs, "writeFileSync", (fd, bytes, options) => {
+    write(fd, bytes, options);
+    if (typeof fd === "number" && previousRecord.equals(Buffer.from(bytes))) recordFd = fd;
+  });
+  const closer = t.mock.method(fs, "closeSync", (fd) => {
+    close(fd);
+    if (fd === recordFd) {
+      recordFd = undefined;
+      throw failure;
+    }
+  });
+  try {
+    syncBuiltinESMExports();
+    await assert.rejects(update(dir, { write: true, restore: backup }), (e) => e === failure);
+  } finally {
+    closer.mock.restore();
+    writer.mock.restore();
+    syncBuiltinESMExports();
+  }
+  assert.deepEqual(snapshot(dir), upgraded);
+  const restored = await update(dir, { write: true, restore: backup });
+  assert.equal(restored.written, 3);
+  for (const [file, bytes] of original) if (bytes) assert.deepEqual(read(dir, file), bytes);
+});
