@@ -68,9 +68,11 @@ function makeEditor(form, fields, mode) {
   let revision, failure, pending, inFlight, snapshot;
   let disposed = false;
 
+  // Only addressed forms own their projected user data. Flat forms can mutate it in place.
+  let overrideSource, overrideKeys;
   function publish() {
     if (form.rows && ready(view) && !pending) {
-      form.rows.prune(view, draft);
+      if (form.rows.prune(view, draft)) overrideSource = undefined;
     }
     for (const id of origins.keys())
       if (!draft.has(id)) {
@@ -105,6 +107,10 @@ function makeEditor(form, fields, mode) {
         : undefined;
 
     const restores = history && ready(view) && !pending ? history.check(view) : [];
+    if (addressed && overrideSource !== view.user) {
+      overrideSource = view.user;
+      overrideKeys = Object.keys(view.user);
+    }
     snapshot = {
       ...(history ? { restores } : {}),
       ...(reviewPlan ? { review: reviewPlan.items } : {}),
@@ -115,7 +121,7 @@ function makeEditor(form, fields, mode) {
       changes,
       revision,
       currentRevision: view.revision,
-      overrides: Object.keys(view.user ?? {}),
+      overrides: addressed ? overrideKeys.slice() : Object.keys(view.user ?? {}),
       writable,
       conflict,
       pending: Boolean(pending),

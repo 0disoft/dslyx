@@ -131,6 +131,7 @@ export function rowBindings(groups, register, unregister) {
     index.known.add(key);
   }
   function prune(view, draft) {
+    let removed = false;
     for (const index of indexes.values()) {
       const layout = draft.get(index.id);
       if (!layout) index.draftOrder = undefined;
@@ -146,10 +147,12 @@ export function rowBindings(groups, register, unregister) {
           cells.delete(id);
           for (const layer of [view.value, view.base, view.user]) delete layer[id];
         }
+        removed = true;
         index.known.delete(key);
         index.issued.delete(key);
       }
     }
+    return removed;
   }
   let latest = -Infinity;
   function sync(view) {

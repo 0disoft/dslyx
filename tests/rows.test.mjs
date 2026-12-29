@@ -349,3 +349,35 @@ test("cell edits reuse the current order until a structural change", (t) => {
     spy.mock.restore();
   }
 });
+
+test("drafts isolate override lists and same-revision host updates replace them", (t) => {
+  const value = { byId: { A: { amount: 14 }, B: { amount: 18 } }, order: ["A", "B"] };
+  const user = { byId: { A: value.byId.A } };
+  const view = { status: "ready", writable: true, revision: 1, value, user, base: value };
+  let notify;
+  const editor = setup(hostForm("plugin", {
+    getSnapshot: () => view,
+    subscribe(fn) {
+      notify = fn;
+      return () => {};
+    },
+    mutate: assert.fail,
+  }));
+  t.after(editor.dispose);
+  const a = editor.target("weight", "A");
+  const b = editor.target("weight", "B");
+  const first = editor.getSnapshot();
+  assert.deepEqual(first.overrides, [editor.locate(a)]);
+  editor.set(a, 15);
+  const draft = editor.getSnapshot();
+  assert.notEqual(draft.overrides, first.overrides);
+  draft.overrides.length = 0;
+  editor.set(a, 16);
+  assert.deepEqual(editor.getSnapshot().overrides, [editor.locate(a)]);
+  user.byId = { B: value.byId.B };
+  notify();
+  assert.deepEqual(editor.getSnapshot().overrides, [editor.locate(b)]);
+  editor.discard();
+  assert.deepEqual(editor.getSnapshot().overrides, [editor.locate(b)]);
+  assert.deepEqual(first.overrides, [editor.locate(a)]);
+});
