@@ -744,3 +744,37 @@ for (const failWrite of [true, false]) {
     assert.equal(generate(dir, write).written, failWrite ? 4 : 0);
   });
 }
+
+test("a partial connection receipt rolls back both source edits and permits the same approval", async (t) => {
+  const dir = await connectionProject(t);
+  const before = snapshot(dir);
+  const { token } = generate(dir, connect);
+  const apply = { ...connect, apply: token };
+  const original = fs.writeFileSync;
+  const failure = Error("disk full while writing connection receipt");
+  const writer = t.mock.method(fs, "writeFileSync", (fd, data, options) => {
+    if (typeof fd === "number" && existsSync(join(dir, ".dslyx/connection.json"))) {
+      assert.match(get(dir, "client.mjs"), /mountSurfaces\(ctx, React\)/);
+      assert.equal(JSON.parse(get(dir, "package.json")).dslyx.surfaces, true);
+      original(fd, data.slice(0, 8), options);
+      throw failure;
+    }
+    return original(fd, data, options);
+  });
+  try {
+    syncBuiltinESMExports();
+    assert.throws(() => generate(dir, apply), (error) => error === failure);
+  } finally {
+    writer.mock.restore();
+    syncBuiltinESMExports();
+  }
+  assert.deepEqual(snapshot(dir), before);
+  assert.ok(!readdirSync(dir).some((name) => name.startsWith(".dslyx-generate-")));
+  assert.equal(generate(dir, connect).token, token);
+  assert.equal(generate(dir, apply).written, 7);
+  assert.equal(generate(dir, connect).token, null);
+  assert.equal(inspectProject(dir).registrations.filter((r) => r.id === "tools").length, 2);
+  const removal = generate(dir, removeConnection);
+  generate(dir, { ...removeConnection, apply: removal.token });
+  assert.deepEqual(snapshot(dir), before);
+});
