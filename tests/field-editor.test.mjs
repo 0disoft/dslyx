@@ -1,4 +1,6 @@
 import { test } from "node:test";
+import { request } from "node:http";
+import { once } from "node:events";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -137,4 +139,33 @@ test("late renderer and host schema assignments block patches", async (t) => {
     ),
   );
   assert.throws(() => openFields(root), /읽기 전용.*hostOnly/);
+});
+
+test("shutdown cancels a field patch with an unfinished body", async (t) => {
+  const { root, file, text } = await fixture(t);
+  const server = await serve({ entry: root, fields: true, port: 0 });
+  const req = request(server.url + "fields.json", {
+    method: "POST",
+    headers: {
+      Origin: new URL(server.url).origin,
+      "Content-Type": "application/json",
+      Expect: "100-continue",
+    },
+  });
+  t.after(async () => {
+    req.destroy();
+    await server.close();
+  });
+  const signal = AbortSignal.timeout(10000);
+  const accepted = once(req, "continue", { signal });
+  req.flushHeaders();
+  await accepted;
+  req.write("{");
+  const closed = once(req.socket, "close", { signal });
+  const interrupted = once(req, "error", { signal });
+  await server.close();
+  await closed;
+  const [error] = await interrupted;
+  assert.equal(error.code, "ECONNRESET");
+  assert.equal(readFileSync(file, "utf8"), text);
 });

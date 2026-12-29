@@ -184,7 +184,12 @@ export async function serve({
   });
   async function close() {
     for (const res of streams) res.end();
-    if (server.listening) server.close();
+    if (server.listening) {
+      const closed = once(server, "close");
+      server.close();
+      server.closeAllConnections();
+      await closed;
+    }
     await build.dispose();
   }
   try {
