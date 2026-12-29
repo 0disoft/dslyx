@@ -473,3 +473,52 @@ test("late success after disposal updates the form without flushing queued immed
     reopened.dispose();
   }
 });
+
+test("an unset queued on the field being saved must review a changed default", async (t) => {
+  const dispatched = Promise.withResolvers();
+  const response = Promise.withResolvers();
+  const requests = [];
+  const nextBase = { ...base, "a.b": 27 };
+  const form = callbackForm("store", initial, (request) => {
+    requests.push(request);
+    if (requests.length === 1) {
+      dispatched.resolve();
+      return response.promise;
+    }
+    return {
+      outcome: "applied",
+      snapshot: { ...initial, revision: 3, base: nextBase, value: nextBase },
+    };
+  });
+  const editor = createEditor({ fields, form, mode: "immediate" });
+  t.after(editor.dispose);
+  const target = editor.target("dot");
+  const pending = editor.set(target, 42);
+  await dispatched.promise;
+  editor.unset(target);
+  response.resolve({
+    outcome: "applied",
+    snapshot: {
+      ...initial, revision: 2, base: nextBase, value: { ...base, "a.b": 42 }, user: { "a.b": 42 },
+    },
+  });
+  assert.equal(await pending, "applied");
+  const review = editor.getSnapshot();
+  assert.equal(review.conflict, true);
+  assert.equal(review.canSave, false);
+  assert.equal(review.review.length, 1);
+  const [item] = review.review;
+  assert.equal(item.kind, "inheritance");
+  assert.equal(item.required, true);
+  assert.deepEqual(item.latest, { value: 42, explicit: true });
+  assert.deepEqual(item.draft, { value: 27, explicit: false });
+  assert.equal(await editor.save(), "refused");
+  assert.equal(requests.length, 1);
+  assert.equal(editor.resolveReview(review, [{ item, action: "keep" }]), true);
+  assert.equal(await editor.save(), "applied");
+  assert.deepEqual(requests, [
+    { revision: 1, operations: [{ op: "set", path: ["a.b"], target, value: 42 }] },
+    { revision: 2, operations: [{ op: "unset", path: ["a.b"], target }] },
+  ]);
+  assert.equal(editor.read(target), 27);
+});
