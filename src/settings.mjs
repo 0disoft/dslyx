@@ -379,7 +379,14 @@ function makeEditor(form, fields, mode) {
       const current = liveReview(review);
       if (!current) return false;
       const op = history.inverse(current, id);
-      if (!op) return false;
+      if (!op) {
+        if (review.restores.some((item) => item.id === id && !item.changed)) {
+          view = current;
+          publish();
+        }
+        return false;
+      }
+      view = current;
       revision = current.revision;
       failure = undefined;
       restoring = op;

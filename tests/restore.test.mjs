@@ -264,3 +264,49 @@ test("restore uses the newly inherited default and never writes the old base as 
   assert.equal(editor.read(editor.target("a")), 27);
   assert.equal(editor.getSnapshot().changes[0].inherit, true);
 });
+
+for (const changed of ["base", "value"]) {
+  test("restore rechecks a silent same-revision change to " + changed, async (t) => {
+    const raw = scenarioForm("normal", { a: 10 });
+    let base = { a: 10 };
+    const writes = [];
+    const form = hostForm("demo", {
+      ...raw,
+      getSnapshot() {
+        const current = raw.getSnapshot();
+        return { ...current, base, value: { ...base, ...current.user } };
+      },
+      mutate(ops, revision) {
+        writes.push(ops);
+        return raw.mutate(ops, revision);
+      },
+    });
+    const editor = createEditor({ fields, form });
+    t.after(editor.dispose);
+    const a = editor.target("a");
+    editor.set(a, 17);
+    await save(editor);
+    const review = editor.getSnapshot();
+    assert.deepEqual(review.restores, [{ id: "a", changed: false }]);
+    if (changed === "base") base = { a: 21 };
+    else raw.getSnapshot().user.a = 19;
+    assert.equal(form.getSnapshot().revision, review.currentRevision);
+    assert.equal(editor.getSnapshot(), review);
+
+    if (changed === "base") {
+      assert.equal(editor.stageRestore(review, "a"), true);
+      assert.equal(editor.read(a), 21);
+      assert.equal(editor.getSnapshot().changes[0].after, 21);
+      await save(editor);
+      assert.deepEqual(writes[1], [{ op: "unset", path: ["a"] }]);
+      assert.equal(editor.read(a), 21);
+      assert.deepEqual(form.getSnapshot().user, {});
+    } else {
+      assert.equal(editor.stageRestore(review, "a"), false);
+      assert.equal(editor.read(a), 19);
+      assert.deepEqual(items(editor), [{ id: "a", changed: true }]);
+      assert.equal(editor.getSnapshot().canSave, false);
+      assert.equal(writes.length, 1);
+    }
+  });
+}
