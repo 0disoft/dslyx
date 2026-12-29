@@ -180,3 +180,28 @@ test("custom renderers always bypass experimental row reuse", (t) => {
   renderToStaticMarkup(React.createElement(View));
   assert.equal(calls, 6);
 });
+
+test("row expansion translates each column once per render and refreshes localized labels", (t) => {
+  const editor = createEditor({
+    fields: [],
+    groups,
+    form: hostForm("demo", scenarioForm("normal", data)),
+  });
+  t.after(editor.dispose);
+  const calls = [];
+  let locale = "ko";
+  const store = {
+    t(key) {
+      calls.push(key);
+      return locale + "-" + key;
+    },
+  };
+  for (locale of ["ko", "en"]) {
+    calls.length = 0;
+    const { items } = expandRows(groups[0], editor, store);
+    assert.deepEqual(calls.filter((key) => key === "enabled" || key === "score"), ["enabled", "score"]);
+    const scores = items.filter((item) => item.id.startsWith("ascore:"));
+    assert.deepEqual(scores.map((item) => item.display), [locale + "-score · r1", locale + "-score · r2"]);
+    assert.deepEqual(scores.map((item) => item.when), ["aon:r1", "aon:r2"]);
+  }
+});

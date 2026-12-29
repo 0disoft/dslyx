@@ -30,19 +30,23 @@ export function expandRows(category, editor, store) {
   if (!category.repeat) return category;
   const items = [];
   const rows = editor.rows(category.id);
+  const columns = rows.length
+    ? category.items.map(({ id, when, label }) => ({ id, when, prefix: store.t(label) + " · " }))
+    : [];
   rows.forEach(({ key, removable }, position) => {
+    const display = shortKey(key);
     items.push({
       id: "@row:" + category.id + ":" + key,
       label: key,
-      display: shortKey(key),
+      display,
       toolbar: { key, removable, position, rows },
     });
-    for (const item of category.items) {
+    for (const item of columns) {
       const id = cellId(item.id, key);
       items.push({
         ...editor.fields.get(id),
         when: item.when ? cellId(item.when, key) : undefined,
-        display: store.t(item.label) + " · " + shortKey(key),
+        display: item.prefix + display,
       });
     }
   });
