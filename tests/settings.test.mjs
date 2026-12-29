@@ -433,3 +433,23 @@ test("immediate failure holds queued edits until one explicit retry", { timeout:
   assert.deepEqual(editor.getSnapshot().changes, []);
   assert.equal(editor.getSnapshot().failure, undefined);
 });
+
+test("draft updates preserve own property descriptors and isolate inherited keys", () => {
+  const form = callbackForm(snapshot(), async () => ({ ok: false }));
+  const editor = createEditor({ form, fields: [...fields, { id: "__proto__", type: "custom" }] });
+  const original = editor.getSnapshot().values;
+  const payload = { nested: true };
+  editor.set("limit", 6);
+  editor.set("__proto__", payload);
+  const { values } = editor.getSnapshot();
+  assert.equal(original.limit, 3);
+  assert.equal(form.getSnapshot().value.limit, 3);
+  assert.equal(Object.getPrototypeOf(values), Object.prototype);
+  assert.deepEqual(Object.getOwnPropertyDescriptor(values, "limit"), {
+    value: 6, writable: true, enumerable: true, configurable: true,
+  });
+  assert.deepEqual(Object.getOwnPropertyDescriptor(values, "__proto__"), {
+    value: payload, writable: false, enumerable: true, configurable: true,
+  });
+  editor.dispose();
+});

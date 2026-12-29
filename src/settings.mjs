@@ -84,7 +84,8 @@ function makeEditor(form, fields, mode) {
     const changes = [];
     for (const [id, op] of draft) {
       const value = op.op === "unset" ? view.base?.[id] : op.value;
-      Object.defineProperty(values, id, { value, enumerable: true, configurable: true });
+      if (Object.hasOwn(values, id)) values[id] = value;
+      else Object.defineProperty(values, id, { value, enumerable: true, configurable: true });
       if (op.op === "set") {
         const issue = validate(schema.get(id), value);
         if (issue) errors[id] = issue;
