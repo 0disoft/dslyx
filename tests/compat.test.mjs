@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import {
+  chmodSync,
   mkdtempSync,
   mkdirSync,
   writeFileSync,
@@ -107,6 +108,29 @@ test("CLI refuses untrusted execution before touching the executable", (t) => {
   assert.match(JSON.parse(result.stdout).error, /trust-build/);
   assert.ok(!existsSync(sentinel));
 });
+if (process.platform !== "win32")
+  test("compat distinguishes spawn errors, failed version commands and mismatches", async (t) => {
+    const { binary, dir } = project(t);
+    async function check(reason) {
+      const { cells: [cell] } = await compat(dir, {
+        host: [binary], run: true, "trust-build": true, timeout: "5000",
+      });
+      assert.equal(cell.status, "unverified");
+      assert.equal(cell.stage, "version");
+      assert.equal(cell.reason, reason);
+      assert.doesNotMatch(JSON.stringify(cell), /private-output/);
+      return cell;
+    }
+    chmodSync(binary, 0o644);
+    assert.equal((await check("host-spawn-failed")).errorCode, "EACCES");
+    chmodSync(binary, 0o755);
+    writeFileSync(binary, "#!/bin/sh\necho private-output >&2\nexit 5\n");
+    assert.equal((await check("host-version-failed")).exitCode, 5);
+    writeFileSync(binary, "#!/bin/sh\nkill -TERM $$\n");
+    assert.equal((await check("host-version-failed")).signal, "SIGTERM");
+    writeFileSync(binary, "#!/bin/sh\necho other\n");
+    await check("host-version-mismatch");
+  });
 if (process.platform !== "win32")
   for (const forced of [false, true])
     test(

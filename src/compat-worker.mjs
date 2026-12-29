@@ -38,7 +38,7 @@ async function run({ dir, binary, version, analysis, timeout }) {
   const report = { status: "unverified", stage: "version", browser: null, steps: [] };
   let browser, host;
   let timerPending = false;
-  function start(args) {
+  async function start(args) {
     stop.signal.throwIfAborted();
     const child = spawn(binary, args, {
       env,
@@ -60,6 +60,12 @@ async function run({ dir, binary, version, analysis, timeout }) {
       ([code]) => code === 0,
       () => false,
     );
+    try {
+      await once(child, "spawn");
+    } catch (error) {
+      if (!stop.signal.aborted) report.errorCode = error.code;
+      throw Error("host-spawn-failed");
+    }
     return { child, done, output: () => output };
   }
   async function wait(test) {
@@ -78,11 +84,17 @@ async function run({ dir, binary, version, analysis, timeout }) {
     report.stage = stage;
   }
   try {
-    const check = start(["--version"]);
-    if (!(await check.done) || check.output().trim() !== version)
-      throw Error("host-version-mismatch");
+    const check = await start(["--version"]);
+    if (!(await check.done)) {
+      stop.signal.throwIfAborted();
+      if (check.child.signalCode) report.signal = check.child.signalCode;
+      else report.exitCode = check.child.exitCode;
+      throw Error("host-version-failed");
+    }
+    if (check.output().trim() !== version) throw Error("host-version-mismatch");
     step("profile");
-    if (!(await start(["web", "--dump-config"]).done)) throw Error("profile-init");
+    const init = await start(["web", "--dump-config"]);
+    if (!(await init.done)) throw Error("profile-init");
     mkdirSync(join(root, ".config"), { recursive: true });
     mkdirSync(join(root, "Documents"), { recursive: true });
     writeFileSync(join(root, ".config/user-dirs.dirs"), 'XDG_DOCUMENTS_DIR="$HOME/Documents"\n');
@@ -122,7 +134,7 @@ async function run({ dir, binary, version, analysis, timeout }) {
     if (!address || typeof address === "string") throw Error("profile-init");
     const port = address.port;
     socket.close();
-    host = start(["web", "--port", String(port), "--no-open"]);
+    host = await start(["web", "--port", String(port), "--no-open"]);
     const url = await wait(() => host.output().match(/http:\/\/127\.0\.0\.1:\d+\/\?\S+/)?.[0]);
     step("browser");
     let engine;
@@ -252,6 +264,8 @@ async function run({ dir, binary, version, analysis, timeout }) {
       "not-observed",
       "host-exited",
       "build-changed",
+      "host-spawn-failed",
+      "host-version-failed",
       "host-version-mismatch",
       "profile-init",
       "unsupported-package",
