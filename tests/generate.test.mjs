@@ -410,6 +410,14 @@ test("ambiguous entries, conditional registration, shadowing and unsupported bui
   reject();
   put(dir, "client.mjs", initial.replace("mount(ctx", "const mountSurfaces = custom; mount(ctx"));
   reject();
+  put(dir, "client.mjs", initial.replace("const React", "const mountSurfaces = 0; const React"));
+  reject();
+  put(
+    dir,
+    "client.mjs",
+    'import UI from "react";\n' + initial.replace("const React", "const UI = {}; const React"),
+  );
+  reject();
   put(dir, "client.mjs", initial);
   put(dir, "build.mjs", get(dir, "build.mjs").replace("bundle: true", "bundle: false"));
   reject();

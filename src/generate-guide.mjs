@@ -121,8 +121,12 @@ function analyzeConnection(project) {
   const { react, named, mount } = imports(ast, path);
   const runtime = react ?? (factory && factoryReact(factory));
   const next = ["Client entry: " + entry + " · apply at " + where];
-  const local = (name) =>
-    site.scopes.get(apply.body)?.has(name) || site.scopes.get(apply)?.has(name);
+  const local = (name, owner = ast) => {
+    for (let scope = apply.body; scope && scope !== owner; scope = scope.parent) {
+      if (site.scopes.get(scope)?.has(name)) return true;
+    }
+    return false;
+  };
   const binding = runtime ?? "React";
   const call = mount ?? "mountSurfaces";
   const names = new Set(site.scopes.get(ast)?.keys());
@@ -134,7 +138,7 @@ function analyzeConnection(project) {
       });
   }
   if (
-    local(binding) ||
+    local(binding, !react && runtime && factory && ts.isMethodDeclaration(factory) ? factory.body : ast) ||
     local(call.split(".")[0]) ||
     (!runtime && names.has(binding)) ||
     (!mount && names.has(call))
