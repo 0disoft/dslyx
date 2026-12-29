@@ -6,6 +6,7 @@ import { parseProjectJson, readOptionalFile } from "./check-file.mjs";
 import { doctor } from "./doctor.mjs";
 import { compareReport } from "./compare.mjs";
 import { version, digest } from "./ownership.mjs";
+import { extract } from "./extract.mjs";
 import { checkWithScope } from "./check.mjs";
 import { inspectProject } from "./inspect.mjs";
 import { compat, parseHostTimeout, surfaceObservations } from "./compat.mjs";
@@ -155,8 +156,12 @@ export async function verify(args) {
       rows: [{ file: evidence.entry }],
     };
   });
+  let analysis;
   await stage("check", ["check", dir], [dir], () => {
-    const { evidence, scope: settings } = checkWithScope(dir);
+    const { evidence, scope: settings } = checkWithScope(dir, (root) => {
+      analysis = extract(root);
+      return analysis;
+    });
     scope.check = digest(JSON.stringify(settings));
     return {
       evidence,
@@ -166,7 +171,8 @@ export async function verify(args) {
     };
   });
   await stage("inspect", ["inspect", dir], [dir], () => {
-    const evidence = inspectProject(dir);
+    // If check stopped before extraction completed, inspect still runs independently.
+    const evidence = inspectProject(dir, analysis);
     return {
       evidence,
       summary:
@@ -180,6 +186,7 @@ export async function verify(args) {
       rows: [...evidence.registrations, ...evidence.unresolved],
     };
   });
+  analysis = undefined;
   if (surfaces)
     await stage("generate", ["generate", dir], ["package.json"], () => {
       let evidence;

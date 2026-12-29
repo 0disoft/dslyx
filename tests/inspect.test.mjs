@@ -413,3 +413,37 @@ test("constant object rows and captured disposer preserve distinct registrations
     ["main", "two"],
   ]);
 });
+
+test("verify shares a source scan only within one check and inspect pair", async (t) => {
+  const { verify } = await import("../src/verify.mjs");
+  const { default: fs } = await import("node:fs");
+  const { syncBuiltinESMExports } = await import("node:module");
+  const root = project(t, { "client.js": entry(attach), "view.js": register, "labels.js": 't("a")' });
+  const file = join(root, "labels.js");
+  const open = fs.openSync;
+  let reads = 0;
+  const stub = t.mock.method(fs, "openSync", (path, ...args) => {
+    if (path === file) reads++;
+    return open(path, ...args);
+  });
+  try {
+    syncBuiltinESMExports();
+    for (const key of ["a", "b"]) {
+      writeFileSync(file, 't("' + key + '")');
+      reads = 0;
+      const { stages } = await verify([root]);
+      assert.equal(reads, 1);
+      assert.deepEqual(stages.find((s) => s.id === "check").evidence, check(root));
+      const inspection = stages.find((s) => s.id === "inspect").evidence;
+      assert.deepEqual(inspection, inspectProject(root));
+      assert.deepEqual(inspection.translations.map((call) => call.key), [key]);
+    }
+    writeFileSync(join(root, "dslyx.json"), "{");
+    const { stages } = await verify([root]);
+    assert.match(stages.find((s) => s.id === "check").error, /dslyx\.json/);
+    assert.deepEqual(stages.find((s) => s.id === "inspect").evidence, inspectProject(root));
+  } finally {
+    stub.mock.restore();
+    syncBuiltinESMExports();
+  }
+});

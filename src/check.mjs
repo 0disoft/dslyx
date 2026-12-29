@@ -53,11 +53,11 @@ export function check(root) {
   return runCheck(root, config(root));
 }
 
-export function checkWithScope(root) {
+export function checkWithScope(root, scan = extract) {
   const settings = config(root);
   const { locales, links, allowDynamic } = settings;
   return {
-    evidence: runCheck(root, settings),
+    evidence: runCheck(root, settings, scan),
     scope: {
       locales: [...new Set(locales)].sort(),
       fallback: [...links].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
@@ -66,7 +66,7 @@ export function checkWithScope(root) {
   };
 }
 
-function runCheck(root, { locales, links, allowDynamic }) {
+function runCheck(root, { locales, links, allowDynamic }, scan = extract) {
   const manifest = readOptionalFile(join(root, "dslyx.pages.json"));
   const hasPages = manifest !== undefined;
   if (hasPages) {
@@ -77,7 +77,7 @@ function runCheck(root, { locales, links, allowDynamic }) {
       throw Error("dslyx.pages.json: " + error.message);
     }
   }
-  const { records, calls, unknown } = extract(root);
+  const { records, calls, unknown } = scan(root);
   const diagnostics = [];
   const groups = new Map();
   const { namespaces, defaultNs } = namespaceContext(records, calls);

@@ -4,8 +4,8 @@ import { wiring } from "./doctor.mjs";
 
 const position = ({ file, line, column }) => ({ file, line, column });
 
-export function inspectProject(root) {
-  const { records, calls, unknown, graph, sources } = extract(root);
+export function inspectProject(root, analysis = extract(root)) {
+  const { records, calls, unknown, graph, sources } = analysis;
   const { entry, files, info } = wiring(root, graph);
   // A barrel can contain a broken chain even if its export has no call site yet.
   for (const source of sources.values()) {
