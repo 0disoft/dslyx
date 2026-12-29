@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import playwright from "playwright-core/package.json" with { type: "json" };
 import { chromium, firefox } from "playwright-core";
+import { checkBrowserLayout } from "./visual/options.mjs";
 import { serve } from "../playground/server.mjs";
 import { encode, examples, scenarios } from "../playground/state.mjs";
 
@@ -109,15 +110,17 @@ try {
             report.cases.push(result);
             if (!result.ok) console.error(JSON.stringify(result));
           }
+      await checkBrowserLayout(browser, server.url);
+      report.controlLayout = true;
     } catch (error) {
       report.error = errorKind(error);
-      console.error(name, "could not complete. Check Playwright browser installation.");
+      console.error(name, "could not complete. Check browser installation and the control layout fixture.");
     } finally {
       await writeFile(output + "/preview-" + name + ".json", JSON.stringify(report, null, 2) + "\n");
       await browser?.close();
     }
     const passed = report.cases.filter((c) => c.ok).length;
-    console.log(name, report.version, passed + "/8 passed");
+    console.log(name, report.version, passed + "/8 previews, control layout", report.controlLayout ? "passed" : "failed");
     if (passed !== 8 || report.error) process.exitCode = 1;
   }
 } finally {

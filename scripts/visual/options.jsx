@@ -23,6 +23,12 @@ createRoot(document.getElementById("host")).render(
     {Object.keys(base).map((id) => (
       <Field key={id} controlId={id} id={id} editor={editor} store={store} />
     ))}
+    <div className="dslyx-controls">
+      <label lang="hi">प्रीसेट<select><option>हिन्दी</option></select></label>
+      <label>모드<select><option>자동</option></select></label>
+      <label>Name<input type="text" defaultValue="route" /></label>
+      <textarea rows={3} aria-label="Prompt" />
+    </div>
     <select id="custom"><option style={{ color: "red" }}>Custom</option></select>
   </section>,
 );

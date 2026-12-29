@@ -2,6 +2,7 @@ import { Brand } from "./brand.jsx";
 import { Timeline } from "./timeline.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { languageFont, languageOptionStyle } from "../src/panel-styles.mjs";
 import { languages } from "../src/messages.mjs";
 import { parseState, encode, examples, scenarios } from "./state.mjs";
 import catalog from "dslyx-preview-catalog";
@@ -379,11 +380,13 @@ function App() {
           <span>언어</span>
           <select
             aria-label="언어"
+            lang={s.locale}
+            style={{ fontFamily: languageFont }}
             value={s.locale}
             onChange={(e) => update({ locale: e.target.value })}
           >
             {languages.map((l) => (
-              <option key={l.id} value={l.id}>
+              <option key={l.id} value={l.id} lang={l.id} style={languageOptionStyle}>
                 {l.label}
               </option>
             ))}

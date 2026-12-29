@@ -43,6 +43,7 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: node node_modules/playwright-core/cli.js install --with-deps ${{ matrix.engine }} --no-shell
+      - run: sudo apt-get install -y fonts-noto-cjk fonts-noto-core
       - run: npm run test:preview -- ${{ matrix.engine }}
       - uses: actions/upload-artifact@v4
         if: always()

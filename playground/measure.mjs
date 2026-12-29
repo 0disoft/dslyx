@@ -92,3 +92,36 @@ export async function checkOptions(panel) {
   }
   return issue;
 }
+
+// Serialized into the preview. Keep labels and values out of layout diagnostics.
+export function measureControlLayout(root) {
+  const boxes = [];
+  for (const el of root.querySelectorAll("select, textarea, input:not([type=hidden],[type=radio],[type=checkbox],[type=range])")) {
+    const rect = el.getBoundingClientRect();
+    if (!rect.width || !rect.height || getComputedStyle(el).visibility !== "visible") continue;
+    const select = el.localName === "select";
+    if (select && el.dataset.dslyxSelect === "language") {
+      for (const part of [el, ...el.options]) {
+        const css = getComputedStyle(part);
+        const offset = Math.abs(parseFloat(css.paddingTop) - parseFloat(css.paddingBottom)) / 2;
+        if (offset > 1)
+          return { code: "language-alignment", selector: part.localName, offset };
+      }
+    }
+    boxes.push({ rect, select, tag: el.localName });
+  }
+  boxes.sort((a, b) => a.rect.top - b.rect.top);
+  for (let i = 0; i < boxes.length; i++) {
+    const a = boxes[i];
+    for (let j = i + 1; j < boxes.length; j++) {
+      const b = boxes[j];
+      const y = b.rect.top - a.rect.bottom;
+      if (y >= 7.5) break;
+      if (!a.select && !b.select) continue;
+      const x = Math.max(a.rect.left - b.rect.right, b.rect.left - a.rect.right);
+      if (x < 7.5 && (x < 0 || y < 0))
+        return { code: "control-gap", selector: a.tag + " / " + b.tag,
+          axis: y >= -0.01 ? "vertical" : x >= -0.01 ? "horizontal" : "overlap", gap: Math.max(x, y) };
+    }
+  }
+}

@@ -2,7 +2,7 @@ import { browserEngine } from "./browser.mjs";
 import { serve } from "./server.mjs";
 import { encode } from "./state.mjs";
 import { languages } from "../src/messages.mjs";
-import { inspect, checkButton, checkOptions } from "./measure.mjs";
+import { inspect, checkButton, checkOptions, measureControlLayout } from "./measure.mjs";
 import { statSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
@@ -41,6 +41,8 @@ async function exercise(page, state) {
   async function scan() {
     const contrast = await checkOptions(panel);
     if (contrast) return { code: "option-contrast", stage, ...contrast };
+    const layout = await panel.evaluate(measureControlLayout);
+    if (layout) return { stage, ...layout };
     const result = await panel.evaluate(inspect, state.width);
     if (result) return fail(result[0], result[1]);
     const cut = await panel.evaluate((root) => {

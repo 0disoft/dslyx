@@ -98,3 +98,20 @@ npm run test:preview
 - `npm run dev`가 출력한 주소 뒤에 `#example=peak&locale=ko&width=661&theme=dark&scenario=slow`를 붙이면 보고된 조건을 재현할 수 있다. Breeder의 경우 example을 breeder로 바꾼다.
 - 실패하면 `artifacts/visual/preview-firefox.json` 또는 `artifacts/visual/preview-chromium.json`의 stage, requests, errors를 확인한다. CI 보존 기간은 14일이다. 고정된 예제 조건과 세 자산의 경로·응답 상태, 오류 종류만 남긴다. 요청 본문, 원문 오류 메시지, 화면 내용과 설정값은 수집하지 않는다.
 - 기존 `npm test`의 출처·CSP 검사와 `npm run test:playground`의 프로젝트 흐름 검사는 별도로 유지한다. 이 결과로 Windows 데스크톱 네이티브 팝업 검사를 대체할 수 없다.
+
+## 다국어 선택기와 복합 입력란
+
+생성한 설정 화면에서 프리셋·모드·이름을 한 줄에 두고 아래에 본문을 넣으려면 `.dslyx-page` 또는 `.dslyx-starter` 안에 다음 구조를 쓴다. 사용 중인 프로젝트는 `dslyx update --explain`으로 관리 파일을 확인한 뒤 업데이트하고 다시 빌드한다. 자체 스타일과 자체 드롭다운을 사용하는 플러그인은 자동으로 바뀌지 않는다.
+
+```html
+<div class="dslyx-controls">
+  <label lang="hi">प्रीसेट<select><option>हिन्दी</option></select></label>
+  <label>모드<select><option>자동</option></select></label>
+  <label>이름<input type="text" value="route"></label>
+  <label>본문<textarea rows="4"></textarea></label>
+</div>
+```
+
+- 입력란 사이에는 가로·세로 12px, 라벨과 입력란 사이에는 6px를 둔다. 폭이 부족하면 다음 줄로 이동하며 본문은 항상 한 줄 전체를 쓴다. 언어가 섞이면 해당 라벨에 lang을 지정한다.
+- `dslyx visual`에서 control-gap은 화면에 보이는 선택기와 다른 선택기·텍스트 입력·본문 사이가 8 CSS px 미만이거나 겹친 경우다. 소수점 반올림 오차 0.5px를 허용한다. language-alignment는 언어 선택기나 옵션의 상하 여백 때문에 중심이 1px 넘게 이동한 경우다. 두 검사에서 설정값이나 옵션 텍스트를 보고하지 않는다.
+- `npm run test:preview`는 Chromium과 Firefox에서 320·480·720px 복합 입력란과 영어·한국어·힌디어를 검사한다. 합성 데이터의 닫힌 선택기를 메모리에서만 캡처해 글자 중심이 2px 이내인지 확인한다. CSS base-select를 지원하면 테스트 전용으로 브라우저 내부 목록도 펼쳐 확인한다. 실제 제품은 기본 키보드 동작을 유지한다. OS가 직접 그리는 목록은 CSS 적용 범위가 달라 [데스크톱 실기 검사](windows-desktop.ko.md)가 필요하다.

@@ -1,6 +1,6 @@
 export { renderSelect } from "./select.mjs";
 import { orderId } from "./rows.mjs";
-import { withPanelStyles, optionStyle } from "./panel-styles.mjs";
+import { withPanelStyles, languageFont, languageOptionStyle } from "./panel-styles.mjs";
 import { definePages, visibleCategories, searchItems, moveIndex } from "./pages.mjs";
 import { languages } from "./messages.mjs";
 
@@ -35,15 +35,18 @@ export function createLanguageUI(React) {
         "aria-label": label ?? store.t("common.language"),
         lang: locale,
         value: preference,
-        style: { maxWidth: "100%", minWidth: 0, font: "inherit" },
+        style: {
+          maxWidth: "100%", minWidth: 0, fontFamily: languageFont,
+          fontSize: "inherit", fontWeight: "inherit", lineHeight: 1.5, paddingBlock: "0.5em",
+        },
         onChange: (event) => store.setLanguage(event.currentTarget.value),
       },
       h(
         "option",
-        { value: "auto", style: optionStyle },
+        { value: "auto", style: languageOptionStyle },
         store.t("common.auto") + (origin ? " · " + active.label + " (" + origin + ")" : ""),
       ),
-      languages.map(({ id, label }) => h("option", { key: id, value: id, lang: id, style: optionStyle }, label)),
+      languages.map(({ id, label }) => h("option", { key: id, value: id, lang: id, style: languageOptionStyle }, label)),
     );
   }
   return { LanguagePicker, useLanguage };

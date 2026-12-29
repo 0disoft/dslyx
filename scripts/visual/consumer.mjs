@@ -75,6 +75,7 @@ try {
   const path = join(dir, "dslyx/settings.mjs");
   const good = readFileSync(path, "utf8");
   for (const [code, css] of [
+    ["language-alignment", 'select[data-dslyx-select=language] option[lang=hi]{padding-top:22px!important}'],
     ["option-contrast", "select[data-dslyx-select=field] option{color:white!important;background:white!important}"],
     ["covered", ".dslyx-actions>button:last-child{pointer-events:none}"],
     [
