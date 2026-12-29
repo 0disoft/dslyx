@@ -71,3 +71,12 @@ npx --no-install dslyx visual ./dsh-demo --case fr-320-dark-conflict --out ./rep
 - `--out`을 사용하면 매번 지정한 폴더 안에 새 하위 폴더를 만들고 report.json과 실패한 화면의 PNG를 남긴다. 스크린샷에는 로컬 화면 내용이 보이므로 공유하기 전에 확인한다. 기본 실행은 파일을 저장하지 않는다.
 
 저장소 개발자는 `npm run test:visual:consumer -- --full`로 [설치 패키지 검증](../scripts/visual/consumer.mjs)을 재현할 수 있다. 임시 소비자 폴더에 npm 아카이브를 설치하고 선택 의존성이 없는 경우, 정상 프로젝트, 저장 버튼 가림·잘림, 페이지 넘침, 포커스 유실, 충돌 복구 버튼 가림, 원상복구를 검사한다. 기존 예제 80건은 별도 유지한다. [CI Diet 도입 비교](pilot-ci-diet.ko.md)는 실제 DSH에서 수행한 별도 실험이다.
+
+## 1.25 네이티브 옵션 대비
+
+언어 선택기와 기본 선택 필드, 스타터가 생성한 옵션에는 호스트의 색상 모드를 따르는 시스템 색상 CanvasText와 Canvas를 함께 지정한다. 비활성 대체 옵션은 GrayText를 쓴다. 선택 강조와 강제 색상 처리는 브라우저와 OS에 맡긴다. 사용자 정의 렌더러와 일반 select는 검사 대상에서 제외한다.
+
+- 기존 프로젝트는 [업데이트 절차](update.ko.md)에 따라 변경 예상 파일을 확인하고 명시적으로 반영한 뒤 다시 빌드한다. 직접 번들하는 경우에는 의존 버전을 올리고 다시 빌드한다. 이전 번들은 자동으로 바뀌지 않는다.
+- `npm run test:visual`은 기존 화면 검사와 별도로 `artifacts/visual/options.json`에 확대율, OS 선호 모드, 패널 모드, 색상 선언, 요소 종류, 계산 색상과 대비를 기록한다. 설정값과 옵션 문구는 기록하지 않는다. expected가 low-contrast인 행은 검출 확인용 흰색 대조군이다.
+- `dslyx visual`의 option-contrast 오류는 대비가 4.5:1에 못 미치면 low-contrast, 불투명 RGB 색상 쌍을 확인할 수 없으면 unmeasurable-pair로 표시한다. `DSLYX_OPTION_DIAGNOSTICS=warn`으로 실행하면 이 검사만 표준 오류에 경고를 출력한다. 다른 실패 기준은 유지한다. 기존 --out 스크린샷에는 화면 내용이 포함될 수 있다.
+- 강제 색상 모드에서는 수치 판정을 생략한다. 이 검사는 DOM 계산값을 대상으로 한다. Windows DSH에서 열린 목록의 실제 픽셀, 선택 강조와 비활성 표시를 별도로 확인해야 한다.

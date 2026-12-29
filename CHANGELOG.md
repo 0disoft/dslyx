@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.25.0 · Private evaluation
+
+- Pair native language and settings option colors with the inherited system palette, including standalone and starter pickers. Update vendored code explicitly and rebuild to adopt the change.
+- Check computed option contrast in visual runs. Exercise mismatched themes and real tab zoom separately from desktop popup validation.
+
 ## 1.24.0 · Private evaluation
 
 - Verify field editor shutdown across socket reset sequences, check definition edits with LF and CRLF, and compare generation rollback against the original project files on all platforms. No runtime or public API changes.
