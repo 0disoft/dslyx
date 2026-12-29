@@ -1,7 +1,7 @@
 // Print a reviewable definition. Never import project code or modify the source tree.
 import ts from "typescript";
 import { resolve } from "node:path";
-import { safePath } from "../src/scaffold.mjs";
+import { safePath } from "../src/project-files.mjs";
 import { readOptionalFile } from "../src/check-file.mjs";
 import { digest } from "../src/ownership.mjs";
 import { validateCategories } from "../src/starter.mjs";

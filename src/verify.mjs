@@ -1,7 +1,7 @@
 import { lstatSync, statSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { parseArgs } from "node:util";
-import { safePath } from "./scaffold.mjs";
+import { safePath } from "./project-files.mjs";
 import { readOptionalFile } from "./check-file.mjs";
 import { doctor } from "./doctor.mjs";
 import { compareReport } from "./compare.mjs";

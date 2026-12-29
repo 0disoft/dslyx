@@ -3,7 +3,7 @@ import { dirname, resolve } from "node:path";
 import { readSchema } from "./schema-source.mjs";
 import { readOptionalFile } from "./check-file.mjs";
 import { digest, isDigest } from "./ownership.mjs";
-import { safePath } from "./scaffold.mjs";
+import { safePath } from "./project-files.mjs";
 import { validate } from "./fields.mjs";
 import { validateCategories } from "./categories.mjs";
 import { scenarios } from "../playground/state.mjs";

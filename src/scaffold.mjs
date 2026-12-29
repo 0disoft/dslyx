@@ -1,28 +1,17 @@
-import { recordPath, record, digest } from "./ownership.mjs";
+import { recordPath, record } from "./ownership.mjs";
 import { common } from "./messages.mjs";
 import { clientSource } from "../templates/client.mjs";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  linkSync,
-  renameSync,
-  closeSync,
-  fstatSync,
-  openSync,
-  rmdirSync,
-  unlinkSync,
-  lstatSync,
-  mkdirSync,
-  readFileSync,
-  readdirSync,
-  writeFileSync,
-} from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
+import { safePath, stat, writeChanges } from "./project-files.mjs";
+
+export { safePath, writeChanges };
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const template = (name) => readFileSync(join(root, "templates", name + ".mjs"), "utf8");
 const json = (value) => JSON.stringify(value, null, 2) + "\n";
 const layouts = ["settings", "list", "custom"];
-const stat = (file) => lstatSync(file, { throwIfNoEntry: false });
 
 function project(name, feature, persistent) {
   if (!/^dsh-[a-z0-9][a-z0-9-]*$/.test(name) || name.length > 100)
@@ -135,17 +124,6 @@ export async function featureFiles(feature, persistent) {
   return files;
 }
 
-// Never follow links below the project boundary, including dangling links.
-export function safePath(dir, file) {
-  let path = dir;
-  for (const part of file.split("/").slice(0, -1)) {
-    path = join(path, part);
-    const meta = stat(path);
-    if (meta && !meta.isDirectory()) throw Error("Unsafe directory: " + path);
-  }
-  return join(dir, file);
-}
-
 function classify(dir, file, content) {
   const target = safePath(dir, file);
   const meta = stat(target);
@@ -201,84 +179,4 @@ export async function scaffold(command, directory, feature, write = false) {
     written: write && !blocked ? created.length : 0,
     recordWritten: Boolean(write && !blocked && tracked),
   };
-}
-
-export function writeChanges(dir, changes, files) {
-  const undo = [];
-  function ensureDirectory(path) {
-    const existing = stat(path);
-    if (existing) {
-      if (!existing.isDirectory()) throw Error("Unsafe directory: " + path);
-      return;
-    }
-    if (dirname(path) !== path) ensureDirectory(dirname(path));
-    mkdirSync(path);
-    undo.push(() => rmdirSync(path));
-  }
-  try {
-    for (const { file, status, backup, expected } of changes) {
-      if (status !== "create" && status !== "replace" && status !== "remove") continue;
-      const path = safePath(dir, file);
-      let mode;
-      if (status === "replace" || status === "remove") {
-        const prior = safePath(dir, backup);
-        ensureDirectory(dirname(prior));
-        const current = stat(path);
-        if (!current?.isFile() || stat(prior) || digest(readFileSync(path)) !== expected)
-          throw Error("File changed before update: " + file);
-        mode = current.mode & 0o777;
-        renameSync(path, prior);
-        undo.push(() => {
-          safePath(dir, file);
-          if (stat(path)) throw Error("Preserved changed file: " + path + "; original: " + prior);
-          linkSync(prior, path);
-          unlinkSync(prior);
-        });
-        if (!stat(prior)?.isFile() || digest(readFileSync(prior)) !== expected)
-          throw Error("File changed during update: " + file);
-        if (status === "remove") continue;
-      }
-      ensureDirectory(dirname(path));
-      const fd = openSync(path, "wx", mode);
-      try {
-        writeFileSync(fd, files[file]);
-      } finally {
-        // Record even partially written files, but never unlink later replacements or edits.
-        try {
-          const written = fstatSync(fd, { bigint: true });
-          undo.push(() => {
-            safePath(dir, file);
-            const current = lstatSync(path, { bigint: true, throwIfNoEntry: false });
-            if (!current) return;
-            if (
-              current.dev !== written.dev ||
-              current.ino !== written.ino ||
-              current.ctimeNs !== written.ctimeNs ||
-              current.size !== written.size
-            )
-              throw Error("Preserved changed file: " + path);
-            unlinkSync(path);
-          });
-        } finally {
-          closeSync(fd);
-        }
-      }
-    }
-  } catch (error) {
-    const failures = [];
-    for (const rollback of undo.reverse()) {
-      try {
-        rollback();
-      } catch (failure) {
-        failures.push(failure);
-      }
-    }
-    if (failures.length)
-      throw new AggregateError(
-        [error, ...failures],
-        error.message + " | Rollback incomplete: " + failures.map((e) => e.message).join("; "),
-        { cause: error },
-      );
-    throw error;
-  }
 }

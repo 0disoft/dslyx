@@ -2,7 +2,7 @@ import ts from "typescript";
 import z from "@deepseek-ai/schemastery";
 import { createTwoFilesPatch } from "diff";
 import { isDeepStrictEqual as equal } from "node:util";
-import { safePath } from "../src/scaffold.mjs";
+import { safePath } from "../src/project-files.mjs";
 import { readOptionalFile } from "../src/check-file.mjs";
 import { digest } from "../src/ownership.mjs";
 import { unwrap, createGraph, walk, mutationRoot } from "../src/modules.mjs";

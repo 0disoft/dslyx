@@ -3,7 +3,7 @@ import { basename, dirname, resolve } from "node:path";
 import ts from "typescript";
 import { createGraph, location, walk, mutationRoot } from "./modules.mjs";
 import { readOptionalFile } from "./check-file.mjs";
-import { safePath } from "./scaffold.mjs";
+import { safePath } from "./project-files.mjs";
 import { wiring } from "./doctor.mjs";
 import {
   validateCategories,

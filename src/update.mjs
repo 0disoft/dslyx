@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { lstatSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { featureFiles, safePath, writeChanges } from "./scaffold.mjs";
+import { featureFiles } from "./scaffold.mjs";
+import { stat, safePath, writeChanges } from "./project-files.mjs";
 import { version, digest, owner, recordPath, isDigest, validateRecord } from "./ownership.mjs";
 
 const features = ["settings", "list", "custom", "language", "check"];
-const stat = (path) => lstatSync(path, { throwIfNoEntry: false });
 const json = (data) => JSON.stringify(data, null, 2) + "\n";
 function load(dir, file) {
   const path = safePath(dir, file);

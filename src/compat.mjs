@@ -1,7 +1,6 @@
 import { fork } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
-  lstatSync,
   readFileSync,
   readdirSync,
   realpathSync,
@@ -10,7 +9,7 @@ import {
 } from "node:fs";
 import { resolve, join, dirname } from "node:path";
 import { wiring } from "./doctor.mjs";
-import { safePath } from "./scaffold.mjs";
+import { stat, safePath } from "./project-files.mjs";
 
 const slots = ["settings.section", "sidebar.panellist", "main", "conversation.input.right"];
 const services = ["slots", "locale", "configForms"];
@@ -18,7 +17,6 @@ const services = ["slots", "locale", "configForms"];
 export const contracts = new Map(
   ["0.4.0-alpha.1", "0.4.0-rc.1"].map((v) => [v, { slots, services }]),
 );
-const stat = (path) => lstatSync(path, { throwIfNoEntry: false });
 
 function binaryVersion(path) {
   try {

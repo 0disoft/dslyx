@@ -1,7 +1,7 @@
-import { lstatSync, readFileSync, readdirSync, mkdtempSync, unlinkSync, rmdirSync } from "node:fs";
+import { readFileSync, readdirSync, mkdtempSync, unlinkSync, rmdirSync } from "node:fs";
 import { resolve, join, basename } from "node:path";
 import ts from "typescript";
-import { safePath, writeChanges } from "./scaffold.mjs";
+import { stat, safePath, writeChanges } from "./project-files.mjs";
 import { digest, isDigest, version } from "./ownership.mjs";
 import { connectionGuide } from "./generate-guide.mjs";
 import { connectionChanges, receipt } from "./connection.mjs";
@@ -18,7 +18,6 @@ const typesFile = "dslyx/surfaces.d.mts";
 const hostFile = "dslyx/surface-host.mjs";
 const record = ".dslyx/surfaces.json";
 const outputs = [moduleFile, typesFile, hostFile];
-const stat = (path) => lstatSync(path, { throwIfNoEntry: false });
 const identifier = /^[a-z0-9][a-z0-9._-]*$/;
 const json = (value) => JSON.stringify(value, null, 2);
 
