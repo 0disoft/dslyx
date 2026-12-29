@@ -29,6 +29,10 @@ createRoot(document.getElementById("host")).render(
       <label>Name<input type="text" defaultValue="route" /></label>
       <textarea rows={3} aria-label="Prompt" />
     </div>
+    <div className="dslyx-controls" id="action-pair">
+      <label><span>검토 실패·한도 도달 시</span><select><option>작업 중단</option></select></label>
+      <button type="button">저장</button>
+    </div>
     <select id="custom"><option style={{ color: "red" }}>Custom</option></select>
   </section>,
 );

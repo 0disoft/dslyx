@@ -95,6 +95,23 @@ export async function checkOptions(panel) {
 
 // Serialized into the preview. Keep labels and values out of layout diagnostics.
 export function measureControlLayout(root) {
+  for (const label of root.querySelectorAll(".dslyx-controls > label:first-child")) {
+    const action = label.nextElementSibling;
+    const picker = label.querySelector(":scope > select");
+    if (!picker || !action?.matches("button:last-child")) continue;
+    const a = picker.getBoundingClientRect();
+    const b = action.getBoundingClientRect();
+    if (!a.height || !b.height || !a.width || !b.width ||
+        [picker, action].some(el => getComputedStyle(el).visibility !== "visible")) continue;
+    const y = Math.max(a.top - b.bottom, b.top - a.bottom);
+    const x = Math.max(a.left - b.right, b.left - a.right);
+    const selector = ".dslyx-controls > label + button";
+    if (Math.max(x, y) < 7.5)
+      return { code: "control-gap", selector, gap: Math.max(x, y) };
+    const offset = Math.abs(a.top + a.bottom - b.top - b.bottom) / 2;
+    if (x >= 0 && y < 0 && offset > 1)
+      return { code: "control-alignment", selector, offset };
+  }
   const boxes = [];
   for (const el of root.querySelectorAll("select, textarea, input:not([type=hidden],[type=radio],[type=checkbox],[type=range])")) {
     const rect = el.getBoundingClientRect();

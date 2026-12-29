@@ -115,3 +115,19 @@ npm run test:preview
 - 입력란 사이에는 가로·세로 12px, 라벨과 입력란 사이에는 6px를 둔다. 폭이 부족하면 다음 줄로 이동하며 본문은 항상 한 줄 전체를 쓴다. 언어가 섞이면 해당 라벨에 lang을 지정한다.
 - `dslyx visual`에서 control-gap은 화면에 보이는 선택기와 다른 선택기·텍스트 입력·본문 사이가 8 CSS px 미만이거나 겹친 경우다. 소수점 반올림 오차 0.5px를 허용한다. language-alignment는 언어 선택기나 옵션의 상하 여백 때문에 중심이 1px 넘게 이동한 경우다. 두 검사에서 설정값이나 옵션 텍스트를 보고하지 않는다.
 - `npm run test:preview`는 Chromium과 Firefox에서 320·480·720px 복합 입력란과 영어·한국어·힌디어를 검사한다. 합성 데이터의 닫힌 선택기를 메모리에서만 캡처해 글자 중심이 2px 이내인지 확인한다. CSS base-select를 지원하면 테스트 전용으로 브라우저 내부 목록도 펼쳐 확인한다. 실제 제품은 기본 키보드 동작을 유지한다. OS가 직접 그리는 목록은 CSS 적용 범위가 달라 [데스크톱 실기 검사](windows-desktop.ko.md)가 필요하다.
+
+### 라벨이 있는 드롭다운과 실행 버튼
+
+`.dslyx-page` 또는 `.dslyx-starter` 안에서 아래처럼 라벨과 버튼을 `.dslyx-controls`의 두 자식으로 둔다.
+
+```html
+<div class="dslyx-controls">
+  <label>
+    <span>검토 실패·한도 도달 시</span>
+    <select><option>작업 중단</option></select>
+  </label>
+  <button type="button">저장</button>
+</div>
+```
+
+라벨이 여러 줄이어도 버튼은 선택 상자 본체와 수직 중심을 맞춘다. 그룹 너비가 16rem 이하면 버튼이 아래로 이동하고 12px 간격을 둔다. `dslyx visual`은 나란히 놓인 두 컨트롤의 중심이 1 CSS px 넘게 어긋나면 `control-alignment`를 보고한다. 간격에는 기존 `control-gap` 기준을 적용한다.

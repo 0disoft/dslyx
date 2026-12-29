@@ -18,7 +18,33 @@ async function mount(page, url) {
 
 async function checkLayout(host) {
   const language = host.locator("[data-dslyx-select=language]");
-  const grid = host.locator(".dslyx-controls");
+  const pair = host.locator("#action-pair");
+  for (const width of [720, 320, 220]) {
+    await pair.evaluate((el, w) => {
+      el.style.width = w + "px";
+      el.querySelector("span").style.maxWidth = w === 720 ? "none" : "7em";
+      el.querySelector("button").style.minHeight = w === 320 ? "52px" : "40px";
+    }, width);
+    const [select, button, caption] = await pair.evaluate(el =>
+      ["select", "button", "span"].map(tag => el.querySelector(tag).getBoundingClientRect()));
+    if (width === 220) {
+      assert.ok(button.top - select.bottom >= 11.5);
+      assert.ok(Math.abs(select.width - button.width) <= 1);
+    } else {
+      assert.ok(button.left - select.right >= 11.5);
+      assert.ok(Math.abs(select.top + select.bottom - button.top - button.bottom) <= 2);
+      if (width === 320) assert.ok(caption.height > 30);
+    }
+    assert.equal(await pair.evaluate(measureControlLayout), undefined);
+  }
+  await pair.evaluate(el => {
+    el.style.width = "320px";
+    el.querySelector("button").style.transform = "translateY(-14px)";
+  });
+  assert.equal((await pair.evaluate(measureControlLayout)).code, "control-alignment");
+  await pair.evaluate(el => el.querySelector("button").style.removeProperty("transform"));
+
+  const grid = host.locator(".dslyx-controls:has(textarea)");
   for (const width of [320, 480, 720]) {
     await grid.evaluate((el, w) => el.style.width = w + "px", width);
     assert.equal(await grid.evaluate(measureControlLayout), undefined);

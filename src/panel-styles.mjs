@@ -1,4 +1,5 @@
 export const languageFont = '"Noto Sans", system-ui, "Noto Sans Devanagari", "Nirmala UI", sans-serif';
+const actionPair = ":is(.dslyx-page,.dslyx-starter) .dslyx-controls:has(>label:first-child>select):has(>label:first-child+button:last-child)";
 const panelStyles = `
 :is(.dslyx-page,.dslyx-starter){--dslyx-accent:light-dark(#204fbd,#9dbdff);--dslyx-active:color-mix(in srgb,var(--dslyx-accent) 12%,transparent);--rule:color-mix(in srgb,currentColor 14%,transparent);--wash:color-mix(in srgb,currentColor 6%,transparent);box-sizing:border-box;max-width:100%;color:inherit;font:inherit;padding:clamp(12px,3%,28px);overflow-wrap:anywhere;min-width:0;line-height:1.5;container-type:inline-size}
 :is(.dslyx-page,.dslyx-starter) :focus-visible{outline:2px solid var(--dslyx-accent);outline-offset:2px}
@@ -16,6 +17,15 @@ const panelStyles = `
 :is(.dslyx-page,.dslyx-starter) .dslyx-controls :is(select,input:not([type=checkbox],[type=radio])){min-height:max(40px,calc(1.5em + 18px));line-height:1.5}
 :is(.dslyx-page,.dslyx-starter) .dslyx-controls>:is(textarea,label:has(textarea)){flex-basis:100%}
 :is(.dslyx-page,.dslyx-starter) .dslyx-controls textarea{font:inherit;color:inherit;background:transparent;border:1px solid var(--rule);border-radius:6px;padding:8px 10px;resize:vertical}
+/* Keep the label in its own track so it never shifts the action's center. */
+${actionPair}{display:grid;grid-template-columns:minmax(0,1fr) fit-content(40%);row-gap:6px;align-items:center;container-type:inline-size}
+${actionPair}>label{grid-row:1/3;grid-column:1;grid-template-rows:subgrid;align-self:stretch;align-items:center}
+${actionPair}>label>select{grid-row:2}
+${actionPair}>button{grid-row:2;grid-column:2;min-width:0;min-height:40px;margin:0;white-space:normal;overflow-wrap:anywhere}
+@container (max-width:16rem){
+ ${actionPair}>label{grid-column:1/-1}
+ ${actionPair}>button{grid-row:3;grid-column:1/-1;margin-block-start:6px}
+}
 @container (max-width:410px){:is(.dslyx-head,.dslyx-title) select{width:100%}.dslyx-head,.dslyx-starter>.dslyx-title{gap:8px;margin-bottom:12px}}
 `;
 
