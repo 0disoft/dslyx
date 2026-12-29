@@ -86,6 +86,9 @@ export function createFormUI(React) {
     };
     const set = (next) => editor.set(target ?? id, next);
     const onChange = (e) => set(e.target.value);
+    const integer = field.type === "number" && field.integer;
+    const min = integer && field.min !== undefined ? Math.ceil(field.min) : field.min;
+    const max = integer && field.max !== undefined ? Math.floor(field.max) : field.max;
     let control;
     switch (field.type) {
       case "toggle":
@@ -113,9 +116,9 @@ export function createFormUI(React) {
           type: field.type,
           value: value ?? "",
           onChange,
-          min: field.min,
-          max: field.max,
-          step: field.type === "number" ? (field.integer ? 1 : "any") : undefined,
+          min,
+          max,
+          step: field.type === "number" ? (integer ? 1 : "any") : undefined,
           required: field.required,
         });
     }
@@ -143,7 +146,7 @@ export function createFormUI(React) {
           "div",
           { role: "alert", id: controlId + "-error" },
           message(store, issue),
-          issue === "range" ? " (" + (field.min ?? "−∞") + " – " + (field.max ?? "∞") + ")" : null,
+          issue === "range" ? " (" + (min ?? "−∞") + " – " + (max ?? "∞") + ")" : null,
         ),
     );
   }

@@ -130,3 +130,21 @@ test("standalone select keeps the caller's value, markup and write boundary", ()
   assert.deepEqual(changes, ["KRW"]);
   assert.equal(renderSelect(React, props).props.value, "");
 });
+
+test("native number steps use the same integer bounds as the host and editor", (t) => {
+  const field = { id: "limit", type: "number", integer: true, min: -1.5, max: 2.5 };
+  const render = (props) => renderToStaticMarkup(React.createElement(Field, props));
+  const props = setup(t, field, 0);
+  assert.match(render(props), /min="-1" max="2" step="1"/);
+  props.editor.set("limit", "1");
+  assert.equal(props.editor.getSnapshot().canSave, true);
+  props.editor.set("limit", "1.5");
+  assert.equal(props.editor.getSnapshot().errors.limit, "integer");
+  props.editor.set("limit", "3");
+  assert.match(render(props), /\(-1 – 2\)/);
+
+  const decimal = setup(t, { ...field, integer: false }, 0);
+  assert.match(render(decimal), /min="-1.5" max="2.5" step="any"/);
+  const open = setup(t, { ...field, min: undefined, max: undefined }, 0);
+  assert.doesNotMatch(render(open), / (min|max)=/);
+});
