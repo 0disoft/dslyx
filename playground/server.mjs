@@ -14,10 +14,18 @@ function html(name) {
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>dslyx Playground</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/${name}.css"></head><body style="margin:0"><div id="app"></div><script src="/${name}.js"></script></body></html>`;
 }
 
-export async function serve({ entry = undefined, port = 5173, trace = undefined } = {}) {
+export async function serve({
+  entry = undefined,
+  port = 5173,
+  trace = undefined,
+  fields = false,
+} = {}) {
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw Error("Invalid --port");
   const project = entry && statSync(resolve(entry)).isDirectory() ? resolve(entry) : null;
-  const info = project ? catalog(project) : null;
+  if (fields && !project)
+    throw Error("--experimental-fields requires a settings project directory");
+  const editor = fields ? await import("./field-editor.mjs") : null;
+  const info = project && !fields ? catalog(project) : null;
   const name = info?.name;
   const kit = info?.rows[0]?.source === "kit";
   const streams = new Set();
@@ -27,7 +35,7 @@ export async function serve({ entry = undefined, port = 5173, trace = undefined 
   const send = (res) => res.write("data: " + JSON.stringify({ revision, issue }) + "\n\n");
   const build = await context({
     absWorkingDir: here,
-    entryPoints: ["shell.jsx", "preview.jsx"],
+    entryPoints: fields ? ["fields.jsx"] : ["shell.jsx", "preview.jsx"],
     outdir: "out",
     write: false,
     bundle: true,
@@ -49,7 +57,7 @@ export async function serve({ entry = undefined, port = 5173, trace = undefined 
       ),
       react: dirname(require.resolve("react/package.json")),
       "react-dom": dirname(require.resolve("react-dom/package.json")),
-      ...(project
+      ...(info
         ? {
             "local-example": resolve(here, "kit.jsx"),
             "project-settings": info.files.settings,
@@ -99,9 +107,15 @@ export async function serve({ entry = undefined, port = 5173, trace = undefined 
   }
   const server = createServer((req, res) => {
     const host = address();
+    const edit = editor && req.url === "/fields.json";
+    const patch =
+      edit &&
+      req.method === "POST" &&
+      req.headers.origin === "http://" + host &&
+      req.headers["content-type"] === "application/json";
     if (
       req.headers.host !== host ||
-      req.method !== "GET" ||
+      (req.method !== "GET" && !patch) ||
       (req.headers.origin && req.headers.origin !== "http://" + host)
     ) {
       res.writeHead(403).end();
@@ -119,6 +133,10 @@ export async function serve({ entry = undefined, port = 5173, trace = undefined 
           ? "frame-ancestors 'self'; connect-src 'none'; sandbox allow-scripts"
           : "frame-ancestors 'none'; frame-src 'self'; connect-src 'self'"),
     );
+    if (edit) {
+      void editor.respondFields(project, req, res);
+      return;
+    }
     if (path === "/events") {
       res.writeHead(200, { "Content-Type": "text/event-stream" });
       streams.add(res);
@@ -143,10 +161,10 @@ export async function serve({ entry = undefined, port = 5173, trace = undefined 
         };`);
       return;
     }
-    if (path === "/" || frame) {
+    if (path === "/" || (frame && !fields)) {
       res
         .writeHead(200, { "Content-Type": "text/html; charset=utf-8" })
-        .end(html(frame ? "preview" : "shell"));
+        .end(html(fields ? "fields" : frame ? "preview" : "shell"));
       return;
     }
     if (!files.has(path)) {

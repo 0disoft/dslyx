@@ -1,0 +1,111 @@
+import { chromium } from "playwright-core";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, writeFileSync, rmSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import assert from "node:assert/strict";
+import { scaffold } from "../src/scaffold.mjs";
+import { serve } from "../playground/server.mjs";
+import { schemaDiff } from "../src/schema-diff.mjs";
+import { definition } from "../src/replay-case.mjs";
+import { replay } from "../src/replay.mjs";
+
+const tmp = mkdtempSync(join(tmpdir(), "dslyx-fields-")),
+  entry = join(tmp, "dsh-fields");
+const file = join(entry, "dslyx/definition.mjs");
+const out = "artifacts/ui/stage9";
+mkdirSync(out, { recursive: true });
+let server, browser;
+try {
+  await scaffold("create", entry, "settings", true);
+  const original = readFileSync(file, "utf8");
+  server = await serve({ entry, fields: true, port: 0 });
+  browser = await chromium.launch({ channel: "chrome" });
+  const page = await browser.newPage({ viewport: { width: 1100, height: 830 } });
+  page.setDefaultTimeout(6000);
+  page.on("pageerror", (e) => console.error(e));
+  await page.goto(server.url);
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const input = (name) => page.getByLabel(name, { exact: true });
+  await page.getByText("변경 없음 · 0 B").waitFor();
+  await button("+ number").click();
+  for (const [key, value] of [
+    ["필드 ID", "count"],
+    ["바인딩 키", "count"],
+    ["저장 경로 (단일 키)", "count"],
+    ["최솟값", "1"],
+    ["최댓값", "50"],
+  ])
+    await input(key).fill(value);
+  await input("라벨 번역 키").selectOption("settings.limit");
+  await page.getByText(/Invalid default/).waitFor();
+  assert.ok(await button("패치 다운로드").isDisabled());
+  await input("기본값").fill("5");
+  await page.locator("pre").waitFor();
+  for (const width of [1100, 360]) {
+    await page.setViewportSize({ width, height: 830 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.screenshot({ path: out + "/" + width + ".png", fullPage: true });
+  }
+  const download = page.waitForEvent("download");
+  await button("패치 다운로드").click();
+  const patch = join(tmp, "edit.patch");
+  await (await download).saveAs(patch);
+  assert.equal(readFileSync(file, "utf8"), original);
+  writeFileSync(file, original + "\n");
+  await button("패치 다운로드").click();
+  await page.getByText(/원본이 변경/).waitFor();
+  writeFileSync(file, original);
+  const run = (cmd, ...args) =>
+    execFileSync(cmd, args, { cwd: entry, timeout: 120000, stdio: "inherit" });
+  run("git", "apply", "--check", patch);
+  run("git", "apply", patch);
+  const before = join(tmp, "before.mjs"),
+    manual = join(tmp, "manual.mjs");
+  writeFileSync(before, original);
+  writeFileSync(
+    manual,
+    original.replace(
+      "    ],\n  },",
+      '      {id:"count",binding:{key:"count",path:["count"]},label:"settings.limit",type:"number",default:5,min:1,max:50},\n    ],\n  },',
+    ),
+  );
+  assert.equal(schemaDiff(before, file).status, "compatible");
+  assert.equal(schemaDiff(manual, file).status, "unchanged");
+  const { fingerprint } = definition(file);
+  writeFileSync(join(entry, "inputs.json"), JSON.stringify({ local: 42 }));
+  const spec = join(entry, "case.json");
+  writeFileSync(
+    spec,
+    JSON.stringify({
+      format: 1,
+      definition: "dslyx/definition.mjs",
+      fingerprint,
+      fixture: "inputs.json",
+      scenario: "normal",
+      surface: "settings",
+      steps: [
+        { action: "input", field: "count", input: "local" },
+        { action: "apply" },
+        {
+          action: "expect",
+          state: "ready",
+          operations: 1,
+          field: "count",
+          value: "local",
+          explicit: true,
+        },
+      ],
+    }),
+  );
+  const result = await replay(spec);
+  assert.equal(result.status, "passed", JSON.stringify(result));
+  run("npm", "install", "--ignore-scripts", "--no-audit", "--no-fund", "--prefer-offline");
+  run("npm", "run", "typecheck");
+  run("npm", "run", "build");
+  console.log("Field patch, manual equivalence, schema diff, replay, typecheck and build passed");
+} finally {
+  await browser?.close();
+  await server?.close();
+  rmSync(tmp, { recursive: true, force: true });
+}

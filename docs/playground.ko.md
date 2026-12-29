@@ -13,6 +13,8 @@ npm run dev
 
 다른 포트는 `npm run dev -- --port 5174`로 지정한다. 종료할 때는 해당 터미널에서 Ctrl+C를 누른다. CLI의 동일 명령은 `dslyx dev`다. npm에 공개하기 전에는 위 저장소 명령을 사용한다.
 
+[실험용 필드 편집기](fields.ko.md)는 `npm run dev -- ../dsh-example --experimental-fields`로 별도 실행한다. 프로젝트 파일을 수정하지 않는다.
+
 <a id="save-trace"></a>
 ## 1.10.0 · 저장 진단
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.12.0 · Private evaluation
+
+- Add an experimental Playground field editor for static settings templates. Validate a draft against the shared host schema and download a unified patch without writing to the project.
+- Keep existing bindings, repeated groups and custom renderers read-only. Reject stale drafts before download.
+
 ## 1.11.0 · Private evaluation
 
 - Replay versioned settings actions against a fresh editor and the Playground mock form. Check the definition fingerprint, local synthetic inputs and expectations before running.

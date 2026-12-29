@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 const args = process.argv.slice(2);
 const json = args.includes("--json");
 const usage =
-  "Usage: dslyx check [directory] [--json] [--playground [--locale en]] | dslyx dev [entry.jsx|project-directory] [--port 5173]\n" +
+  "Usage: dslyx check [directory] [--json] [--playground [--locale en]] | dslyx dev [entry.jsx|project-directory] [--port 5173] [--experimental-fields]\n" +
   "  dslyx visual [directory] [--full | --case ID] [--out directory] [--json]\n" +
   "  dslyx update [directory] [--restore ID] [--write] [--json]\n" +
   "  dslyx replay <case.json> [--json] | dslyx replay --fingerprint <definition.mjs> [--json]\n" +
@@ -301,16 +301,21 @@ try {
     const options = {};
     for (let i = 1; i < args.length; i++) {
       if (args[i] === "--port" && /^\d+$/.test(args[i + 1])) options.port = Number(args[++i]);
+      else if (args[i] === "--experimental-fields") options.fields = true;
       else if (!args[i].startsWith("-") && !options.entry) options.entry = args[i];
       else throw Error(usage);
     }
     const { serve } = await import("../playground/server.mjs");
-    if (options.entry)
+    if (options.entry && !options.fields)
       console.error(
         "Run only trusted local code. Mock storage does not test DSH registration or permissions.",
       );
     const server = await serve(options);
-    console.log("dslyx Playground · MOCK · " + server.url);
+    console.log(
+      (options.fields
+        ? "dslyx Playground · Experimental fields · "
+        : "dslyx Playground · MOCK · ") + server.url,
+    );
     for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => server.close());
   } else {
     const { check } = await import("../src/check.mjs");

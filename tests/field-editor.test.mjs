@@ -1,0 +1,123 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { applyPatch } from "diff";
+import { openFields, fieldPatch } from "../playground/field-editor.mjs";
+import { serve } from "../playground/server.mjs";
+import { scaffold } from "../src/scaffold.mjs";
+import { definition } from "../src/replay-case.mjs";
+async function fixture(t) {
+  const tmp = mkdtempSync(join(tmpdir(), "dslyx-edit-")),
+    root = join(tmp, "dsh-edit");
+  t.after(() => rmSync(tmp, { recursive: true, force: true }));
+  await scaffold("create", root, "settings", true);
+  const file = join(root, "dslyx/definition.mjs"),
+    settings = join(root, "dslyx/settings.mjs");
+  return { root, file, settings, text: readFileSync(file, "utf8") };
+}
+test("zero patch, token edits preserve comments, CRLF and unrelated code", async (t) => {
+  const { root, file, text } = await fixture(t);
+  const before = (
+    text.replace("default: 10", "default: /* keep */ 10") + "\nthrow Error('must never execute');\n"
+  ).replaceAll("\n", "\r\n");
+  writeFileSync(file, before);
+  const draft = openFields(root);
+  assert.equal(fieldPatch(root, draft), "");
+  draft.groups[1].items[0].field.default = 4;
+  assert.equal(
+    applyPatch(before, fieldPatch(root, draft)),
+    before.replace("/* keep */ 10", "/* keep */ 4"),
+  );
+  assert.equal(readFileSync(file, "utf8"), before);
+});
+test("reorder, four additions, options and bounds survive parsing", async (t) => {
+  const { root, file, text } = await fixture(t);
+  const draft = openFields(root);
+  const list = draft.groups[0].items;
+  list.reverse();
+  list[0].field.options[1].value = "changed";
+  const added = [
+    { type: "number", default: -1, min: -3 },
+    { type: "text", default: "한글", required: true },
+    { type: "select", options: [{ value: "x", label: "common.auto" }], default: "x" },
+    { type: "toggle", default: true },
+  ].map((field) => ({
+    ...field,
+    label: "common.enabled",
+    id: field.type,
+    binding: { key: field.type, path: [field.type] },
+  }));
+  for (const field of added) list.push({ index: null, field });
+  draft.groups[1].items[1].field.required = true;
+  draft.groups[1].items[1].field.default = 'a\\"b';
+  writeFileSync(file, applyPatch(text, fieldPatch(root, draft)));
+  const { categories } = definition(file);
+  assert.deepEqual(
+    structuredClone(categories[0].items),
+    list.map((x) => x.field),
+  );
+  assert.equal(categories[1].items[1].required, true);
+});
+test("reject invalid defaults, missing translations, duplicate targets, moves and changed source", async (t) => {
+  const { root, file, text } = await fixture(t);
+  const draft = openFields(root);
+  function reject(patch, pattern) {
+    const m = structuredClone(draft);
+    patch(m.groups[1].items);
+    assert.throws(() => fieldPatch(root, m), pattern);
+  }
+  reject((items) => (items[0].field.default = 101), /Invalid default/);
+  reject((items) => (items[1].field.label = "missing"), /번역 키/);
+  reject((items) => (items[0].field.binding.path = ["other"]), /읽기 전용/);
+  reject(
+    (items) => items.push({ index: null, field: { ...items[1].field, id: "other" } }),
+    /Duplicate target/,
+  );
+  reject(
+    (items) => items.push({ index: null, field: { ...items[0].field, binding: undefined } }),
+    /binding/,
+  );
+  reject((items) => items.pop(), /삭제/);
+  writeFileSync(file, text + "\n");
+  assert.throws(() => fieldPatch(root, draft), /원본이 변경/);
+});
+test("renderer and repeat positions locked, dynamic definitions never evaluated", async (t) => {
+  const { root, file, settings, text } = await fixture(t);
+  const old = openFields(root);
+  writeFileSync(
+    settings,
+    readFileSync(settings, "utf8").replace("renderers = {}", "renderers = { limit() {} }"),
+  );
+  assert.throws(() => fieldPatch(root, old), /원본이 변경/);
+  const draft = openFields(root);
+  assert.equal(draft.groups[1].items[0].reason, "사용자 렌더러");
+  draft.groups[1].items.reverse();
+  assert.throws(() => fieldPatch(root, draft), /읽기 전용/);
+  writeFileSync(file, readFileSync("docs/replay/definition.mjs"));
+  const repeated = openFields(root);
+  assert.equal(fieldPatch(root, repeated), "");
+  repeated.groups[1].items[0].field.default = 3;
+  assert.throws(() => fieldPatch(root, repeated), /읽기 전용/);
+  writeFileSync(file, text.replace("default: 10", "default: 5 + 5"));
+  assert.throws(() => openFields(root), /읽기 전용/);
+});
+test("local endpoint needs opt-in and same-origin JSON for patches", async (t) => {
+  const { root } = await fixture(t);
+  for (const fields of [false, true]) {
+    const server = await serve({ entry: root, fields, port: 0 });
+    try {
+      const url = server.url + "fields.json";
+      const response = await fetch(url);
+      assert.equal(response.status, fields ? 200 : 404);
+      for (const origin of ["https://example.org", "null", undefined]) {
+        const headers = { "Content-Type": "application/json" };
+        if (origin) headers.origin = origin;
+        assert.equal((await fetch(url, { method: "POST", headers, body: "{}" })).status, 403);
+      }
+    } finally {
+      await server.close();
+    }
+  }
+});

@@ -54,8 +54,8 @@ function verifySchemaRollback(dir) {
   console.log("Schema narrowing and three-file rollback passed");
 }
 
-async function preview(entry = "") {
-  const child = spawn(process.execPath, [cli, "dev", ...(entry ? [entry] : []), "--port", "0"], {
+async function preview(entry = "", fields = false) {
+  const child = spawn(process.execPath, [cli, "dev", ...(entry ? [entry] : []), ...(fields ? ["--experimental-fields"] : []), "--port", "0"], {
     cwd: root,
     stdio: ["ignore", "pipe", "inherit"],
   });
@@ -69,7 +69,11 @@ async function preview(entry = "") {
       }),
     ]);
     const url = line.match(/http:\/\/127\.0\.0\.1:\d+\//)[0];
-    for (const file of ["shell.js", "preview.js"]) {
+    if (fields) {
+      const model = await (await fetch(url + "fields.json")).json();
+      assert.equal(model.groups[0].items[0].field.id, "enabled");
+    }
+    for (const file of fields ? ["fields.js"] : ["shell.js", "preview.js"]) {
       const response = await fetch(url + file);
       assert.equal(response.status, 200);
       assert.ok((await response.text()).length > 10000);
@@ -462,6 +466,7 @@ try {
     if (layout === "settings") {
       verifySchemaRollback(dir);
       await preview(dir);
+      await preview(dir, true);
       npm(dir, "run", "typecheck");
       const path = definition;
       const original = readFileSync(path, "utf8");

@@ -8,7 +8,7 @@
 
 A toolkit in development for multilingual settings pages in DeepSeek Harness plugins.
 
-Version 1.11.0 is a private evaluation candidate. See the [changelog](CHANGELOG.md) and check the receipt for the exact archive and environment tested. No public license has been granted for the framework or generated files.
+Version 1.12.0 is a private evaluation candidate. See the [changelog](CHANGELOG.md) and check the receipt for the exact archive and environment tested. No public license has been granted for the framework or generated files.
 
 [API reference](docs/api.md) · [Agent examples](docs/agent-examples.md) · [Support matrix and recovery guide](docs/release.ko.md) · [License review](NOTICE.md)
 
@@ -20,7 +20,7 @@ In an empty project with the trusted archive and Node 26, run the following comm
 
 ```sh
 npm init -y
-npm install --save-dev --ignore-scripts ./dslyx-1.11.0.tgz
+npm install --save-dev --ignore-scripts ./dslyx-1.12.0.tgz
 npm exec --offline -- dslyx create dsh-demo --template settings
 npm exec --offline -- dslyx check dsh-demo
 cd dsh-demo
@@ -108,6 +108,10 @@ For your own trusted React component, run `npm run dev -- ./Preview.jsx --port 5
 ![Playground with a Korean rate table](docs/playground.png)
 
 [Scenario guide and DSH comparison](docs/playground.ko.md)
+
+### Edit a static settings definition
+
+Run `npm run dev -- ../dsh-example --experimental-fields` to try the [field editor](docs/fields.ko.md). Choose a translation key, specify the binding for each new field and inspect the patch. The editor never applies changes. Run `npm run test:fields` with Chrome installed to check the patch against a manually edited definition and replay a save.
 
 ### Trace a save in the Playground
 

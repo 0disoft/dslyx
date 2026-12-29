@@ -1,0 +1,158 @@
+@import "./base.css";
+main {
+  max-width: 1060px;
+  margin: auto;
+  padding: 4vw 24px;
+  overflow-wrap: anywhere;
+}
+header,
+.tools,
+nav,
+.add,
+.flag {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+header div,
+h2 {
+  margin-right: auto;
+}
+strong,
+button[aria-pressed="true"],
+.add button {
+  color: var(--accent);
+}
+h1 {
+  margin: 4px 0;
+  font-size: 28px;
+}
+small,
+p {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--secondary);
+}
+button:disabled {
+  opacity: 0.62;
+}
+.primary,
+.primary:hover:not(:disabled) {
+  background: var(--accent);
+  color: white;
+}
+fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+nav {
+  border-bottom: 1px solid var(--line);
+  margin-top: 24px;
+}
+nav button {
+  border-radius: 0;
+  padding: 0 16px 10px;
+}
+nav [aria-pressed="true"] {
+  box-shadow: inset 0 -3px var(--accent);
+}
+.layout {
+  display: grid;
+  grid-template-columns: 32% 1fr;
+  gap: 5%;
+  padding: 28px 0;
+}
+section,
+label {
+  min-width: 0;
+}
+.row {
+  width: 100%;
+  justify-content: start;
+  padding: 12px;
+  gap: 14px;
+  color: var(--secondary);
+}
+.row span {
+  margin-right: auto;
+  color: var(--ink);
+  text-align: left;
+}
+.row[aria-pressed="true"] {
+  background: var(--tint);
+}
+.add {
+  border-top: 1px solid var(--line);
+  margin-top: 14px;
+  gap: 0;
+}
+.add h3 {
+  width: 100%;
+  margin-bottom: 4px;
+}
+.inputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 14px;
+  margin: 14px 0;
+}
+input:not([type="checkbox"]),
+select {
+  display: block;
+  width: 100%;
+  border: none;
+  border-radius: 6px;
+  margin-top: 6px;
+  background: var(--quiet);
+  padding: 10px;
+  cursor: auto;
+}
+footer {
+  border-top: 1px solid var(--line);
+}
+pre {
+  white-space: pre-wrap;
+  background: var(--quiet);
+  padding: 14px;
+  line-height: 1.7;
+}
+.plus {
+  color: #005e47;
+  background: #ccf4df;
+}
+.minus,
+[role="alert"] {
+  color: #942413;
+  background: #ffe7de;
+}
+[role="alert"] {
+  padding: 12px;
+}
+@media (max-width: 720px) {
+  .layout {
+    display: block;
+    padding: 12px 0;
+  }
+  section + section {
+    margin-top: 20px;
+  }
+  header div {
+    width: 100%;
+  }
+  main {
+    padding: 18px 14px;
+  }
+  .add h3 {
+    width: 100%;
+    margin: 0;
+  }
+  .add button {
+    padding: 0 7px;
+  }
+  .row {
+    padding: 8px;
+  }
+}
