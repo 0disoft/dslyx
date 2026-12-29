@@ -1,6 +1,6 @@
-import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync } from "node:fs";
+import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync, readSync } from "node:fs";
 
-export function readOptionalFile(file) {
+export function readOptionalFile(file, maxBytes = Infinity) {
   const entry = lstatSync(file, { bigint: true, throwIfNoEntry: false });
   if (!entry || entry.isSymbolicLink()) return undefined;
   if (!entry.isFile()) throw Error("Expected a regular file: " + file);
@@ -10,7 +10,18 @@ export function readOptionalFile(file) {
     const opened = fstatSync(fd, { bigint: true });
     if (!opened.isFile() || opened.dev !== entry.dev || opened.ino !== entry.ino)
       throw Error("File changed during check: " + file);
-    return readFileSync(fd, "utf8");
+    if (maxBytes === Infinity) return readFileSync(fd, "utf8");
+    // Read one extra byte to distinguish an exact fit from a growing file.
+    const chunks = [];
+    let total = 0;
+    while (total <= maxBytes) {
+      const chunk = Buffer.allocUnsafe(Math.min(65536, maxBytes + 1 - total));
+      const count = readSync(fd, chunk, 0, chunk.length, null);
+      if (!count) return Buffer.concat(chunks, total).toString("utf8");
+      chunks.push(chunk.subarray(0, count));
+      total += count;
+    }
+    throw Error("File exceeds " + maxBytes + " bytes: " + file);
   } finally {
     closeSync(fd);
   }

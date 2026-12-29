@@ -32,9 +32,10 @@ function local(dir, file, extension) {
   return safePath(dir, file);
 }
 function json(path) {
+  const maxBytes = 1024 * 1024;
   const stat = lstatSync(path);
-  check(stat.isFile() && stat.size <= 1024 * 1024, "Expected a regular JSON file up to 1 MiB");
-  const source = readOptionalFile(path);
+  check(stat.isFile() && stat.size <= maxBytes, "Expected a regular JSON file up to 1 MiB");
+  const source = readOptionalFile(path, maxBytes);
   try {
     return JSON.parse(source);
   } catch {

@@ -12,6 +12,7 @@ import {
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
+import { readOptionalFile } from "../src/check-file.mjs";
 import { replay } from "../src/replay.mjs";
 import { definition, loadCase } from "../src/replay-case.mjs";
 
@@ -158,4 +159,27 @@ test("read-only cases cannot silently edit or submit", async (t) => {
   const report = await replay(file);
   assert.equal(report.reason, "editing-blocked");
   assert.equal(report.operations, 0);
+});
+
+test("bounded reads count bytes across UTF-8 chunk boundaries and reject trailing data", (t) => {
+  const { file } = copy(t);
+  const text = "a".repeat(65535) + "한";
+  const size = Buffer.byteLength(text);
+  writeFileSync(file, text);
+  assert.equal(readOptionalFile(file, size), text);
+  assert.throws(() => readOptionalFile(file, size - 1), /File exceeds/);
+});
+
+test("replay accepts exactly 1 MiB and rejects one byte more for both JSON inputs", (t) => {
+  const { dir, file, spec } = copy(t);
+  for (const path of [file, join(dir, spec.fixture)]) {
+    const original = readFileSync(path);
+    const padded = Buffer.alloc(1024 * 1024, " ");
+    original.copy(padded);
+    writeFileSync(path, padded);
+    assert.equal(loadCase(file).fingerprint, spec.fingerprint);
+    writeFileSync(path, Buffer.concat([padded, Buffer.from(" ")]));
+    assert.throws(() => loadCase(file), /up to 1 MiB/);
+    writeFileSync(path, original);
+  }
 });
