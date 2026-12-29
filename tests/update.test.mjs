@@ -316,3 +316,35 @@ test("explain respects a blocked vendor set and leaves direct-only controls unma
   assert.equal(command(direct, ["--write"]).written, 0);
   assert.deepEqual(snapshot(direct), original);
 });
+
+test("restore rejects a truncated plan even when every remaining file is valid", async (t) => {
+  const dir = await earlier(t);
+  const { backup } = await update(dir, { write: true });
+  const path = ".dslyx/backups/" + backup + "/plan.json";
+  const plan = JSON.parse(read(dir, path));
+  assert.ok(plan.rows.length > 1);
+  plan.rows.pop();
+  save(dir, path, JSON.stringify(plan));
+  const before = snapshot(dir);
+  await assert.rejects(update(dir, { write: true, restore: backup }), /Damaged backup plan/);
+  assert.deepEqual(snapshot(dir), before);
+});
+
+test("a matching plan digest cannot authorize restoring a user file alongside vendors", async (t) => {
+  const dir = await earlier(t);
+  const { backup } = await update(dir, { write: true });
+  const source = join(dir, ".dslyx/backups", backup);
+  const plan = JSON.parse(read(source, "plan.json"));
+  const file = "dslyx/definition.mjs";
+  const content = "previous definition";
+  plan.rows.push({ file, before: digest(content), after: digest(read(dir, file)) });
+  const bytes = JSON.stringify(plan);
+  const restore = digest(bytes);
+  const target = join(dir, ".dslyx/backups", restore);
+  fs.cpSync(source, target, { recursive: true });
+  save(target, "plan.json", bytes);
+  save(target, file, content);
+  const before = snapshot(dir);
+  await assert.rejects(update(dir, { write: true, restore }), /Invalid backup entry/);
+  assert.deepEqual(snapshot(dir), before);
+});
