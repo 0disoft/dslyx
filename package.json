@@ -17,6 +17,7 @@
     "test:playground": "node scripts/playground.mjs",
     "test:preview": "node scripts/preview-engines.mjs",
     "test:visual": "node scripts/visual/run.mjs",
+    "test:visual:profiles": "node scripts/pilot/replay.mjs",
     "test:starters": "node scripts/starters.mjs",
     "bench:adoption": "node scripts/adoption.mjs",
     "test:package": "node scripts/package.mjs",
