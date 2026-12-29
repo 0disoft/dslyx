@@ -1,4 +1,4 @@
-# dslyx 1.21.0 공개 판단과 복구
+# dslyx 1.22.0 공개 판단과 복구
 
 [1.3 마지막 저장에서 한 항목 복원](restore.ko.md)
 
@@ -13,6 +13,25 @@
 - 검사 대상은 Node 26, Linux x64의 DSH 웹 0.4.0-alpha.1과 0.4.0-rc.1이다. 실제로 검증한 플랫폼과 버전은 해당 SHA-512의 receipt.json으로 확인한다. Windows·macOS는 같은 바이트의 검사 영수증이 있을 때만 패키지 검사 통과로 인정한다. 데스크톱 앱과 다른 DSH 버전에는 이 결과를 적용하지 않는다.
 - 공개 전에는 세 운영체제의 패키지 검사, 두 호스트의 상태 전이, npm 게시 계정 및 이름, 프레임워크와 생성물의 배포 조건, 소유자의 명시적 배포 승인을 확인한다. 조건이 남으면 private 및 UNLICENSED를 유지한다. 공개용 메타데이터가 달라지면 새 후보를 고정해 다시 검증한다.
 - 후보 준비 시 npm 공개 레지스트리의 dslyx 조회는 404였고 현재 계정 조회는 401이었다. 이름 점유 가능성과 게시 권한이 확인되지 않았다. 잠금 파일 기준 npm audit 결과는 알려진 취약점 0건이다. 생성된 제품이나 DSH 전체에 대한 검사 결과는 아니다.
+
+## 1.22.0 두 화면의 번들 크기
+
+기존 도입 실험의 개요와 연결 정보 화면 두 쌍을 사용했다. 값은 원본 웹 번들 대비 gzip 증가량(B)이다. 마지막 열은 1.22.0과 수동 구현의 차이다.
+
+| 복제본 | 수동 | 1.21.0 | 1.22.0 | 추가 부담 |
+|---|---:|---:|---:|---:|
+| VibeSign | 650 | 931 | 681 | 31 |
+| ChatGPT Connect | 506 | 798 | 531 | 25 |
+| CI Diet | 669 | 956 | 704 | 35 |
+| Natural Korean | 453 | 740 | 512 | 59 |
+| Wings of Freedom | 620 | 874 | 647 | 27 |
+| 평균 | 579.6 | 859.8 | 615.0 | 35.4 |
+
+추가 화면 모듈은 esbuild 0.25.12의 브라우저용 CJS 번들로 축소하고 React와 JSX 런타임을 외부에 두었다. mountSurfaces만 노출하는 진입점을 사용했다. 동일한 연결 어댑터로 원본 웹 번들과 합친 후 Node gzipSync 기본값으로 각각 압축했다. 수동 결과는 보관한 웹 번들과 바이트 단위로 같았다. 복제본별 모의 슬롯에서 등록·표시·해제·재등록을 확인하고 수동 구현의 슬롯 목록 및 React 렌더링 결과와 대조했다.
+
+esbuild 메타파일에서 범용 호스트 도우미가 차지하던 압축 전 621 B가 각 번들에서 빠졌다. 이 수치는 gzip 절감량과 다르다. 수동 대비 평균 추가 부담은 280.2 B에서 35.4 B로 줄었다. 화면 목록을 직접 쓰거나 다른 번들러 설정을 사용한 경우에는 다시 측정한다. [재생성 방법](generate.ko.md)
+
+별도 테스트 프로젝트에서 기존 설정과 새 화면 두 쌍의 등록·표시·해제·재등록을 DSH 웹 0.4.0-alpha.1과 0.4.0-rc.1에서 확인했다. alpha.1은 의존성을 새로 설치할 때 주의한다. Cordis 4.2.2-alpha.4 및 timer 1.3.2-alpha.4 조합은 std:timer를 제공해 timer를 기다리는 호스트 HMR이 시작하지 않았다. 이전 번들에서도 해제가 관찰되지 않았다. 별도 검증 설치에서 Cordis 4.2.2-alpha.3, group·include·loader 1.2.2-alpha.3, timer 1.3.2-alpha.3, cosmokit 1.10.2-alpha.3, Schemastery 3.20.2-alpha.3을 고정해 통과했다. 제품의 의존성은 변경하지 않았다.
 
 ## 1.21.0 기존 저장 방식에 정수 설정 연결
 
@@ -139,7 +158,7 @@ npm ci --ignore-scripts
 npm run typecheck
 npm test
 npm run freeze
-export DSLYX_CANDIDATE="$PWD/artifacts/release/1.21.0/$(git rev-parse --short=12 HEAD)/candidate"
+export DSLYX_CANDIDATE="$PWD/artifacts/release/1.22.0/$(git rev-parse --short=12 HEAD)/candidate"
 npm run test:package
 export DSLYX_PREVIOUS=/path/to/stage11/dslyx-0.1.0-rc.3.tgz
 npm run test:package -- /path/to/alpha/dsh /path/to/rc/dsh

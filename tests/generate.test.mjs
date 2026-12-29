@@ -522,3 +522,128 @@ test("warm graph rechecks unresolved imports, collisions and same-size source ch
   put(dir, "package.json", '{"dslyx":{"surfaces":false}}');
   assert.throws(() => session.run(write), /Opt in/);
 });
+
+test("mount-only bundles omit unused slots and catalog data while preserving the host lifecycle", async (t) => {
+  const dir = project(t);
+  for (const id of ["first", "second"]) {
+    put(dir, "surfaces/" + id + "/sidebar.tsx", page('label:"' + id + ' label",order:0'));
+    put(dir, "surfaces/" + id + "/main.tsx", view);
+  }
+  const plan = generate(dir, write);
+  put(dir, "addon.mjs", 'export { mountSurfaces as mount } from "./dslyx/surfaces.mjs";');
+  const bundle = (entry) =>
+    buildSync({
+      absWorkingDir: dir,
+      entryPoints: [entry],
+      bundle: true,
+      format: "esm",
+      platform: "browser",
+      write: false,
+      minify: true,
+      metafile: true,
+    });
+  const load = (result) =>
+    import(
+      "data:text/javascript;base64," +
+        Buffer.from(result.outputFiles[0].contents).toString("base64")
+    );
+  const full = await load(bundle("dslyx/surfaces.mjs"));
+  assert.deepEqual(full.surfaces, plan.surfaces);
+  assert.equal(typeof full.mountSurfaces, "function");
+  const result = bundle("addon.mjs");
+  assert.doesNotMatch(
+    result.outputFiles[0].text,
+    /settings\.section|conversation\.input\.right|sidebar\.tsx/,
+  );
+  assert.equal(
+    Object.hasOwn(Object.values(result.metafile.outputs)[0].inputs, "dslyx/surface-host.mjs"),
+    false,
+  );
+  const { mount } = await load(result);
+  const active = new Map(),
+    injections = [];
+  const ctx = {
+    slots: {
+      inject(name, setup) {
+        injections.push({ name, setup });
+      },
+      register(metadata, component) {
+        const key = metadata.name + ":" + (metadata.key ?? metadata.id);
+        assert.ok(!active.has(key));
+        active.set(key, { metadata, component });
+        return () => assert.ok(active.delete(key));
+      },
+    },
+  };
+  const React = { createElement: (type, props) => ({ type, props }) };
+  mount(ctx, React);
+  assert.equal(active.size, 0);
+  assert.deepEqual(
+    injections.map((i) => i.name),
+    plan.surfaces.map((r) => r.slot),
+  );
+  for (let pass = 0; pass < 2; pass++) {
+    const releases = injections.map((i) => i.setup());
+    assert.equal(active.size, 4);
+    for (const { slot, id, kind, label } of plan.surfaces) {
+      const { metadata, component } = active.get(slot + ":" + id);
+      if (kind === "main") assert.deepEqual(metadata, { name: "main", key: id });
+      else {
+        assert.equal(metadata.label(), label);
+        assert.equal(metadata.order, 0);
+      }
+      assert.deepEqual(component({ id: "other", ctx: null, React: null, size: 16 }).props, {
+        ctx,
+        React,
+        id,
+        size: 16,
+      });
+    }
+    for (const release of releases.reverse()) release();
+    assert.equal(active.size, 0);
+  }
+});
+
+test("generated registrations stay traceable across the per-function analysis limit", (t) => {
+  const dir = project(t);
+  put(
+    dir,
+    "client.mjs",
+    'import {mountSurfaces} from "./dslyx/surfaces.mjs";export const inject=["slots"];export function apply(ctx){mountSurfaces(ctx,React)}',
+  );
+  for (let i = 0; i < 255; i++) put(dir, "surfaces/item" + i + "/composer.tsx", page());
+  put(dir, "surfaces/tools/sidebar.tsx", page('id:"paired"'));
+  put(dir, "surfaces/tools/main.tsx", view);
+  const plan = generate(dir, write);
+  assert.equal(plan.surfaces.length, 257);
+  const result = inspectProject(dir);
+  assert.deepEqual(
+    result.registrations.map((r) => [r.slot, r.id]),
+    plan.surfaces.map((r) => [r.slot, r.id]),
+  );
+  assert.ok(!result.unresolved.some((r) => r.reason === "analysis-limit"));
+  const code = buildSync({
+    entryPoints: [join(dir, "dslyx/surfaces.mjs")],
+    bundle: true,
+    format: "esm",
+    write: false,
+  }).outputFiles[0].text;
+  return import("data:text/javascript;base64," + Buffer.from(code).toString("base64")).then(
+    ({ mountSurfaces }) => {
+      const seen = [];
+      mountSurfaces(
+        {
+          slots: {
+            inject: (_, fn) => fn(),
+            register: (spec) => seen.push([spec.name, spec.key ?? spec.id]),
+          },
+        },
+        {},
+      );
+      assert.deepEqual(
+        seen,
+        plan.surfaces.map((r) => [r.slot, r.id]),
+      );
+    },
+  );
+});

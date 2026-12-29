@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.22.0 · Private evaluation
+
+- Emit only the slot registrations declared by each surface and share the ID of each sidebar and main pair. Mount-only bundles no longer import the general host helper.
+- Keep the catalog, generated declarations, host exports and ownership format compatible. Regenerate and rebuild existing plugins to pick up the change.
+
 ## 1.21.0 · Private evaluation
 
 - Add `dslyx/integer` for a single bounded integer in an existing plugin. Choose an optional Zod document field or a volatile Schemastery setting. Unsupported inputs return a review reason without code.

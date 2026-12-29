@@ -8,7 +8,7 @@
 
 A toolkit in development for multilingual settings pages in DeepSeek Harness plugins.
 
-Version 1.21.0 is a private evaluation candidate. See the [changelog](CHANGELOG.md) and check the receipt for the exact archive and environment tested. No public license has been granted for the framework or generated files.
+Version 1.22.0 is a private evaluation candidate. See the [changelog](CHANGELOG.md) and check the receipt for the exact archive and environment tested. No public license has been granted for the framework or generated files.
 
 [API reference](docs/api.md) · [Agent examples](docs/agent-examples.md) · [Support matrix and recovery guide](docs/release.ko.md) · [License review](NOTICE.md)
 
@@ -20,7 +20,7 @@ In an empty project with the trusted archive and Node 26, run the following comm
 
 ```sh
 npm init -y
-npm install --save-dev --ignore-scripts ./dslyx-1.21.0.tgz
+npm install --save-dev --ignore-scripts ./dslyx-1.22.0.tgz
 npm exec --offline -- dslyx create dsh-demo --template settings
 npm exec --offline -- dslyx check dsh-demo
 cd dsh-demo
@@ -86,6 +86,8 @@ Run `dslyx compat ../dsh-example --json` to compare static wiring with the pinne
 ## Generate multiple surfaces
 
 For repeated builds in a trusted project with `dslyx.surfaces` enabled, `dslyx dev ../dsh-existing --generate` regenerates owned outputs on disk as you edit. Omit the flag for a preview without regeneration. A long-running Node build can [reuse a generator](docs/api.md#incremental-generation) across rebuilds.
+
+Import only `mountSurfaces` from the generated module when you do not need the catalog. Regenerate and rebuild to omit unused registration branches. The general `dslyx/host` API remains available for dynamic registrations.
 
 After adding your surface files, run `dslyx generate ../dsh-existing --connect` to preview a connection on a supported bundled client. Review the diff, then repeat with `--apply <sha256>` using the displayed digest. Keep `.dslyx/connection.json` for removal. Preview the inverse with `--connect --rollback` and use its own digest to apply it. If the client requires manual review, use the following workflow.
 
