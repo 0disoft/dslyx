@@ -238,3 +238,38 @@ if (process.platform !== "win32")
     assert.equal(cell.cleanupErrorCode, "EBUSY");
     assert.doesNotMatch(result.stdout + result.stderr, /private-output/);
   });
+
+if (process.platform !== "win32")
+  test("compat retains profile exit codes and early web host signals", async (t) => {
+    const { binary, dir } = project(t);
+    async function probe(script) {
+      writeFileSync(binary, `#!/bin/sh
+if [ "$1" = "--version" ]; then echo 0.4.0-alpha.1; exit 0; fi
+echo private-output >&2
+${script}
+`);
+      const { cells: [cell] } = await compat(dir, {
+        host: [binary], run: true, "trust-build": true, timeout: "5000",
+      });
+      assert.equal(cell.status, "unverified");
+      assert.doesNotMatch(JSON.stringify(cell), /private-output/);
+      return cell;
+    }
+    const profile = await probe("exit 17");
+    assert.equal(profile.stage, "profile");
+    assert.equal(profile.reason, "profile-init");
+    assert.equal(profile.exitCode, 17);
+    assert.equal(profile.signal, undefined);
+    const web = await probe(`
+if [ "$2" = "--dump-config" ]; then
+  mkdir -p "$DSH_HOME/profiles/web"
+  echo '{"dependencies":{},"dsh":{"profile":{"bundles":[]}}}' > "$DSH_HOME/profiles/web/package.json"
+  exit 0
+fi
+kill -TERM $$
+`);
+    assert.equal(web.stage, "startup");
+    assert.equal(web.reason, "host-exited");
+    assert.equal(web.signal, "SIGTERM");
+    assert.equal(web.exitCode, undefined);
+  });

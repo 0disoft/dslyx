@@ -80,11 +80,17 @@ async function run({ dir, binary, version, analysis, timeout }) {
     }
     return { child, done, output: () => output };
   }
+  function hostFailure(child, reason) {
+    stop.signal.throwIfAborted();
+    if (child.signalCode) report.signal = child.signalCode;
+    else if (child.exitCode !== null) report.exitCode = child.exitCode;
+    throw Error(reason);
+  }
   async function wait(test) {
     for (let i = 0; i < 100; i++) {
       stop.signal.throwIfAborted();
       if (host && (host.child.exitCode !== null || host.child.signalCode))
-        throw Error("host-exited");
+        hostFailure(host.child, "host-exited");
       const value = await test();
       if (value) return value;
       await sleep(100, undefined, { signal: stop.signal });
@@ -97,16 +103,11 @@ async function run({ dir, binary, version, analysis, timeout }) {
   }
   try {
     const check = await start(["--version"]);
-    if (!(await check.done)) {
-      stop.signal.throwIfAborted();
-      if (check.child.signalCode) report.signal = check.child.signalCode;
-      else report.exitCode = check.child.exitCode;
-      throw Error("host-version-failed");
-    }
+    if (!(await check.done)) hostFailure(check.child, "host-version-failed");
     if (check.output().trim() !== version) throw Error("host-version-mismatch");
     step("profile");
     const init = await start(["web", "--dump-config"]);
-    if (!(await init.done)) throw Error("profile-init");
+    if (!(await init.done)) hostFailure(init.child, "profile-init");
     mkdirSync(join(root, ".config"), { recursive: true });
     mkdirSync(join(root, "Documents"), { recursive: true });
     writeFileSync(join(root, ".config/user-dirs.dirs"), 'XDG_DOCUMENTS_DIR="$HOME/Documents"\n');
