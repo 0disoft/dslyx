@@ -5,7 +5,7 @@ import { readOptionalFile } from "./check-file.mjs";
 import { digest, isDigest } from "./ownership.mjs";
 import { safePath } from "./scaffold.mjs";
 import { validate } from "./fields.mjs";
-import { validateCategories } from "./starter.mjs";
+import { validateCategories } from "./categories.mjs";
 import { scenarios } from "../playground/state.mjs";
 
 function check(ok, message) {

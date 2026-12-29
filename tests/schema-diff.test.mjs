@@ -229,6 +229,8 @@ test("invalid paths, defaults and repeat collisions use the existing validators"
   for (const [categories, re] of [
     [binding({ path: ["__proto__"] }), /storage path/],
     [change({ default: 22 }), /Invalid default/],
+    [change({ integer: "false" }), /Invalid integer flag for limit/],
+    [change({ required: true }), /Invalid required flag for limit/],
     [repeat("rules", "rules"), /row storage/],
   ]) {
     assert.throws(() => pair(t, fields(number), categories), re);

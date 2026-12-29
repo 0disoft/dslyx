@@ -1,5 +1,5 @@
 import { put } from "./bindings.mjs";
-import { validateCategories } from "./starter.mjs";
+import { validateCategories, validateFieldFlags } from "./categories.mjs";
 import { validate } from "./fields.mjs";
 
 function hostField(z, field) {
@@ -52,16 +52,7 @@ export function createConfig(z, categories, hostOnly = {}) {
     for (const field of items) {
       if (!repeat && Object.hasOwn(hostOnly, field.binding.path[0]))
         throw Error("Host-only field collision: " + field.id);
-      if (
-        field.integer !== undefined &&
-        (field.type !== "number" || typeof field.integer !== "boolean")
-      )
-        throw Error("Invalid integer flag for " + field.id);
-      if (
-        field.required !== undefined &&
-        (field.type !== "text" || typeof field.required !== "boolean")
-      )
-        throw Error("Invalid required flag for " + field.id);
+      validateFieldFlags(field);
       if (field.validate !== undefined)
         throw Error("Custom validators cannot be shared with the host: " + field.id);
       const schema = hostField(z, field);

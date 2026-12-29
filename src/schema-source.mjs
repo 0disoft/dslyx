@@ -5,10 +5,12 @@ import { createGraph, location, walk, mutationRoot } from "./modules.mjs";
 import { readOptionalFile } from "./check-file.mjs";
 import { safePath } from "./scaffold.mjs";
 import { wiring } from "./doctor.mjs";
-import { validateCategories } from "./starter.mjs";
+import {
+  validateCategories,
+  validateCategoryBindings,
+  validateFieldFlags,
+} from "./categories.mjs";
 import { validate } from "./fields.mjs";
-import { bindings } from "./bindings.mjs";
-import { validateGroups } from "./rows.mjs";
 
 const dynamic = Symbol("dynamic");
 function incomplete(value) {
@@ -189,20 +191,11 @@ export function readSchema(input) {
     }
     if (items.length || !category.items.length) known.push({ ...category, items });
   }
-  if (partial || incomplete(categories)) {
-    const fixed = known.filter((c) => !c.repeat).flatMap((c) => c.items);
-    bindings(fixed);
-    validateGroups(
-      fixed,
-      known.filter((c) => c.repeat),
-    );
-  } else validateCategories(known);
+  if (partial || incomplete(categories)) validateCategoryBindings(known);
+  else validateCategories(known);
   for (const { items } of known)
     for (const f of items) {
-      if (f.integer !== undefined && (f.type !== "number" || typeof f.integer !== "boolean"))
-        throw Error("Invalid integer flag for " + f.id);
-      if (f.required !== undefined && (f.type !== "text" || typeof f.required !== "boolean"))
-        throw Error("Invalid required flag for " + f.id);
+      validateFieldFlags(f);
       if (validate(f, f.default)) throw Error("Invalid default for " + f.id);
     }
   return {

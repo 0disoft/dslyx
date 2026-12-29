@@ -1,8 +1,6 @@
-import { validateGroups } from "./rows.mjs";
+import { validateCategories } from "./categories.mjs";
 import { expandRows, rowTools } from "./row-ui.mjs";
 import { withPanelStyles } from "./panel-styles.mjs";
-import { definePages } from "./pages.mjs";
-import { bindings } from "./bindings.mjs";
 import { createEditor, hostForm } from "./settings.mjs";
 import { createI18n } from "./i18n.mjs";
 import { createFormUI, createLanguageUI, createSettingsUI } from "./react.mjs";
@@ -173,31 +171,7 @@ export function list(ctx, React, id, rows) {
   custom(ctx, React, id, listBody(React, rows));
 }
 
-export function validateCategories(categories) {
-  const fixed = categories.filter((c) => !c.repeat).flatMap((c) => c.items);
-  const { resolve } = bindings(fixed);
-  validateGroups(
-    fixed,
-    categories.filter((c) => c.repeat),
-  );
-  function link(entry, lookup = resolve) {
-    if (entry.when === undefined) return entry;
-    let toggle;
-    try {
-      toggle = lookup(entry.when);
-    } catch (error) {
-      throw Error("Expected a toggle ID for " + entry.id + ".when", { cause: error });
-    }
-    if (toggle.type !== "toggle") throw Error("Expected a toggle ID for " + entry.id + ".when");
-    return { ...entry, when: toggle.id };
-  }
-  const linked = categories.map((c) => {
-    const lookup = c.repeat ? bindings(c.items).resolve : resolve;
-    return { ...link(c), items: c.items.map((item) => link(item, lookup)) };
-  });
-  definePages([{ id: "settings", label: "Settings", categories: linked }]);
-  return linked;
-}
+export { validateCategories };
 
 export function persistent(
   ctx,
