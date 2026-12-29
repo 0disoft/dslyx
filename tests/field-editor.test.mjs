@@ -6,6 +6,8 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createEditor, hostForm } from "dslyx/settings";
+import { scenarioForm } from "../playground/scenario.mjs";
 import { applyPatch } from "diff";
 import { openFields, fieldPatch, previewFields } from "../playground/field-editor.mjs";
 import { serve } from "../playground/server.mjs";
@@ -91,7 +93,10 @@ test("renderer and repeat positions locked, dynamic definitions never evaluated"
   const old = openFields(root);
   writeFileSync(
     settings,
-    readFileSync(settings, "utf8").replace("renderers = {}", "renderers = { limit() {} }"),
+    readFileSync(settings, "utf8").replace(
+      "renderers = {}",
+      "renderers = { limit() {}, score() {} }",
+    ),
   );
   assert.throws(() => fieldPatch(root, old), /원본이 변경/);
   const draft = openFields(root);
@@ -101,6 +106,7 @@ test("renderer and repeat positions locked, dynamic definitions never evaluated"
   writeFileSync(file, readFileSync("docs/replay/definition.mjs"));
   const repeated = openFields(root);
   assert.equal(fieldPatch(root, repeated), "");
+  assert.equal(repeated.groups[1].items[0].reason, "사용자 렌더러");
   repeated.groups[1].items[0].field.default = 3;
   assert.throws(() => fieldPatch(root, repeated), /읽기 전용/);
   writeFileSync(file, text.replace("default: 10", "default: 5 + 5"));
@@ -303,4 +309,126 @@ test("invalid choices and forged origins cannot produce a patch", async (t) => {
   item.origins.reverse();
   item.field.options.reverse();
   assert.throws(() => fieldPatch(root, fixed), /주석/);
+});
+
+function repeatTemplate(text) {
+  return text
+    .replace('id: "general",', 'id: "general", repeat: { rows: "rules", order: "ruleOrder" },')
+    .replace('id: "advanced",', 'id: "advanced", repeat: { rows: "limits", order: "limitOrder" },')
+    .replace('type: "select",', 'type: "select", when: {key: "enabled"},')
+    .replace('path: ["limit"]', 'path: ["amount"]');
+}
+
+test("a column patch preserves both groups, shared row keys, storage paths and order", async (t) => {
+  const { root, file, text } = await fixture(t);
+  const source = repeatTemplate(text);
+  writeFileSync(file, source);
+  const draft = openFields(root);
+  const column = draft.groups[1].items[0].field;
+  Object.assign(column, { default: 15, max: 60, label: "settings.note" });
+  const { impact, patch } = previewFields(root, JSON.parse(JSON.stringify(draft)));
+  assert.deepEqual(
+    impact.changes.map((c) => [c.id, c.code]),
+    [
+      ["limit", "range-narrowed"],
+      ["limit", "default-changed"],
+      ["limit", "field-presentation"],
+    ],
+  );
+  const output = applyPatch(source, patch);
+  assert.equal(
+    output,
+    source
+      .replace('label: "settings.limit"', 'label: "settings.note"')
+      .replace("max: 100", "max: 60")
+      .replace("default: 10", "default: 15"),
+  );
+  assert.equal(readFileSync(file, "utf8"), source);
+  writeFileSync(file, output);
+  const groups = definition(file).categories;
+  const data = {
+    rules: { A: { enabled: true, mode: "manual" }, B: { enabled: false, mode: "auto" } },
+    ruleOrder: ["B", "A"],
+    limits: { A: { amount: 23 }, B: {} },
+    limitOrder: ["A", "B"],
+  };
+  const stored = structuredClone(data);
+  const raw = scenarioForm("normal", data);
+  const editor = createEditor({ form: hostForm("plugin", raw), fields: [], groups });
+  t.after(editor.dispose);
+  assert.equal(editor.read(editor.target("mode", "A")), "manual");
+  assert.equal(editor.read(editor.target("limit", "A")), 23);
+  assert.equal(editor.read(editor.target("limit", "B")), 15);
+  assert.deepEqual(
+    editor.rows("general").map((r) => r.key),
+    stored.ruleOrder,
+  );
+  assert.deepEqual(
+    editor.rows("advanced").map((r) => r.key),
+    stored.limitOrder,
+  );
+  assert.deepEqual(raw.getSnapshot().value, stored);
+  assert.deepEqual(raw.getSnapshot().user, {});
+});
+
+test("repeat columns reuse static choice, text and toggle validation and lock structure", async (t) => {
+  const { root, file, text } = await fixture(t);
+  const source = repeatTemplate(text);
+  writeFileSync(file, source);
+  const draft = openFields(root);
+  assert.equal(fieldPatch(root, draft), "");
+  function reject(change, pattern = /읽기 전용/) {
+    const next = structuredClone(draft);
+    const group = next.groups[0];
+    change(group, group.items[1].field);
+    assert.throws(() => fieldPatch(root, next), pattern);
+  }
+  reject((g) => (g.id = "other"));
+  reject((g) => (g.repeat = false));
+  reject((g) => (g.storage.rows = "other"));
+  reject((g) => (g.storage.order = "other"));
+  reject((g) => g.items.reverse());
+  reject((g) => g.items.pop());
+  reject((g) => g.items.push({ index: null, field: g.items[1].field }));
+  reject((_, f) => (f.id = "other"));
+  reject((_, f) => (f.type = "text"));
+  reject((_, f) => (f.binding.key = "other"));
+  reject((_, f) => (f.binding.path = ["other"]));
+  reject((_, f) => delete f.when);
+  reject((_, f) => (f.when.key = "other"));
+  reject((_, f) => (f.options[1].value = "auto"), /unique/);
+  reject((_, f) => (f.default = "unknown"), /기본값/);
+  reject((_, f) => (f.label = "missing"), /번역 키/);
+  const [toggle, select] = draft.groups[0].items;
+  toggle.field.default = true;
+  select.field.options.unshift({ value: "third", label: "settings.note" });
+  select.origins.unshift(null);
+  select.field.default = "third";
+  Object.assign(draft.groups[1].items[1].field, { default: "ok", required: true, maxLength: 4 });
+  const output = applyPatch(source, fieldPatch(root, draft));
+  writeFileSync(file, output);
+  assert.deepEqual(
+    openFields(root).groups.map((g) => g.items.map((x) => x.field)),
+    draft.groups.map((g) => g.items.map((x) => x.field)),
+  );
+});
+
+test("fixed row bindings remain read-only beside editable columns", async (t) => {
+  const { root, file, text } = await fixture(t);
+  writeFileSync(
+    file,
+    text
+      .replace('id: "general",', 'id: "general", repeat: { rows: "rules", order: "ruleOrder" },')
+      .replace(
+        'key: "limit", path: ["limit"]',
+        'key: "limit", row: "A", path: ["fixed","A","limit"]',
+      ),
+  );
+  const draft = openFields(root);
+  const fixed = draft.groups[1].items[0];
+  assert.equal(fixed.reason, "행 바인딩");
+  draft.groups[0].items[0].field.default = true;
+  assert.ok(fieldPatch(root, draft));
+  fixed.field.default = 5;
+  assert.throws(() => fieldPatch(root, draft), /읽기 전용/);
 });

@@ -175,6 +175,65 @@ try {
   run("npm", "run", "typecheck");
   run("npm", "run", "build");
   console.log("Field patch, manual equivalence, schema diff, replay, typecheck and build passed");
+
+  const columns = original
+    .replace('id: "general",', 'id: "general", repeat: { rows: "rules", order: "ruleOrder" },')
+    .replace('id: "advanced",', 'id: "advanced", repeat: { rows: "limits", order: "limitOrder" },')
+    .replace('type: "select",', 'type: "select", when: { key: "enabled" },');
+  writeFileSync(file, columns);
+  await page.reload();
+  await page.getByText("변경 없음 · 0 B").waitFor();
+  await input("필드 검색").fill("limit");
+  await page.locator(".row").click();
+  await page.getByText("advanced의 모든 행에 적용됩니다.").waitFor();
+  assert.equal(await button("+ number").count(), 0);
+  assert.equal(await button("위로").count(), 0);
+  assert.equal(await button("아래로").count(), 0);
+  await input("최댓값").fill("50");
+  await impact.getByText("advanced의 모든 행", { exact: false }).waitFor();
+  await input("필드 검색").fill("mode");
+  await page.locator(".row").click();
+  await page.locator(".binding").getByText("enabled", { exact: true }).waitFor();
+  await button("+ 선택지").click();
+  await input("선택값 3").fill("extra");
+  await input("선택지 번역 키 3").selectOption("settings.note");
+  await impact.getByText("general의 모든 행", { exact: false }).waitFor();
+  await button("limit 필드로 이동 · 저장값 확인").click();
+  assert.equal(await input("최댓값").inputValue(), "50");
+  for (const width of [1100, 360]) {
+    await page.setViewportSize({ width, height: 830 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.screenshot({ path: out + "/columns-" + width + ".png", fullPage: true });
+  }
+  const columnDownload = page.waitForEvent("download");
+  await button("패치 다운로드").click();
+  const columnPatch = join(tmp, "columns.patch");
+  await (await columnDownload).saveAs(columnPatch);
+  assert.equal(readFileSync(file, "utf8"), columns);
+  run("git", "apply", "--check", columnPatch);
+  run("git", "apply", columnPatch);
+  const next = definition(file).categories;
+  assert.equal(next[1].items[0].max, 50);
+  assert.equal(next[0].items[1].options[2].value, "extra");
+  assert.equal(next[0].items[1].when, "enabled");
+  writeFileSync(
+    join(entry, "columns.mts"),
+    `
+import type { SettingsEditor } from "./dslyx/vendor/contract.mjs";
+declare const editor: SettingsEditor;
+const mode = editor.target("mode", "same");
+const limit = editor.target("limit", "same");
+editor.set(mode, "extra");
+editor.set(limit, 40);
+const choice: "auto" | "manual" | "extra" | undefined = editor.read(mode);
+const n: number | undefined = editor.read(limit);
+`,
+  );
+  run("npm", "run", "typecheck");
+  run("npm", "run", "build");
+  run("git", "apply", "-R", columnPatch);
+  assert.equal(readFileSync(file, "utf8"), columns);
+  console.log("Repeated column editing, impact, typed bindings, build and rollback passed");
 } finally {
   await browser?.close();
   await server?.close();

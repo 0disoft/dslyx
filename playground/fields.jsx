@@ -114,7 +114,12 @@ function Impact({ impact, groups, choose }) {
                           {id}
                         </button>
                       )}
-                      <span>{descriptions[code] ?? code}</span>
+                      <span>
+                        {positions.has(id) && groups[positions.get(id)[0]].repeat && (
+                          <strong>{groups[positions.get(id)[0]].id}의 모든 행 · </strong>
+                        )}
+                        {descriptions[code] ?? code}
+                      </span>
                     </li>
                   ))}
               </ul>
@@ -499,7 +504,7 @@ function Editor({ model }) {
               <p role="status">일치하는 필드가 없습니다.</p>
             )}
             {repeat ? (
-              <p>반복 그룹 · 읽기 전용</p>
+              <p>반복 그룹의 열 추가·삭제와 순서 변경은 코드에서 처리하세요.</p>
             ) : (
               <div className="add">
                 <h3>
@@ -517,9 +522,9 @@ function Editor({ model }) {
             <section className="form" tabIndex={-1} ref={form} aria-label="필드 속성">
               <div className="tools">
                 <h2>
-                  {model.labels[field.label] || "새 필드"} <code>{field.id}</code>
+                  {model.labels[field.label] || field.id || "새 필드"} <code>{field.id}</code>
                 </h2>
-                {!entry.reason && (
+                {!repeat && !entry.reason && (
                   <>
                     {fresh && (
                       <button
@@ -547,6 +552,12 @@ function Editor({ model }) {
                 <p>{entry.reason} · 읽기 전용</p>
               ) : (
                 <>
+                  {repeat && (
+                    <p className="column-scope">
+                      <strong>{groups[g].id}의 모든 행에 적용됩니다.</strong>
+                      <br />열 정의만 바뀌며 저장된 행 데이터는 수정하지 않습니다.
+                    </p>
+                  )}
                   {fresh ? (
                     <div className="inputs">
                       {input("id", "필드 ID")}
@@ -563,10 +574,23 @@ function Editor({ model }) {
                     </div>
                   ) : (
                     <p className="binding">
-                      {field.type} · 바인딩{" "}
+                      {field.type} · {repeat ? "열 바인딩" : "바인딩"}{" "}
                       <code>
-                        {field.binding.key} → {JSON.stringify(field.binding.path)}
+                        {field.binding.key} → {repeat && <>{groups[g].storage.rows}[행 키] → </>}
+                        {JSON.stringify(field.binding.path)}
                       </code>
+                      {repeat && (
+                        <>
+                          <br />
+                          순서 저장 경로 <code>{groups[g].storage.order}</code>
+                          {field.when && (
+                            <>
+                              {" "}
+                              · 표시 조건 <code>{field.when.key}</code>
+                            </>
+                          )}
+                        </>
+                      )}
                     </p>
                   )}
                   <div className={field.type === "number" ? "inputs numeric" : "inputs"}>

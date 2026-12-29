@@ -490,3 +490,10 @@ th:first-child {
   gap: 4px 10px;
   margin-top: 5px;
 }
+.column-scope {
+  margin-block: 14px 8px;
+  line-height: 1.6;
+}
+.column-scope strong {
+  font-size: 15px;
+}

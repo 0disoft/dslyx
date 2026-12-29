@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.38.0 · Private evaluation
+
+- Edit labels, defaults, constraints and options of existing built-in repeat columns in the experimental field editor. Impact summaries identify the affected group. Column order, conditions and storage bindings remain fixed. No row data is read or rewritten.
+
 ## 1.37.0 · Private evaluation
 
 - Preserve equivalent review choices across duplicate notifications without reusing approval objects. Changes to access, dependencies or uncertain writes require renewed review.

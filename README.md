@@ -10,9 +10,9 @@
 
 A toolkit in development for multilingual settings pages in DeepSeek Harness plugins.
 
-Version 1.37.0 is a private evaluation candidate. See the [changelog](CHANGELOG.md) and check the receipt for the exact archive and environment tested. No public license has been granted for the framework or generated files.
+Version 1.38.0 is a private evaluation candidate. See the [changelog](CHANGELOG.md) and check the receipt for the exact archive and environment tested. No public license has been granted for the framework or generated files.
 
-The [nested profile evaluation](docs/scope-pilot.ko.md) runs from the source checkout. Its adapter, browser replay and rendering cache are experimental. Version 1.37.0 still uses namespace, key and optional row addresses. The installed CLI does not accept nested replay files.
+The [nested profile evaluation](docs/scope-pilot.ko.md) runs from the source checkout. Its adapter, browser replay and rendering cache are experimental. Version 1.38.0 still uses namespace, key and optional row addresses. The installed CLI does not accept nested replay files.
 
 [API reference](docs/api.md) · [Agent examples](docs/agent-examples.md) · [Support matrix and recovery guide](docs/release.ko.md) · [License review](NOTICE.md)
 
@@ -24,7 +24,7 @@ In an empty project with the trusted archive and Node 26, run the following comm
 
 ```sh
 npm init -y
-npm install --save-dev --ignore-scripts ./dslyx-1.37.0.tgz
+npm install --save-dev --ignore-scripts ./dslyx-1.38.0.tgz
 npm exec --offline -- dslyx create dsh-demo --template settings
 npm exec --offline -- dslyx check dsh-demo
 cd dsh-demo
@@ -133,7 +133,7 @@ Run `node node_modules/playwright-core/cli.js install chromium firefox --no-shel
 
 ### Edit a static settings definition
 
-Run `npm run dev -- ../dsh-example --experimental-fields` to try the [field editor](docs/fields.ko.md). Choose a translation key, specify the binding for each new field and review the impact on stored values, inherited defaults and presentation before downloading the patch. The editor never applies changes. Run `npm run test:fields` with Chrome installed to check the patch against a manually edited definition and replay a save.
+Run `npm run dev -- ../dsh-example --experimental-fields` to try the [field editor](docs/fields.ko.md). Choose a translation key, specify the binding for each new field and review the impact on stored values, inherited defaults and presentation before downloading the patch. For existing repeat groups, edit built-in column labels, defaults, constraints and choices. Each change applies to every row in that group. The editor never applies changes. Run `npm run test:fields` with Chrome installed to check the patch against a manually edited definition and replay a save.
 
 ### Trace a save in the Playground
 

@@ -107,6 +107,7 @@ function inspect(root, hash = undefined) {
   const groups = categories.map((c, g) => ({
     id: c.id,
     repeat: !!c.repeat,
+    ...(c.repeat && { storage: c.repeat }),
     items: c.items.map((field, index) => ({
       field,
       index,
@@ -116,13 +117,11 @@ function inspect(root, hash = undefined) {
           prop(unwrap(prop(unwrap(tree.elements[g]), "items").elements[index]), "options"),
         ),
       }),
-      reason: c.repeat
-        ? "반복 그룹"
-        : custom.includes(field.id)
-          ? "사용자 렌더러"
-          : field.binding.row !== undefined
-            ? "행 바인딩"
-            : "",
+      reason: custom.includes(field.id)
+        ? "사용자 렌더러"
+        : field.binding.row !== undefined
+          ? "행 바인딩"
+          : "",
     })),
   }));
   return {
@@ -249,12 +248,22 @@ export function previewFields(root, { hash, groups }) {
     const original = model.groups[g].items,
       items = groups[g].items;
     check(Array.isArray(items));
+    if (category.repeat) {
+      const { items: columns, ...metadata } = groups[g];
+      check(
+        equal(metadata, { id: category.id, repeat: true, storage: category.repeat }),
+        "반복 그룹 ID와 행·순서 저장 경로는 읽기 전용입니다.",
+      );
+      check(
+        columns.length === original.length && columns.every((column, i) => column.index === i),
+        "반복 열의 개수와 순서는 읽기 전용입니다.",
+      );
+    }
     const nodes = prop(unwrap(tree.elements[g]), "items").elements;
     const seen = new Set(),
       extra = [];
     category.items = items.map(({ index, field, origins }, i) => {
       const previous = index === null ? null : original[index];
-      check(!category.repeat || previous);
       if (index !== null) {
         check(Number.isInteger(index) && previous && !seen.has(index));
         seen.add(index);
@@ -301,7 +310,7 @@ export function previewFields(root, { hash, groups }) {
       check(
         Object.keys(old).every((k) => Object.hasOwn(field, k)) &&
           Object.keys(field).every((k) => allowed.includes(k) || equal(old[k], field[k])),
-        "기존 ID, 유형과 저장 경로는 읽기 전용입니다.",
+        "기존 ID, 유형, 바인딩과 표시 조건은 읽기 전용입니다.",
       );
       const label = (k) =>
         check(
