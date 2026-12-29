@@ -5,7 +5,7 @@ import { isDeepStrictEqual as equal } from "node:util";
 import { safePath } from "../src/scaffold.mjs";
 import { readOptionalFile } from "../src/check-file.mjs";
 import { digest } from "../src/ownership.mjs";
-import { unwrap } from "../src/modules.mjs";
+import { unwrap, createGraph, walk, mutationRoot } from "../src/modules.mjs";
 import { readSchema } from "../src/schema-source.mjs";
 import { common } from "../src/messages.mjs";
 import { createConfig } from "../src/schema.mjs";
@@ -25,7 +25,17 @@ function declaration(name, text, key) {
       if (item.name.getText() === key && item.initializer) {
         if (key === "categories")
           check(stmt.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword));
-        return unwrap(item.initializer);
+        const value = unwrap(item.initializer);
+        if (key !== "categories") {
+          const graph = createGraph(() => undefined);
+          walk(source, (node) =>
+            check(
+              mutationRoot(node, graph) !== value,
+              "읽기 전용 · " + key + " 선언 이후의 변경을 확인하세요.",
+            ),
+          );
+        }
+        return value;
       }
   }
   throw Error(locked);

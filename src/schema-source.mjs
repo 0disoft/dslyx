@@ -1,7 +1,7 @@
 import { lstatSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 import ts from "typescript";
-import { createGraph, location, walk } from "./modules.mjs";
+import { createGraph, location, walk, mutationRoot } from "./modules.mjs";
 import { readOptionalFile } from "./check-file.mjs";
 import { safePath } from "./scaffold.mjs";
 import { wiring } from "./doctor.mjs";
@@ -32,44 +32,15 @@ function reader(root, review) {
   const graph = createGraph(load);
   const active = new Set();
   const consumed = new Set();
+  const hostObjects = new Set();
   function mutated() {
     let found = false;
     for (const source of cache.values()) {
       walk(source, (node) => {
-        let target;
-        if (
-          ts.isBinaryExpression(node) &&
-          node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
-          node.operatorToken.kind <= ts.SyntaxKind.LastAssignment
-        )
-          target = node.left;
-        else if (ts.isDeleteExpression(node)) target = node.expression;
-        else if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
-          const name = node.expression.name.text;
-          if (
-            [
-              "push",
-              "pop",
-              "splice",
-              "shift",
-              "unshift",
-              "reverse",
-              "sort",
-              "fill",
-              "copyWithin",
-            ].includes(name)
-          )
-            target = node.expression.expression;
-          if (
-            node.expression.expression.getText() === "Object" &&
-            ["assign", "defineProperty", "defineProperties"].includes(name)
-          )
-            target = node.arguments[0];
-        }
-        if (!target) return;
-        while (ts.isPropertyAccessExpression(target) || ts.isElementAccessExpression(target))
-          target = target.expression;
-        if (ts.isIdentifier(target) && consumed.has(graph.resolve(target))) {
+        const root = mutationRoot(node, graph);
+        if (!root) return;
+        if (hostObjects.has(root)) review.push({ code: "host-only", ...location(node) });
+        if (consumed.has(root)) {
           review.push({ code: "mutated-definition", ...location(node) });
           found = true;
         }
@@ -131,6 +102,7 @@ function reader(root, review) {
     const obj = graph.resolve(node);
     if (!obj || !ts.isObjectLiteralExpression(obj) || obj.properties.length)
       review.push({ code: "host-only", ...location(node) });
+    else hostObjects.add(obj);
   }
   return { load, graph, exported, hostOnly, mutated };
 }

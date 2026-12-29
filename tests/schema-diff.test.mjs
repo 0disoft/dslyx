@@ -274,3 +274,32 @@ test("mutated static arrays require review without executing mutations", (t) => 
   assert.ok(r.review.some((item) => item.code === "mutated-definition"));
   assert.equal(r.changes.length, 0);
 });
+
+test("updates through expressions and nested aliases cannot certify unchanged limits", (t) => {
+  for (const operation of [
+    "--categories[0].items[0].max;",
+    "(categories[0].items[0]).min++;",
+    "const item=categories[0].items[0]; item.max=6;",
+    'categories[0].items["pop"]();',
+  ]) {
+    const report = pair(t, fields(number), def(fields(number)) + operation);
+    assert.equal(report.status, "review", operation);
+    assert.ok(report.review.some((r) => r.code === "mutated-definition"));
+  }
+  const separate = pair(
+    t,
+    fields(number),
+    def(fields(number)) + "function f(categories){categories[0].max++}",
+  );
+  assert.equal(separate.status, "unchanged");
+});
+test("a populated hostOnly object needs review without masking a known constraint change", (t) => {
+  const report = pair(
+    t,
+    fields(number),
+    def(change({ max: 6 })) + "const hostOnly={};hostOnly.token=z.string();",
+  );
+  assert.equal(report.status, "high");
+  assert.ok(report.review.some((r) => r.code === "host-only"));
+  assert.ok(report.changes.some((r) => r.code === "range-narrowed"));
+});

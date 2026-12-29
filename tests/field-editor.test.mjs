@@ -121,3 +121,20 @@ test("local endpoint needs opt-in and same-origin JSON for patches", async (t) =
     }
   }
 });
+
+test("late renderer and host schema assignments block patches", async (t) => {
+  const { root, settings } = await fixture(t);
+  const original = readFileSync(settings, "utf8");
+  writeFileSync(settings, original + "\nconst alias=renderers;alias.limit=()=>null;");
+  assert.throws(() => openFields(root), /읽기 전용.*renderers/);
+  writeFileSync(settings, original);
+  const host = join(root, "index.js");
+  writeFileSync(
+    host,
+    readFileSync(host, "utf8").replace(
+      "const hostOnly = {};",
+      "const hostOnly = {}; Object.assign(hostOnly,{count:z.number()});",
+    ),
+  );
+  assert.throws(() => openFields(root), /읽기 전용.*hostOnly/);
+});

@@ -26,7 +26,7 @@ dslyx verify ../dsh-example --previous ../old/dslyx/definition.mjs \
   --replay ./cases/save.json --replay ./cases/conflict.json --json
 ```
 
-이전 정의 파일은 현재 프로젝트의 dslyx/definition.mjs와 비교한다. 호스트 연결과 네임스페이스까지 비교하려면 이전 프로젝트 디렉터리를 지정한다. [재생 사례](replay.ko.md)의 정의는 사례 파일 기준 상대 경로로 결정된다. 대상 프로젝트를 검사하려면 해당 정의와 지문을 가리키는 사례를 준비한다.
+현재 프로젝트의 dslyx 폴더가 심볼릭 링크이면 외부 정의를 따라가지 않고 스키마 단계에 오류를 기록한다. 나머지 검사는 계속한다. 이전 정의 파일은 현재 프로젝트의 dslyx/definition.mjs와 비교한다. 호스트 연결과 네임스페이스까지 비교하려면 이전 프로젝트 디렉터리를 지정한다. [재생 사례](replay.ko.md)의 정의는 사례 파일 기준 상대 경로로 결정된다. 대상 프로젝트를 검사하려면 해당 정의와 지문을 가리키는 사례를 준비한다.
 
 ```sh
 dslyx verify ../dsh-example --host "$ALPHA" --host "$RC" \

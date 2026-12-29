@@ -12,6 +12,8 @@ dslyx schema diff ../previous/dsh-example ../candidate/dsh-example --json
 dslyx schema diff ./before/definition.mjs ./after/definition.mjs
 ```
 
+선언 뒤의 증감 연산, 중첩 필드를 가리키는 const 별칭을 통한 쓰기, 배열 변경이 감지되면 해당 정의는 수동 검토 대상으로 남긴다. 처음에 빈 객체인 hostOnly에 나중에 속성을 추가해도 검토가 필요하다. 정적 분석으로 모든 함수 호출의 부작용을 확인할 수는 없다.
+
 대상 코드를 실행하거나 패키지를 설치하지 않는다. 사용자 저장값을 읽거나 쓰지 않으며 경로를 이전하지 않는다. 보고서에는 정의의 키, 경로, 선택지와 제약 정보가 포함될 수 있다.
 
 ## 판정 읽기

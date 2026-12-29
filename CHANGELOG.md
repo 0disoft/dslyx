@@ -4,6 +4,7 @@
 
 - Add `dslyx verify` for source-only project checks with an opt-in schema comparison, mock replay and trusted host probes.
 - Report required stages, evidence, source locations and reproducible arguments in one JSON document. Distinguish errors, failures, missing evidence and skipped checks.
+- Flag post-declaration schema mutations and lock the field editor when renderer or host mappings change dynamically. Keep file comparisons inside the project boundary.
 
 ## 1.12.0 · Private evaluation
 

@@ -9,6 +9,8 @@ import {
   existsSync,
   cpSync,
   appendFileSync,
+  renameSync,
+  symlinkSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -128,4 +130,23 @@ test("host flags require explicit trust, refuse writes and keep JSON on argument
   const error = cli(2, dir, "--host", "dsh", "--run");
   assert.equal(error.stages.length, 1);
   assert.match(stage(error, "input").error, /trust-build/);
+});
+
+test("file comparison cannot follow a linked settings directory or drop later results", async (t) => {
+  const { dir, root } = await setup(t);
+  const linked = join(dir, "dslyx"),
+    outside = join(root, "external");
+  renameSync(linked, outside);
+  symlinkSync(outside, linked, process.platform === "win32" ? "junction" : "dir");
+  const result = cli(
+    2,
+    dir,
+    "--previous",
+    "templates/definition.mjs",
+    "--replay",
+    "docs/replay/01-save.json",
+  );
+  assert.match(stage(result, "schema").error, /Unsafe directory/);
+  assert.equal(stage(result, "schema").evidence, null);
+  assert.equal(stage(result, "replay").status, "pass");
 });

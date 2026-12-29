@@ -1,6 +1,7 @@
 import { lstatSync, statSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { parseArgs } from "node:util";
+import { safePath } from "./scaffold.mjs";
 import { readOptionalFile } from "./check-file.mjs";
 import { doctor } from "./doctor.mjs";
 import { check } from "./check.mjs";
@@ -167,6 +168,7 @@ export async function verify(args) {
       ? join(dir, "dslyx/definition.mjs")
       : dir;
     await stage("schema", ["schema", "diff", before, after], [before, after], async () => {
+      if (after !== dir) safePath(dir, "dslyx/definition.mjs");
       const { schemaDiff } = await import("./schema-diff.mjs");
       const evidence = schemaDiff(before, after);
       return {

@@ -265,3 +265,65 @@ export function createGraph(load) {
     issues,
   };
 }
+
+// Resolve the receiver of a write through property access and local const aliases.
+export function mutationRoot(node, graph) {
+  let target;
+  if (
+    ts.isBinaryExpression(node) &&
+    node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
+    node.operatorToken.kind <= ts.SyntaxKind.LastAssignment
+  )
+    target = node.left;
+  else if (ts.isDeleteExpression(node)) target = node.expression;
+  else if (
+    ts.isPostfixUnaryExpression(node) ||
+    (ts.isPrefixUnaryExpression(node) &&
+      [ts.SyntaxKind.PlusPlusToken, ts.SyntaxKind.MinusMinusToken].includes(node.operator))
+  )
+    target = node.operand;
+  else if (ts.isCallExpression(node)) {
+    const callee = unwrap(node.expression);
+    const name = ts.isPropertyAccessExpression(callee)
+      ? callee.name.text
+      : ts.isElementAccessExpression(callee) && ts.isStringLiteral(callee.argumentExpression)
+        ? callee.argumentExpression.text
+        : null;
+    if (!name) return;
+    const receiver = callee.expression;
+    if (
+      [
+        "push",
+        "pop",
+        "splice",
+        "shift",
+        "unshift",
+        "reverse",
+        "sort",
+        "fill",
+        "copyWithin",
+      ].includes(name)
+    )
+      target = receiver;
+    if (
+      receiver.getText() === "Object" &&
+      ["assign", "defineProperty", "defineProperties"].includes(name)
+    )
+      target = node.arguments[0];
+    if (
+      receiver.getText() === "Reflect" &&
+      ["set", "defineProperty", "deleteProperty"].includes(name)
+    )
+      target = node.arguments[0];
+  }
+  if (!target) return;
+  const visited = new Set();
+  while (target && !visited.has(target)) {
+    visited.add(target);
+    const resolved = graph.resolve(target);
+    if (!resolved) return;
+    if (ts.isPropertyAccessExpression(resolved) || ts.isElementAccessExpression(resolved))
+      target = resolved.expression;
+    else return resolved;
+  }
+}
