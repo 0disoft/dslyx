@@ -167,12 +167,15 @@ export function rowBindings(groups, register, unregister) {
   }
   function project(view) {
     for (const index of indexes.values()) {
-      view.value[index.id] = JSON.stringify(index.sequence);
+      // Hosts can retain raw arrays during reload. Only expose the last validated order.
+      if (view.value && Object.hasOwn(view.value, index.id))
+        view.value[index.id] = JSON.stringify(index.sequence);
       if (Object.hasOwn(view.base, index.id))
         view.base[index.id] = JSON.stringify(view.base[index.id]);
       if (Object.hasOwn(view.user, index.id))
         view.user[index.id] = JSON.stringify(view.user[index.id]);
     }
+    if (view.status !== "ready") return;
     for (const [id, { field }] of cells) {
       if (!Object.hasOwn(view.base, id)) view.base[id] = field.default;
       if (!Object.hasOwn(view.value, id)) view.value[id] = view.base[id];

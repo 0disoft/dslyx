@@ -136,7 +136,7 @@ export function bindForm(form, input, groups = []) {
       };
       if (!valid)
         return { ...projected, status: "invalid-rows", writable: false, value: undefined };
-      if (rows && view.status === "ready") rows.project(projected);
+      rows?.project(projected);
       return projected;
     },
     mutate(ops, revision) {

@@ -283,3 +283,40 @@ test("invalid row snapshots keep older host revisions from reopening the editor"
   assert.deepEqual(editor.rows("rules"), [{ key: "D", removable: true }]);
   assert.equal(editor.read(editor.target("weight", "D")), 42);
 });
+
+test("retained host arrays stay readable while repeated settings reload", (t) => {
+  const value = { byId: { A: { amount: 14 }, B: { amount: 18 } }, order: ["A", "B"] };
+  let view = { status: "ready", revision: 1, writable: true, value, base: value, user: {} };
+  let notify;
+  const editor = setup(
+    hostForm("plugin", {
+      getSnapshot: () => view,
+      subscribe(listener) {
+        notify = listener;
+        return () => {};
+      },
+      mutate: async () => assert.fail("reload must not write"),
+    }),
+  );
+  t.after(editor.dispose);
+  const keys = () => editor.rows("rules").map(({ key }) => key);
+  for (const status of ["loading", "error"]) {
+    view = { ...view, status, writable: false };
+    notify();
+    assert.deepEqual(keys(), ["A", "B"]);
+    assert.equal(editor.read(editor.target("weight", "A")), 14);
+    assert.equal(editor.getSnapshot().writable, false);
+    assert.throws(() => editor.moveRow("rules", "A"), /unavailable/);
+  }
+  view = {
+    ...view,
+    status: "ready",
+    revision: 2,
+    writable: true,
+    value: { ...value, order: ["B", "A"] },
+  };
+  notify();
+  assert.deepEqual(keys(), ["B", "A"]);
+  assert.equal(editor.getSnapshot().writable, true);
+  assert.deepEqual(value.order, ["A", "B"]);
+});
