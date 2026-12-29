@@ -1,4 +1,4 @@
-# dslyx API · 1.7.0
+# dslyx API · 1.8.0
 
 [Repeatable settings](rows.ko.md) are opt-in. Add a category with `repeat: {rows: "rulesById", order: "ruleOrder"}` for staged editing with stable row keys. Existing 1.0 projects need no changes. Use `editor.target(columnId, rowKey)` for repeated cells. A row removal and a field reset have distinct storage operations.
 
@@ -12,6 +12,7 @@ ES modules, Node 26 for the CLI. Browser modules use the React instance supplied
 |`dslyx add [dir] --feature language`|Plan one feature. Choose check, language, settings, list or custom. Pass `--write` to create missing files. A different file blocks all planned writes. No existing entry points are edited.|
 |`dslyx check [dir] --json`|Read source and locale files without executing the plugin. Inspect errors, warnings, calls, allowed and diagnostics. Dynamic calls may require runtime verification.|
 |`dslyx generate [dir] [--rollback] [--write] [--json]`|Preview or apply opt-in multi-surface registration and declarations. Rollback removes verified generated outputs. See [surface conventions](generate.ko.md).|
+|`dslyx compat <dir> [--host executable] [--run --trust-build] [--timeout ms] [--json]`|Compare static contracts. Repeat --host for multiple versions. Explicit execution runs trusted code in temporary profiles. [Compatibility reports](compat.ko.md).|
 |`dslyx inspect [dir] --json`|Trace local ESM imports, slot registrations and translation definitions. Review unresolved references even on exit 0. [Report fields and limits](inspect.ko.md).|
 |`dslyx doctor [dir]`|Inspect settings wiring and distinguish demo controls from verified static connections.|
 |`dslyx update [dir] [--restore ID]`|Preview a vendor update or restoration. Pass `--write` to apply it with a backup. A partial update of an unverifiable persistent vendor set is blocked with exit 1.|

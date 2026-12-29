@@ -8,6 +8,7 @@ const usage =
   "Usage: dslyx check [directory] [--json] [--playground [--locale en]] | dslyx dev [entry.jsx|project-directory] [--port 5173]\n" +
   "  dslyx visual [directory] [--full | --case ID] [--out directory] [--json]\n" +
   "  dslyx update [directory] [--restore ID] [--write] [--json]\n" +
+  "  dslyx compat <directory> [--host executable] [--run --trust-build] [--timeout ms] [--json]\n" +
   "  dslyx generate [directory] [--write] [--rollback] [--json]\n" +
   "  dslyx inspect [directory] [--json]\n" +
   "  dslyx doctor [directory] [--json]\n" +
@@ -90,6 +91,45 @@ try {
       );
     }
     if (result.blocked) process.exitCode = 1;
+  } else if (args[0] === "compat") {
+    const { values, positionals } = parseArgs({
+      args: args.slice(1),
+      allowPositionals: true,
+      options: {
+        host: { type: "string", multiple: true },
+        run: { type: "boolean" },
+        "trust-build": { type: "boolean" },
+        timeout: { type: "string" },
+        json: { type: "boolean" },
+      },
+    });
+    if (positionals.length !== 1) throw Error(usage);
+    const { compat } = await import("../src/compat.mjs");
+    const report = await compat(positionals[0], values);
+    if (json) console.log(JSON.stringify(report, null, 2));
+    else {
+      console.log(
+        report.analysis.name,
+        report.platform,
+        report.analysis.artifact?.sha256 ?? report.analysis.buildIssue,
+      );
+      for (const row of report.analysis.slots) console.log(row.slot, row.id);
+      for (const issue of report.analysis.issues)
+        console.log(issue.code, issue.service ?? issue.slot, issue.id ?? "");
+      for (const cell of report.cells)
+        console.log(
+          cell.version ?? "unknown host",
+          "static",
+          cell.inference,
+          "runtime",
+          cell.status,
+          cell.stage,
+          cell.reason ?? "",
+        );
+    }
+    if (report.analysis.issues.length || report.cells.some((c) => c.status === "failed"))
+      process.exitCode = 1;
+    else if (values.run && report.cells.some((c) => c.status !== "passed")) process.exitCode = 2;
   } else if (args[0] === "generate") {
     const { values, positionals } = parseArgs({
       args: args.slice(1),

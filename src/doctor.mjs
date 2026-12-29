@@ -70,7 +70,6 @@ function inspect(ast, path, graph) {
   let apply = root.node;
   let inject = graph.exported(ast, "inject").node;
   if (!apply && !graph.index(ast).exports.has("apply")) {
-    const surfaceHost = readFileSync(new URL("./host.mjs", import.meta.url), "utf8");
     const plugin = graph.exported(ast, "default");
     if (
       plugin.node &&
@@ -113,6 +112,7 @@ function inspect(ast, path, graph) {
     forms = [];
   let uncertain =
     !ctx || !apply?.body || mounts.size > 1 || (ctx && !ts.isIdentifier(apply.parameters[0].name));
+  const directServices = new Set();
   let settingsInject = false;
   const active = new Set();
   let calls = 0;
@@ -132,6 +132,10 @@ function inspect(ast, path, graph) {
         !n.questionDotToken &&
         !ts.isOptionalChain(n.expression) &&
         (n === fn.body || (ts.isExpressionStatement(n.parent) && n.parent.parent === fn.body));
+      if (direct && !ts.isOptionalChain(n.expression)) {
+        for (const service of ["slots", "locale", "configForms"])
+          if (call.startsWith(ctx + "." + service + ".")) directServices.add(service);
+      }
       const route = () => [...path, location(n), ...target.via];
       function slot(slot, id) {
         if (!slot || !id) {
@@ -295,6 +299,7 @@ function inspect(ast, path, graph) {
     follow(apply, ctx, [...root.via, location(apply)]);
   return {
     registrations,
+    directServices: [...directServices],
     services,
     settings,
     sidebar,

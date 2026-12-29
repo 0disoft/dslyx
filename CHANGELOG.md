@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.0 · Private evaluation
+
+- Add static compatibility reports for two pinned DSH web profiles. Separate inferred service and slot requirements from runtime evidence.
+- Verify registration, visible UI, disposal and re-registration on explicit trusted runs. Record the staged build hash, environment and failing step.
+
 ## 1.7.0 · Private evaluation
 
 - Preview standalone templates, dsh-kit and generated surfaces in a shared Playground. Pair sidebar icons with main views and isolate composer actions in a local mock.

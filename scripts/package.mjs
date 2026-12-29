@@ -417,6 +417,9 @@ try {
     const inspected = JSON.parse(node(root, cli, "inspect", dir, "--json"));
     assert.equal(inspected.entry, "client.mjs");
     assert.deepEqual(inspected.registrations.map(({ slot }) => slot), ["settings.section"]);
+    const matrix = JSON.parse(node(root, cli, "compat", dir, "--json"));
+    assert.deepEqual(matrix.cells.map((cell) => cell.version), ["0.4.0-alpha.1", "0.4.0-rc.1"]);
+    assert.ok(matrix.cells.every((cell) => cell.inference === "matched" && cell.status === "unverified"));
     const plan = JSON.parse(node(root, cli, "add", dir, "--feature", "language", "--json"));
     assert.equal(plan.written, 0);
     assert.ok(!plan.blocked);

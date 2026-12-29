@@ -1,0 +1,165 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
+import {
+  mkdtempSync,
+  mkdirSync,
+  writeFileSync,
+  readFileSync,
+  existsSync,
+  cpSync,
+  rmSync,
+  readdirSync,
+  symlinkSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { compat, analyze } from "../src/compat.mjs";
+const cli = resolve("bin/dslyx.mjs");
+function project(t) {
+  const root = mkdtempSync(join(tmpdir(), "dslyx-compat-test-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const dir = join(root, "target");
+  cpSync("fixtures/settings", dir, { recursive: true });
+  const entry = join(dir, "client.js");
+  const src = readFileSync(entry, "utf8");
+  const binary = join(root, "host/lib/bin.js");
+  mkdirSync(join(root, "host/lib"), { recursive: true });
+  writeFileSync(
+    join(root, "host/package.json"),
+    JSON.stringify({
+      name: "@deepseek-ai/dsh",
+      version: "0.4.0-alpha.1",
+      bin: { dsh: "lib/bin.js" },
+    }),
+  );
+  const sentinel = join(root, "seen");
+  writeFileSync(
+    binary,
+    `#!/bin/sh
+echo "$$" > "${sentinel}"
+echo "$HOME" >> "${sentinel}"
+exec sleep 90
+`,
+    { mode: 0o755 },
+  );
+  return { root, dir, entry, src, binary, sentinel };
+}
+test("pinned static contracts never execute host or project and hash the actual build", async (t) => {
+  const { dir, entry, src, binary, sentinel } = project(t);
+  writeFileSync(entry, 'throw Error("never run");\n' + src);
+  const { analysis, cells } = await compat(dir);
+  assert.deepEqual(
+    cells.map((c) => c.version),
+    ["0.4.0-alpha.1", "0.4.0-rc.1"],
+  );
+  assert.ok(cells.every((c) => c.inference === "matched" && c.status === "unverified"));
+  assert.equal(analysis.slots[0].slot, "settings.section");
+  assert.equal((await compat(dir, { host: [binary] })).cells[0].version, cells[0].version);
+  for (const opts of [{ run: true }, { "trust-build": true }]) {
+    await assert.rejects(compat(dir, { host: [binary], ...opts }), /--trust-build/);
+  }
+  assert.equal(existsSync(sentinel), false);
+  writeFileSync(entry, src);
+  assert.notEqual(analyze(dir).artifact.sha256, analysis.artifact.sha256);
+});
+test("missing services and slot collisions are distinct static failures", async (t) => {
+  const { dir, entry, src, binary, sentinel } = project(t);
+  writeFileSync(entry, src.replace('"slots", ', ""));
+  const result = await compat(dir, { host: [binary], run: true, "trust-build": true });
+  assert.deepEqual(result.analysis.issues, [{ code: "missing-service", service: "slots" }]);
+  assert.equal(result.cells[0].reason, "static-conflict");
+  assert.equal(existsSync(sentinel), false);
+  writeFileSync(
+    entry,
+    src.replace(
+      "// @baseline-probe",
+      'ctx.slots.register({name:"settings.section",id:"dslyx-settings"},Settings);',
+    ),
+  );
+  assert.equal(analyze(dir).issues[0].code, "duplicate-registration");
+});
+test("unknown host and incomplete build do not claim a runtime pass", async (t) => {
+  const { dir, entry, binary, sentinel } = project(t);
+  const options = { host: [binary, entry], run: true, "trust-build": true };
+  rmSync(join(dir, "index.js"));
+  const result = await compat(dir, options);
+  assert.deepEqual(
+    result.cells.map((c) => c.reason),
+    ["build-required", "unsupported-host"],
+  );
+  assert.equal(existsSync(sentinel), false);
+  if (process.platform !== "win32") {
+    symlinkSync(entry, join(dir, "index.js"));
+    assert.equal(analyze(dir).artifact, null);
+  }
+});
+test("CLI refuses untrusted execution before touching the executable", (t) => {
+  const { binary, dir, sentinel } = project(t);
+  const result = spawnSync(
+    process.execPath,
+    [cli, "compat", dir, "--json", "--host", binary, "--run"],
+    { encoding: "utf8" },
+  );
+  assert.equal(result.status, 2);
+  assert.match(JSON.parse(result.stdout).error, /trust-build/);
+  assert.ok(!existsSync(sentinel));
+});
+if (process.platform !== "win32")
+  for (const forced of [false, true])
+    test(
+      forced ? "worker cleans up after CLI SIGKILL" : "timeout reaps child and removes profile",
+      async (t) => {
+        const { dir, binary, sentinel, root } = project(t);
+        const args = [
+          cli,
+          "compat",
+          dir,
+          "--json",
+          "--host",
+          binary,
+          "--run",
+          "--trust-build",
+          "--timeout",
+          forced ? "60000" : "1500",
+        ];
+        const child = spawn(process.execPath, args, { env: { ...process.env, TMPDIR: root } });
+        const done = once(child, "close");
+        let stdout = "";
+        child.stdout.on("data", (b) => (stdout += b));
+        t.after(() => child.kill("SIGKILL"));
+        for (let i = 0; i < 200 && !existsSync(sentinel); i++) await sleep(25);
+        const [pid, home] = readFileSync(sentinel, "utf8").trim().split("\n");
+        assert.equal(home.startsWith(root + "/dslyx-compat-"), true);
+        if (forced) child.kill("SIGKILL");
+        const [code] = await done;
+        if (!forced) {
+          assert.equal(code, 2);
+          const [cell] = JSON.parse(stdout).cells;
+          assert.equal(cell.status, "unverified");
+          assert.equal(cell.reason, "timeout");
+        }
+        for (let i = 0; i < 200 && existsSync(home); i++) await sleep(25);
+        assert.equal(existsSync(home), false);
+        assert.throws(() => process.kill(Number(pid), 0), { code: "ESRCH" });
+        assert.deepEqual(readdirSync(root).sort(), ["host", "seen", "target"]);
+      },
+    );
+
+test("direct locale calls require injection and missing settings owner is reported", (t) => {
+  const { dir, entry, src } = project(t);
+  writeFileSync(
+    entry,
+    src.replace('"locale", ', "").replace("// @baseline-probe", 'ctx.locale.bind("demo");'),
+  );
+  const manifest = join(dir, "package.json");
+  const pkg = JSON.parse(readFileSync(manifest));
+  delete pkg.dsh.client.inject;
+  writeFileSync(manifest, JSON.stringify(pkg));
+  assert.deepEqual(analyze(dir).issues, [
+    { code: "missing-service", service: "locale" },
+    { code: "missing-service", service: "@deepseek-ai/dsh-client-ui-settings" },
+  ]);
+});
