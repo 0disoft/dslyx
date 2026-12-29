@@ -152,9 +152,18 @@ test("desktop observation, browser matrix and matching archive are mandatory eve
   assert.equal(evaluate(desktop).publication.decision, "hold");
   assert.equal(assess(template(pack), pack, [...common, desktop]).defaults, "hold");
   assert.equal(evaluate(desktop, {...desktop, integrity:"wrong"}).technical, "hold");
+  assert.equal(evaluate(desktop, {...desktop, removed: false}).technical, "hold");
   assert.equal(evaluate({...desktop, pluginSha256:"b".repeat(64)}).technical, "hold");
   desktop.cases.at(-1).escape = false;
   assert.equal(evaluate(desktop).technical, "hold");
   cases[0] = cases[1];
   assert.deepEqual(evaluate(desktop).missingChecks, ["chromium","firefox","windows-desktop"]);
+});
+
+test("a withdrawn last participant cannot be deleted to turn a hold into a pass", () => {
+  const study = measured(6);
+  study.participants.at(-1).tasks[0].status = "abandoned";
+  assert.equal(assess(study, pack).surfaces.decision, "hold");
+  study.participants.pop();
+  assert.throws(() => assess(study, pack), /rows added or removed/);
 });

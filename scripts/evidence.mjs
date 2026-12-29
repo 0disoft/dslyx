@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { verifyCandidate } from "./candidate.mjs";
+import { beginReceipt, verifyCandidate } from "./candidate.mjs";
 
 export const checks = ["chromium", "firefox", "visual", "consumer", "hosts-pinned", "currency", "select-cost", "desktop-kit"];
 export const conditions = [...Array.from({ length: 12 }, (_, i) => "W" + String(i + 1).padStart(2, "0")), "HC"];
@@ -23,23 +23,27 @@ if (import.meta.main) {
   assert.ok(checks.includes(id), "Choose " + checks.join(", "));
   const git = (...args) => execFileSync("git", args, {encoding: "utf8"}).trim();
   const commit = git("rev-parse", "HEAD");
+  const manifest = JSON.parse(readFileSync("package.json", "utf8"));
+  const target = resolve("artifacts/release", manifest.version, commit.slice(0, 12), id);
+  const receipt = beginReceipt(target);
+  assert.ok(process.env.DSLYX_CANDIDATE && process.env.DSLYX_INTEGRITY,
+    "Run npm run --silent freeze and export DSLYX_CANDIDATE and DSLYX_INTEGRITY first.");
   const dir = resolve(process.env.DSLYX_CANDIDATE);
   const verify = () => {
     assert.equal(git("status", "--porcelain"), "");
     assert.equal(git("rev-parse", "HEAD"), commit);
-    assert.ok(process.env.DSLYX_INTEGRITY);
     return verifyCandidate(dir, commit, process.env.DSLYX_INTEGRITY);
   };
   const { version, filename, integrity, size } = verify();
   const base = { version, filename, integrity, size, commit, clean: true, frozen: true };
-  const target = resolve("artifacts/release", version, commit.slice(0, 12), id);
   mkdirSync(target, {recursive: true});
-  const receipt = join(target, "receipt.json");
-  rmSync(receipt, {force: true});
   // Check the exact runtime files exercised by source-based test drivers.
   const temp = mkdtempSync(join(tmpdir(), "dslyx-evidence-"));
   try {
     execFileSync("tar", ["-xzf", join(dir, filename), "-C", temp]);
+    const packaged = JSON.parse(readFileSync(join(temp, "package/package.json"), "utf8"));
+    assert.deepEqual(packaged.exports, manifest.exports, "Candidate exports differ");
+    assert.deepEqual(packaged.bin, manifest.bin, "Candidate CLI differs");
     for (const folder of ["src", "playground", "templates", "bin"]) {
       for (const item of readdirSync(folder, {recursive: true, withFileTypes: true})) {
         if (!item.isFile()) continue;

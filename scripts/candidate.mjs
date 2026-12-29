@@ -15,6 +15,13 @@ import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 
 export const integrity = (bytes) => "sha512-" + createHash("sha512").update(bytes).digest("base64");
+// A failed repeat must not leave an earlier success discoverable by study report.
+export function beginReceipt(target) {
+  const receipt = join(target, "receipt.json");
+  rmSync(receipt, { force: true });
+  return receipt;
+}
+
 export function verifyCandidate(directory, commit, expected) {
   const pack = JSON.parse(readFileSync(join(directory, "candidate.json"), "utf8"));
   assert.equal(pack.commit, commit, "Candidate source revision differs");

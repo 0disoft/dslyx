@@ -4,6 +4,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
+import { verifyCandidate } from "../candidate.mjs";
 import { apply } from "./select-diff.mjs";
 import { projects, plan } from "./select-projects.mjs";
 import { exercise } from "./select-web.mjs";
@@ -28,6 +29,12 @@ const evidence = {
     status: "not-comparable", reason: "No standalone select adapter for existing builds" },
   trials: [],
 };
+if (process.env.DSLYX_CANDIDATE) {
+  const commit = run(process.cwd(), "git", "rev-parse", "HEAD").trim();
+  const pack = verifyCandidate(process.env.DSLYX_CANDIDATE, commit, process.env.DSLYX_INTEGRITY);
+  evidence.commit = commit;
+  evidence.integrity = pack.integrity;
+}
 const root = mkdtempSync(join(homedir(), ".dslyx-select-"));
 const previous = join(root, "previous");
 const save = () => writeFileSync(report, JSON.stringify(evidence, null, 2) + "\n");

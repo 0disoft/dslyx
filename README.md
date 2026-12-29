@@ -30,7 +30,7 @@ npm install --ignore-scripts
 npm run build
 ```
 
-For release evidence, run `npm run freeze` in a clean checkout and set `DSLYX_CANDIDATE` to the printed directory before running `npm run test:package`. Without that variable, this command builds a separate smoke-test archive. Pass trusted DSH CLI paths after `--` to include host persistence and removal. Find the archive and receipt under `artifacts/release/<version>/<commit-prefix>/<platform>-<arch>-<mode>/`. The `package` run checks the installed CLI, exports, preview assets and generated projects. The `hosts` run also checks the DSH versions listed in the receipt. Set `DSLYX_PREVIOUS` to the original Stage 11 RC3 archive to include the settings upgrade check.
+For release evidence, run `npm run freeze` in a clean checkout and set `DSLYX_CANDIDATE` and `DSLYX_INTEGRITY` to the printed directory and SHA-512 respectively before running `npm run test:package`. Without that variable, this command builds a separate smoke-test archive. Pass trusted DSH CLI paths after `--` to include host persistence and removal. Find the archive and receipt under `artifacts/release/<version>/<commit-prefix>/<platform>-<arch>-<mode>/`. The `package` run checks the installed CLI, exports, preview assets and generated projects. The `hosts` run also checks the DSH versions listed in the receipt. Set `DSLYX_PREVIOUS` to the original Stage 11 RC3 archive to include the settings upgrade check.
 
 Run `npm run typecheck` and `npm test` from the checkout after installing dependencies. The installed-archive test also checks a strict TypeScript consumer. React adapter users need React 19 types.
 

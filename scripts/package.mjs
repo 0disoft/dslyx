@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { verifyCandidate, integrity } from "./candidate.mjs";
+import { beginReceipt, verifyCandidate, integrity } from "./candidate.mjs";
 import { once } from "node:events";
 import {
   symlinkSync,
@@ -390,6 +390,15 @@ try {
   const commit = git("rev-parse", "HEAD");
   const clean = !git("status", "--porcelain");
   const frozen = process.env.DSLYX_CANDIDATE;
+  const manifest = JSON.parse(readFileSync("package.json", "utf8"));
+  const mode = process.argv.length > 2 ? "hosts" : "package";
+  const target = resolve(
+    "artifacts/release",
+    manifest.version,
+    commit.slice(0, 12),
+    [process.platform, process.arch, mode].join("-"),
+  );
+  const receipt = beginReceipt(target);
   let pack;
   if (frozen) {
     pack = verifyCandidate(frozen, commit, process.env.DSLYX_INTEGRITY);
@@ -404,7 +413,6 @@ try {
   const archive = readFileSync(join(root, pack.filename));
   assert.equal(archive.length, pack.size);
   assert.equal(integrity(archive), pack.integrity);
-  const manifest = JSON.parse(readFileSync("package.json", "utf8"));
   assert.equal(pack.version, manifest.version);
   console.log(pack.filename, pack.size, "bytes");
   writeFileSync(join(root, "package.json"), '{"private":true}');
@@ -537,18 +545,14 @@ try {
   npm(root, "uninstall", "dslyx");
   assert.ok(!existsSync(cli) && !existsSync(bin));
   console.log("CLI removed");
-  const mode = hostVersions.length ? "hosts" : "package";
-  const target = resolve(
-    "artifacts/release",
-    pack.version,
-    commit.slice(0, 12),
-    [process.platform, process.arch, mode].join("-"),
-  );
+  assert.equal(git("rev-parse", "HEAD"), commit, "Candidate commit changed during checks");
+  if (clean) assert.equal(git("status", "--porcelain"), "", "Checkout changed during checks");
+  if (frozen) verifyCandidate(frozen, commit, pack.integrity);
   console.log("Verified candidate:", target);
   mkdirSync(target, { recursive: true });
   copyFileSync(join(root, pack.filename), join(target, pack.filename));
   writeFileSync(
-    join(target, "receipt.json"),
+    receipt,
     JSON.stringify(
       {
         commit,

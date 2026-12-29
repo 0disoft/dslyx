@@ -12,7 +12,7 @@ form="$HOME/Downloads/dslyx-v1.33.0-$(git rev-parse --short=12 HEAD)-study.json"
 npm run study -- init "$form" artifacts/ui/bench-9a3f0af1a99a-20261229 6
 ```
 
-같은 버전이어도 커밋이나 패키지 해시가 바뀌면 이전 기록을 합산하지 않는다. 후속 셸에서 보고서를 만들 때는 form 변수를 해당 후보의 경로로 다시 설정한다.
+기록지 형식 2의 assignments는 최초 배정 인원이다. 행을 추가하거나 삭제하면 집계를 거부한다. 중도 이탈은 해당 행에 abandoned로 남긴다. 원본 기록지는 별도 보관한다. 같은 버전이어도 커밋이나 패키지 해시가 바뀌면 이전 기록을 합산하지 않는다. 후속 셸에서 보고서를 만들 때는 form 변수를 해당 후보의 경로로 다시 설정한다.
 
 최소 5명, 권장 6명의 서로 다른 개발자에게 순서대로 한 자리씩 배정한다. 개인 정보 대신 고유한 소문자 익명 코드만 developer에 쓴다. 진행자는 실제 참여와 결과를 확인한다. 배정 순서와 프로젝트를 바꾸거나 도중 이탈한 행을 지우지 않는다. 여섯 자리는 세 방식의 모든 순열을 한 번씩 사용한다.
 
@@ -51,6 +51,8 @@ npm run --silent study -- report "$form"
 ```sh
 read -r DSLYX_CANDIDATE DSLYX_INTEGRITY < <(npm run --silent freeze)
 export DSLYX_CANDIDATE DSLYX_INTEGRITY
+npm ci --ignore-scripts --prefix fixtures/hosts/alpha
+npm ci --ignore-scripts --prefix fixtures/hosts/rc
 npm run typecheck && npm test
 npm run test:package
 npm run test:package -- fixtures/hosts/alpha/node_modules/.bin/dsh fixtures/hosts/rc/node_modules/.bin/dsh
@@ -60,6 +62,6 @@ done
 npm run --silent study -- report "$form"
 ```
 
-각 evidence 실행은 후보 해시와 저장소 커밋을 확인하고 실행 코드와 템플릿을 아카이브에 대조한다. 재실행할 때 해당 항목의 이전 성공 기록을 지운다. 생성한 Windows 예제의 해시를 확인하고 [Windows 실기표](windows-desktop.ko.md)에 따라 desktop-kit/blank.json을 **별도 경로에 복사**해 작성한다. Windows·DSH 빌드와 대비 테마 이름, 조건별 비식별 근거(evidence)를 적고 확인한 항목에만 true를 쓴다. 완료한 파일과 다른 OS의 패키지 영수증은 report 명령 뒤에 경로로 전달한다. 웹 통과로 실기 확인을 대신할 수 없다.
+패키지와 evidence 재검사는 시작할 때 해당 항목의 이전 성공 기록을 지운다. 실패하면 원인을 해결하고 그 항목을 다시 검사한다. 각 evidence 실행은 후보 해시와 저장소 커밋을 확인하고 실행 코드와 템플릿을 아카이브에 대조한다. 생성한 Windows 예제의 해시를 확인하고 [Windows 실기표](windows-desktop.ko.md)에 따라 desktop-kit/blank.json을 **별도 경로에 복사**해 작성한다. Windows·DSH 빌드와 대비 테마 이름, 조건별 비식별 근거(evidence)를 적고 확인한 항목에만 true를 쓴다. 완료한 파일과 다른 OS의 패키지 영수증은 report 명령 뒤에 경로로 전달한다. 동일 후보의 실기 기록을 여러 개 제출하면 모두 통과해야 한다. 웹 통과로 실기 확인을 대신할 수 없다.
 
 technical은 세 운영체제, 두 호스트, 두 브라우저와 추가 검사, 실기 증거를 요구한다. 누락과 후보 불일치는 보류다. defaults는 기술 적합과 두 교차 실험을 모두 요구한다. 선택기 비용은 별도 비교하며 시간 기준에 합산하지 않는다. publication은 항상 별도 승인 전까지 보류한다. 미달이면 기존 기본값과 개별 선택 방식을 유지하고 이전 검증 커밋의 보관 후보로 돌아간다.

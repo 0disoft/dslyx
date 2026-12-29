@@ -69,7 +69,8 @@ export function template(candidate, count = 6) {
   );
   const { commit, version, integrity } = candidate;
   return {
-    format: 1,
+    format: 2,
+    assignments: count,
     commit,
     version,
     integrity,
@@ -186,7 +187,8 @@ function score(participants, key, methods) {
 
 export function assess(study, pack, receipts = []) {
   const { participants, ...meta } = study;
-  const { participants: expected, ...reference } = template(pack, participants.length);
+  const { participants: expected, ...reference } = template(pack, study.assignments);
+  assert.equal(participants.length, expected.length, "Participant rows added or removed");
   assert.deepEqual(meta, reference, "Candidate or protocol mismatch");
   const people = new Set();
   participants.forEach((p, i) => {
@@ -225,7 +227,7 @@ export function assess(study, pack, receipts = []) {
   ];
   const matching = receipts.filter(
     (r) =>
-      r.clean === true &&
+      r?.clean === true &&
       r.frozen === true &&
       ["version", "commit", "integrity", "size", "filename"].every((k) => r[k] === pack[k]),
   );
@@ -253,8 +255,10 @@ export function assess(study, pack, receipts = []) {
         ["normal", "slow"].every(scenario => r.cases.some(c => c?.example === example &&
           c.theme === theme && c.scenario === scenario && c.locale === "ko" && c.width === 661))));
   }));
-  const desktop = matching.some(kit => kit.mode === "desktop-kit" && kit.passed === true &&
-    matching.some(r => desktopPassed(r, kit.pluginSha256)));
+  const desktopRecords = matching.filter(r => r.mode === "windows-desktop");
+  const desktop = desktopRecords.length > 0 && desktopRecords.every(r =>
+    matching.some(kit => kit.mode === "desktop-kit" && kit.passed === true &&
+      desktopPassed(r, kit.pluginSha256)));
   if (!desktop) missingChecks.push("windows-desktop");
   const technical = missingChecks.length || missingOS.length || missingHosts.length ||
     matching.length !== receipts.length ? "hold" : "eligible";

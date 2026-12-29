@@ -10,7 +10,7 @@
 npm run bench:select -- fixtures/hosts/rc/node_modules/.bin/dsh ..
 ```
 
-두 번째 인수는 두 저장소의 상위 폴더다. 각 방식마다 새 임시 복제본에 고정 커밋을 체크아웃하고 해당 저장소의 설치 의존성을 복사한다. 원본 저장소와 실제 사용자 프로필에는 쓰지 않는다. 실행마다 `artifacts/release/1.32.0/select-*/cost.json`을 새로 만들며 전체 대조를 통과해야 `complete`가 true가 된다.
+두 번째 인수는 두 저장소의 상위 폴더다. 각 방식마다 새 임시 복제본에 고정 커밋을 체크아웃하고 해당 저장소의 설치 의존성을 복사한다. 원본 저장소와 실제 사용자 프로필에는 쓰지 않는다. 실행마다 `artifacts/release/<version>/select-*/cost.json`을 새로 만들며 전체 대조를 통과해야 `complete`가 true가 된다. 고정 후보로 evidence select-cost를 실행하면 commit과 integrity도 함께 기록한다.
 
 - CI Diet 0.55.1 · `7a3b57780f75f17e909c0667c81f72fb4d557f30` · TypeScript 5.9.3. 통화 선택기와 고정 모듈 로더를 사용한다. 테스트용 XTS와 가상 환산 상수는 복제본에서만 쓴다. 자동 통화의 한영 문구를 수정하고 한국어 소스와 영어 화면을 확인한다.
 - Natural Korean 1.72.0 · `35cbfaf05165e74d37558f9c622bac479fcb3000` · TypeScript 6.0.3, esbuild 0.28.2. 문체 프리셋에 brief를 추가해 기존 말투·길이·스타일 필드 조합으로 저장한다. 예시 화면은 기존 friendly 예시를 재사용한다. 한영 레이블을 변경하고 두 언어를 전환해 확인한다.
