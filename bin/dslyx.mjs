@@ -8,6 +8,7 @@ const usage =
   "Usage: dslyx check [directory] [--json] [--playground [--locale en]] | dslyx dev [entry.jsx|project-directory] [--port 5173]\n" +
   "  dslyx visual [directory] [--full | --case ID] [--out directory] [--json]\n" +
   "  dslyx update [directory] [--restore ID] [--write] [--json]\n" +
+  "  dslyx replay <case.json> [--json] | dslyx replay --fingerprint <definition.mjs> [--json]\n" +
   "  dslyx schema diff <old> <new> [--json]\n" +
   "  dslyx compat <directory> [--host executable] [--run --trust-build] [--timeout ms] [--json]\n" +
   "  dslyx generate [directory] [--write] [--rollback] [--json]\n" +
@@ -92,6 +93,38 @@ try {
       );
     }
     if (result.blocked) process.exitCode = 1;
+  } else if (args[0] === "replay") {
+    const { values, positionals } = parseArgs({
+      args: args.slice(1),
+      allowPositionals: true,
+      options: { json: { type: "boolean" }, fingerprint: { type: "string" } },
+    });
+    if (values.fingerprint !== undefined) {
+      if (!values.fingerprint || positionals.length) throw Error(usage);
+      const { definition } = await import("../src/replay-case.mjs");
+      const { fingerprint } = definition(values.fingerprint);
+      console.log(json ? JSON.stringify({ fingerprint }) : fingerprint);
+    } else {
+      if (positionals.length !== 1) throw Error(usage);
+      const { replay } = await import("../src/replay.mjs");
+      const report = await replay(positionals[0]);
+      if (json) console.log(JSON.stringify(report, null, 2));
+      else {
+        if ("step" in report)
+          console.log("Failed at step", report.step, report.action, report.reason);
+        else console.log("Passed", report.steps, "steps");
+        console.log(
+          report.state,
+          "revision",
+          report.revision,
+          "requests",
+          report.requests,
+          "operations",
+          report.operations,
+        );
+      }
+      if (report.status === "failed") process.exitCode = 1;
+    }
   } else if (args[0] === "schema" && args[1] === "diff") {
     const { positionals } = parseArgs({
       args: args.slice(2),

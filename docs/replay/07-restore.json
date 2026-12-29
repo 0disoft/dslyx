@@ -1,0 +1,50 @@
+{
+  "format": 1,
+  "definition": "definition.mjs",
+  "fingerprint": "8f6728c3f2e7dcf7e9670e7765661ee1778462e96989eaf80a2431eadf4658cf",
+  "surface": "settings",
+  "scenario": "normal",
+  "fixture": "inputs.json",
+  "steps": [
+    {
+      "action": "input",
+      "field": "limit",
+      "input": "local"
+    },
+    {
+      "action": "input",
+      "field": "enabled",
+      "input": "on"
+    },
+    {
+      "action": "apply"
+    },
+    {
+      "action": "restore",
+      "field": "limit"
+    },
+    {
+      "action": "expect",
+      "state": "draft",
+      "changes": 1
+    },
+    {
+      "action": "apply"
+    },
+    {
+      "action": "expect",
+      "field": "limit",
+      "value": "initial",
+      "explicit": false
+    },
+    {
+      "action": "expect",
+      "state": "ready",
+      "changes": 0,
+      "operations": 3,
+      "field": "enabled",
+      "value": "on",
+      "explicit": true
+    }
+  ]
+}

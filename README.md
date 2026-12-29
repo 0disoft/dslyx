@@ -8,7 +8,7 @@
 
 A toolkit in development for multilingual settings pages in DeepSeek Harness plugins.
 
-Version 1.10.0 is a private evaluation candidate. See the [changelog](CHANGELOG.md) and check the receipt for the exact archive and environment tested. No public license has been granted for the framework or generated files.
+Version 1.11.0 is a private evaluation candidate. See the [changelog](CHANGELOG.md) and check the receipt for the exact archive and environment tested. No public license has been granted for the framework or generated files.
 
 [API reference](docs/api.md) · [Agent examples](docs/agent-examples.md) · [Support matrix and recovery guide](docs/release.ko.md) · [License review](NOTICE.md)
 
@@ -20,7 +20,7 @@ In an empty project with the trusted archive and Node 26, run the following comm
 
 ```sh
 npm init -y
-npm install --save-dev --ignore-scripts ./dslyx-1.10.0.tgz
+npm install --save-dev --ignore-scripts ./dslyx-1.11.0.tgz
 npm exec --offline -- dslyx create dsh-demo --template settings
 npm exec --offline -- dslyx check dsh-demo
 cd dsh-demo
@@ -112,6 +112,10 @@ For your own trusted React component, run `npm run dev -- ./Preview.jsx --port 5
 ### Trace a save in the Playground
 
 Open **저장 진단** on a sample or persistent settings preview. Edit a field and apply it. Compare the requested and observed revisions with the editor state. A refused write can be a save error or a conflict. The panel retains the latest 500 events in memory. Export JSON before returning to **미리보기** or switching screens. [Reading a trace](docs/playground.ko.md#save-trace)
+
+## Replay a settings regression
+
+Run `node bin/dslyx.mjs replay docs/replay/08-move-edit.json --json` to add two rows, reorder them and edit the original row. Use `dslyx replay --fingerprint dslyx/definition.mjs` in your own settings project. Each run starts with a fresh editor and mock form. Supply synthetic inputs separately. [Case format and example](docs/replay.ko.md)
 
 ## Check a generated settings project
 

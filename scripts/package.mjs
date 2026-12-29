@@ -439,6 +439,11 @@ try {
     "consumer.mts",
   );
   console.log("Installed declaration consumer passed");
+  const replayFile = join(root, "node_modules/dslyx/docs/replay/08-move-edit.json");
+  const replay = JSON.parse(node(root, cli, "replay", replayFile, "--json"));
+  assert.equal(replay.status, "passed");
+  assert.deepEqual(replay.orders.rules, ["r2", "r1"]);
+  assert.equal(replay.operations, 5);
   for (const layout of ["settings", "custom", "list"]) {
     const dir = layout === "settings" ? plugin : join(root, "dsh-" + layout);
     node(root, cli, "create", dir, "--template", layout);

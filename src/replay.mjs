@@ -1,0 +1,204 @@
+import { isDeepStrictEqual } from "node:util";
+import { createEditor, hostForm } from "./settings.mjs";
+import { digest } from "./ownership.mjs";
+import { visibleCategories } from "./pages.mjs";
+import { expandRows } from "./row-ui.mjs";
+import { loadCase } from "./replay-case.mjs";
+import { scenarioForm, settingsBase } from "../playground/scenario.mjs";
+import { editorState } from "../playground/diagnostics.mjs";
+
+function requireStep(condition, code) {
+  if (!condition) throw new StepError(code);
+}
+class StepError extends Error {}
+
+export async function replay(file) {
+  const { categories, namespace, fingerprint, steps, scenario, inputs, timeout } = loadCase(file);
+  const groups = categories.filter((c) => c.repeat);
+  const fields = categories.filter((c) => !c.repeat).flatMap((c) => c.items);
+  const controller = new AbortController();
+  const raw = scenarioForm(scenario, settingsBase(categories), controller.signal);
+  const aliases = new Map(),
+    keys = new Map();
+  let requests = 0,
+    operations = 0,
+    selected;
+  const form = hostForm(namespace, {
+    ...raw,
+    mutate(ops, revision) {
+      controller.signal.throwIfAborted();
+      requests++;
+      operations += ops.length;
+      return raw.mutate(ops, revision);
+    },
+  });
+  const editor = createEditor({ form, fields, groups });
+  const peer = createEditor({ form, fields, groups });
+  const snapshot = editor.getSnapshot;
+  const target = (s, actor = editor) => actor.target(s.field, keys.get(s.row));
+  const order = (group) => editor.rows(group).map((row) => aliases.get(row.key));
+  const page = { id: "settings", label: "Settings" };
+  const labels = { t: (key) => key, getSnapshot: () => ({ locale: "en" }) };
+  function visible() {
+    const expanded = categories.map((c) => expandRows(c, editor, labels));
+    return visibleCategories({ ...page, categories: expanded }, snapshot().values);
+  }
+  function state() {
+    const view = snapshot();
+    return {
+      state: editorState(view),
+      revision: view.currentRevision,
+      changes: view.changes.length,
+      category: selected,
+      operations,
+      requests,
+    };
+  }
+  function final() {
+    const view = snapshot();
+    const data = [];
+    function capture(field, row) {
+      const ref = editor.target(field.id, row);
+      const id = editor.locate(ref);
+      data.push([field.id, aliases.get(row), editor.read(ref), view.overrides.includes(id)]);
+    }
+    for (const field of fields) capture(field);
+    const orders = Object.create(null);
+    for (const group of groups) {
+      orders[group.id] = order(group.id);
+      for (const { key } of editor.rows(group.id))
+        for (const field of group.items) capture(field, key);
+    }
+    const summary = { ...state(), orders };
+    return { ...summary, stateHash: digest(JSON.stringify({ summary, data })) };
+  }
+  function expect(s) {
+    const actual = state();
+    for (const key of Object.keys(actual))
+      if (s[key] !== undefined) requireStep(s[key] === actual[key], "expected-" + key);
+    if (s.review)
+      requireStep(
+        isDeepStrictEqual(s.review, snapshot().review?.map((item) => item.kind) ?? []),
+        "expected-review",
+      );
+    if (s.order) requireStep(isDeepStrictEqual(s.order, order(s.group)), "expected-order");
+    if (s.field) {
+      const ref = target(s);
+      if (s.value !== undefined)
+        requireStep(Object.is(editor.read(ref), inputs[s.value]), "expected-value");
+      if (s.explicit !== undefined)
+        requireStep(
+          snapshot().overrides.includes(editor.locate(ref)) === s.explicit,
+          "expected-ownership",
+        );
+    }
+  }
+  async function perform(s) {
+    const view = snapshot();
+    if (s.action === "expect") return expect(s);
+    if (s.action === "select") {
+      requireStep(
+        visible().some((c) => c.id === s.category),
+        "hidden-category",
+      );
+      selected = s.category;
+      return;
+    }
+    if (["input", "unset", "add", "move", "remove"].includes(s.action)) {
+      requireStep(view.writable && !view.conflict, "editing-blocked");
+      const category = visible().find((c) => c.id === selected);
+      requireStep(
+        category &&
+          (s.group
+            ? s.group === selected
+            : category.items.some((f) => f.id === editor.locate(target(s)))),
+        "inactive-target",
+      );
+    }
+    switch (s.action) {
+      case "input":
+        editor.set(target(s), inputs[s.input]);
+        break;
+      case "unset":
+        editor.unset(target(s));
+        break;
+      case "add": {
+        const key = editor.addRow(s.group, keys.get(s.before));
+        const alias = "r" + (aliases.size + 1);
+        aliases.set(key, alias);
+        keys.set(alias, key);
+        break;
+      }
+      case "move":
+        editor.moveRow(s.group, keys.get(s.row), keys.get(s.before));
+        break;
+      case "remove":
+        editor.removeRow(s.group, keys.get(s.row));
+        break;
+      case "cancel":
+        editor.discard();
+        break;
+      case "peer":
+        peer.set(target(s, peer), inputs[s.input]);
+        requireStep(
+          peer.getSnapshot().canSave && (await peer.save()) === "applied",
+          "peer-not-applied",
+        );
+        break;
+      case "apply":
+      case "retry": {
+        requireStep(view.canSave, "save-blocked");
+        if (s.action === "retry")
+          requireStep(view.failure?.code === "refused", "retry-without-refusal");
+        const outcome = await editor.save();
+        requireStep(outcome === (s.result ?? "applied"), "unexpected-save-result");
+        break;
+      }
+      case "restore":
+        requireStep(editor.stageRestore(view, editor.locate(target(s))), "restore-unavailable");
+        break;
+      case "resolve":
+        requireStep(
+          view.review &&
+            s.choices.length === view.review.length &&
+            editor.resolveReview(
+              view,
+              view.review.map((item, i) => ({ item, action: s.choices[i] })),
+            ),
+          "invalid-review",
+        );
+        break;
+      default:
+        throw new StepError("unknown-action");
+    }
+    const shown = visible();
+    if (!shown.some((c) => c.id === selected)) selected = shown[0]?.id;
+  }
+  const start = performance.now();
+  const timer = setTimeout(() => controller.abort(), timeout);
+  const report = { format: 1, fingerprint, surface: "settings", scenario };
+  try {
+    selected = visible()[0]?.id;
+    for (const [i, s] of steps.entries()) {
+      const expired = () => controller.signal.aborted || performance.now() - start >= timeout;
+      try {
+        requireStep(!expired(), "timeout");
+        await perform(s);
+        requireStep(!expired(), "timeout");
+      } catch (error) {
+        const reason = expired()
+          ? "timeout"
+          : error instanceof StepError
+            ? error.message
+            : "action-rejected";
+        return { ...report, status: "failed", step: i + 1, action: s.action, reason, ...state() };
+      }
+    }
+    return { ...report, status: "passed", steps: steps.length, ...final() };
+  } finally {
+    clearTimeout(timer);
+    controller.abort();
+    peer.dispose();
+    editor.dispose();
+  }
+}

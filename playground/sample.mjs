@@ -1,60 +1,12 @@
 import { monitorForm, subscribeDiagnostics } from "./diagnostics.mjs";
-import { put } from "../src/bindings.mjs";
+import { scenarioForm } from "./scenario.mjs";
 import { createPeak } from "./peak.mjs";
 import { createI18n } from "../src/i18n.mjs";
 import { createFlatEditor as createEditor } from "../src/settings.mjs";
 import { createFormUI } from "../src/form-ui.mjs";
 import { sampleCopy } from "./sample-copy.mjs";
 
-export function scenarioForm(scenario, base) {
-  const initial = {
-    status: "ready",
-    revision: 1,
-    base,
-    value: { ...base },
-    user: {},
-    writable: scenario !== "readonly",
-  };
-  let attempt = 0;
-  let current = initial;
-  const listeners = new Set();
-  function publish(next) {
-    current = next;
-    for (const listener of listeners) listener();
-  }
-  async function mutate(operations, revision) {
-    if (!current.writable || revision !== current.revision) return false;
-    attempt++;
-    if (scenario === "slow") await new Promise((resolve) => setTimeout(resolve, 1500));
-    if (revision !== current.revision || (attempt === 1 && scenario === "error")) return false;
-    const next = { ...current, revision: revision + 1 };
-    if (attempt === 1 && scenario === "conflict") {
-      publish(next);
-      return false;
-    }
-    next.user = structuredClone(next.user);
-    next.value = structuredClone(base);
-    for (const op of operations) put(next.user, op.path, op.value, op.op === "unset");
-    function overlay(target, user) {
-      for (const [key, value] of Object.entries(user)) {
-        if (value && typeof value === "object" && !Array.isArray(value))
-          overlay((target[key] ??= {}), value);
-        else target[key] = value;
-      }
-    }
-    overlay(next.value, next.user);
-    publish(next);
-    return true;
-  }
-  return {
-    getSnapshot: () => current,
-    mutate,
-    subscribe(fn) {
-      listeners.add(fn);
-      return () => listeners.delete(fn);
-    },
-  };
-}
+export { scenarioForm };
 
 function sampleSession(scenario) {
   const monitor = monitorForm(scenarioForm(scenario, { enabled: true }));

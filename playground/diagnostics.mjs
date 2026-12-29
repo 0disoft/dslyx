@@ -40,7 +40,7 @@ function safely(fn) {
     // Observers must never affect a write, notification or teardown.
   }
 }
-function editorState(view) {
+export function editorState(view) {
   if (view.status !== "ready") return "unavailable";
   if (!view.writable) return "readonly";
   if (view.pending) return "saving";

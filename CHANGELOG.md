@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.11.0 · Private evaluation
+
+- Replay versioned settings actions against a fresh editor and the Playground mock form. Check the definition fingerprint, local synthetic inputs and expectations before running.
+- Report the first failed step, operation counts and normalized row aliases. Include ten runnable regression cases.
+
 ## 1.10.0 · Private evaluation
 
 - Add opt-in Playground save diagnostics for the sample editor and generated persistent settings. Compare form requests, snapshots and outcomes with editor state transitions.

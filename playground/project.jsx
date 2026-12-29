@@ -1,12 +1,12 @@
 import { monitorForm, subscribeDiagnostics } from "./diagnostics.mjs";
 import { guard } from "./services.mjs";
-import { bindings, put } from "../src/bindings.mjs";
+
 import React from "react";
 import { common } from "../src/messages.mjs";
 import { languageOf, track } from "./lookups.mjs";
 import { categories, messages } from "project-definition";
 import { mount } from "project-settings";
-import { scenarioForm } from "./sample.mjs";
+import { scenarioForm, settingsBase } from "./scenario.mjs";
 
 function ObservedActions({ monitor, diagnostic, children }) {
   const editor = children?.props?.editor;
@@ -19,15 +19,7 @@ function ObservedActions({ monitor, diagnostic, children }) {
 
 // Run the real settings entry inside the sandbox. No host process or user profile is loaded.
 function connect(locale, scenario, stress) {
-  const base = {};
-  for (const { repeat } of categories)
-    if (repeat) {
-      base[repeat.rows] = {};
-      base[repeat.order] = [];
-    }
-  const fields = categories.filter((c) => !c.repeat).flatMap((c) => c.items);
-  bindings(fields);
-  for (const field of fields) put(base, field.binding.path, field.default);
+  const base = settingsBase(categories);
   const monitor = monitorForm(scenarioForm(scenario, base));
   const listeners = new Set();
   const cleanup = [];

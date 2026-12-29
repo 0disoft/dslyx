@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "definition": "definition.mjs",
+  "fingerprint": "8f6728c3f2e7dcf7e9670e7765661ee1778462e96989eaf80a2431eadf4658cf",
+  "surface": "settings",
+  "scenario": "conflict",
+  "fixture": "inputs.json",
+  "steps": [
+    {
+      "action": "input",
+      "field": "limit",
+      "input": "local"
+    },
+    {
+      "action": "apply",
+      "result": "refused"
+    },
+    {
+      "action": "expect",
+      "state": "conflict",
+      "revision": 2
+    },
+    {
+      "action": "resolve",
+      "choices": ["keep"]
+    },
+    {
+      "action": "apply"
+    },
+    {
+      "action": "expect",
+      "state": "ready",
+      "changes": 0,
+      "operations": 2,
+      "revision": 3,
+      "field": "limit",
+      "value": "local",
+      "explicit": true
+    }
+  ]
+}

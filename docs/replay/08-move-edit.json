@@ -1,0 +1,52 @@
+{
+  "format": 1,
+  "definition": "definition.mjs",
+  "fingerprint": "8f6728c3f2e7dcf7e9670e7765661ee1778462e96989eaf80a2431eadf4658cf",
+  "surface": "settings",
+  "scenario": "normal",
+  "fixture": "inputs.json",
+  "steps": [
+    {
+      "action": "select",
+      "category": "rules"
+    },
+    {
+      "action": "add",
+      "group": "rules"
+    },
+    {
+      "action": "add",
+      "group": "rules"
+    },
+    {
+      "action": "apply"
+    },
+    {
+      "action": "move",
+      "group": "rules",
+      "row": "r2",
+      "before": "r1"
+    },
+    {
+      "action": "input",
+      "row": "r1",
+      "field": "score",
+      "input": "score"
+    },
+    {
+      "action": "apply"
+    },
+    {
+      "action": "expect",
+      "state": "ready",
+      "changes": 0,
+      "operations": 5,
+      "group": "rules",
+      "order": ["r2", "r1"],
+      "field": "score",
+      "row": "r1",
+      "value": "score",
+      "explicit": true
+    }
+  ]
+}
