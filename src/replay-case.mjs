@@ -6,6 +6,7 @@ import { digest, isDigest } from "./ownership.mjs";
 import { safePath } from "./project-files.mjs";
 import { validate } from "./fields.mjs";
 import { validateCategories } from "./categories.mjs";
+import { replayStates } from "./editor-state.mjs";
 import { scenarios } from "../playground/state.mjs";
 
 function check(ok, message) {
@@ -85,7 +86,6 @@ const rules = {
   ],
 };
 const counts = ["revision", "changes", "operations", "requests"];
-const states = ["ready", "readonly", "draft", "failed", "conflict", "invalid", "uncertain"];
 
 function validateSteps(steps, categories, inputs) {
   const groups = new Map(categories.map((c) => [c.id, c]));
@@ -135,7 +135,7 @@ function validateSteps(steps, categories, inputs) {
               ),
             "Invalid expected conflict review",
           );
-        if (s.state !== undefined) check(states.includes(s.state), "Invalid editor state");
+        if (s.state !== undefined) check(replayStates.includes(s.state), "Invalid editor state");
         if (s.explicit !== undefined)
           check(typeof s.explicit === "boolean", "Expected explicit boolean");
         if (s.group !== undefined || s.order !== undefined) {

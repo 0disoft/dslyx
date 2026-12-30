@@ -297,3 +297,12 @@ test("replay follows the first visible category until a tab is explicitly chosen
   const report = await replay(file);
   assert.equal(report.status, "passed", JSON.stringify(report));
 });
+
+test("diagnostic-only editor states cannot be asserted as completed replay steps", (t) => {
+  const { file, spec, save } = copy(t);
+  for (const state of ["saving", "unavailable"]) {
+    spec.steps.at(-1).state = state;
+    save();
+    assert.throws(() => loadCase(file), /Invalid editor state/);
+  }
+});

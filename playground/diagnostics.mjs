@@ -1,25 +1,17 @@
+import { editorState, editorStates } from "../src/editor-state.mjs";
+
+export { editorState };
 export const limit = 500;
 const integer = (value) => (Number.isSafeInteger(value) && value >= 0 ? value : null);
 const operations = ["set", "unset"];
 const results = ["accepted", "refused", "unknown", "rejected", "exception"];
-const states = [
-  "ready",
-  "readonly",
-  "unavailable",
-  "draft",
-  "saving",
-  "conflict",
-  "uncertain",
-  "failed",
-  "invalid",
-];
 
 // The sandbox runs project code. Reconstruct every event at the shell boundary.
 export function cleanEvent(event) {
   if (!event || !integer(event.seq) || integer(event.ms) === null) return;
   const row = { seq: event.seq, ms: event.ms, kind: event.kind, observed: integer(event.observed) };
   if (event.kind === "snapshot") return row;
-  if (event.kind === "editor" && states.includes(event.state))
+  if (event.kind === "editor" && editorStates.includes(event.state))
     return { ...row, state: event.state };
   if (!integer(event.request)) return;
   const request = { ...row, request: event.request, requested: integer(event.requested) };
@@ -40,17 +32,6 @@ function safely(fn) {
     // Observers must never affect a write, notification or teardown.
   }
 }
-export function editorState(view) {
-  if (view.status !== "ready") return "unavailable";
-  if (!view.writable) return "readonly";
-  if (view.pending) return "saving";
-  if (view.uncertain) return "uncertain";
-  if (view.conflict) return "conflict";
-  if (view.failure) return "failed";
-  if (Object.keys(view.errors ?? {}).length) return "invalid";
-  return view.changes.length ? "draft" : "ready";
-}
-
 export function monitorForm(form, clock = () => performance.now()) {
   let current;
   function start(editor, send) {

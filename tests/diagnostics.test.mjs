@@ -192,3 +192,10 @@ test("the shell only retains the last 500 sanitized events", () => {
   ])
     assert.equal(appendEvent(rows, { seq: 502, ms: 0, request: 1, ...bad }), rows);
 });
+
+test("diagnostics preserve pending and unavailable states at the sandbox boundary", () => {
+  for (const state of ["saving", "unavailable"]) {
+    const event = { kind: "editor", state, seq: 1, ms: 0, observed: 1 };
+    assert.deepEqual(appendEvent([], event), [event]);
+  }
+});

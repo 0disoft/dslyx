@@ -6,7 +6,7 @@ import { visibleCategories } from "./pages.mjs";
 import { cellId } from "./rows.mjs";
 import { loadCase } from "./replay-case.mjs";
 import { scenarioForm, settingsBase } from "../playground/scenario.mjs";
-import { editorState } from "../playground/diagnostics.mjs";
+import { editorState } from "./editor-state.mjs";
 
 function requireStep(condition, code) {
   if (!condition) throw new StepError(code);
