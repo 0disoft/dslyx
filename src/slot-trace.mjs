@@ -1,6 +1,8 @@
 import ts from "typescript";
 import { location, walk, unwrap } from "./modules.mjs";
 
+export const slotTraceBudget = 1024;
+
 const callable = (n) =>
   n && (ts.isFunctionDeclaration(n) || ts.isFunctionExpression(n) || ts.isArrowFunction(n));
 const receiver = (node, key) =>
@@ -19,7 +21,7 @@ export function traceSlots(fn, graph, path, services, argsAtCall) {
     active = new Set(),
     changed = graph.writes(fn.getSourceFile());
   let uncertain = false,
-    budget = 1024;
+    budget = slotTraceBudget;
   function reject(node, reason = "indirect-registration") {
     uncertain = true;
     graph.report(node, reason);

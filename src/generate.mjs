@@ -6,6 +6,7 @@ import { stat, safePath, writeChanges } from "./project-files.mjs";
 import { digest, isDigest, version } from "./ownership.mjs";
 import { connectionGuide } from "./generate-guide.mjs";
 import { connectionChanges, receipt } from "./connection.mjs";
+import { slotTraceBudget } from "./slot-trace.mjs";
 import { wiring } from "./doctor.mjs";
 
 const names = new Map([
@@ -163,12 +164,15 @@ function discover(dir, existing, session) {
   return rows;
 }
 
+// Each registration traces the register helper, inject callback, options and spread.
+const registrationsPerGroup = Math.floor(slotTraceBudget / 4);
+
 function mountSource(rows) {
   const groups = [[]];
   let start = 0;
   rows.forEach(({ kind, slot, id, label, order, namespace }, i) => {
-    // Each call needs four trace steps. Keep a sidebar and its main in the same function.
-    if (i - start + (kind === "sidebar" ? 2 : 1) > 256) {
+    // Keep a sidebar and its main in the same function.
+    if (i - start + (kind === "sidebar" ? 2 : 1) > registrationsPerGroup) {
       groups.push([]);
       start = i;
     }

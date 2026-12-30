@@ -628,9 +628,20 @@ test("generated registrations stay traceable across the per-function analysis li
     "client.mjs",
     'import {mountSurfaces} from "./dslyx/surfaces.mjs";export const inject=["slots"];export function apply(ctx){mountSurfaces(ctx,React)}',
   );
-  for (let i = 0; i < 255; i++) put(dir, "surfaces/item" + i + "/composer.tsx", page());
+  for (let i = 0; i < 254; i++) put(dir, "surfaces/item" + i + "/composer.tsx", page());
   put(dir, "surfaces/tools/sidebar.tsx", page('id:"paired"'));
   put(dir, "surfaces/tools/main.tsx", view);
+  const full = generate(dir, write);
+  assert.equal(full.surfaces.length, 256);
+  assert.doesNotMatch(get(dir, "dslyx/surfaces.mjs"), /function mountGroup/);
+  const inspected = inspectProject(dir);
+  assert.deepEqual(
+    inspected.registrations.map((r) => [r.slot, r.id]),
+    full.surfaces.map((r) => [r.slot, r.id]),
+  );
+  assert.ok(!inspected.unresolved.some((r) => r.reason === "analysis-limit"));
+
+  put(dir, "surfaces/item254/composer.tsx", page());
   const plan = generate(dir, write);
   assert.equal(plan.surfaces.length, 257);
   const result = inspectProject(dir);
