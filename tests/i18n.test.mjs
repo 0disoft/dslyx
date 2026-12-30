@@ -69,6 +69,7 @@ test("product strings win in the active language and substitutions preserve miss
   store.setLanguage("ko");
   assert.equal(store.t("common.save"), "반영");
   assert.equal(store.t("common.cancel"), "취소");
+  assert.equal(store.t("greeting"), "Hi {name} {n}");
   assert.equal(store.t("greeting", { name: "$&" }), "Hi $& {n}");
   assert.equal(store.t("constructor"), "constructor");
   assert.throws(() => store.setLanguage("nope"), RangeError);

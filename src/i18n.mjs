@@ -156,10 +156,11 @@ export function createI18n({
     }
     update();
   }
-  function t(id, params = {}) {
+  function t(id, params = undefined) {
     for (const lang of [snapshot.locale, "en"]) {
       for (const dict of [messages[lang], common[lang]]) {
         if (dict && Object.hasOwn(dict, id) && typeof dict[id] === "string") {
+          if (params === undefined) return dict[id];
           return dict[id].replace(/\{(\w+)\}/g, (token, name) =>
             Object.hasOwn(params, name) ? String(params[name]) : token,
           );
