@@ -9,6 +9,7 @@ export function inspectProject(root, analysis = extract(root)) {
   const { entry, files, info } = wiring(root, graph);
   // A barrel can contain a broken chain even if its export has no call site yet.
   for (const source of sources.values()) {
+    if (source.fileName.endsWith(".json")) continue;
     for (const [key, ref] of graph.index(source).exports) if (ref.site) graph.exported(source, key);
   }
   const unresolved = [...graph.issues.values()];

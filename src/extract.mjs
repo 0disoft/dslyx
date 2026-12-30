@@ -58,8 +58,9 @@ export function extract(root, observe = undefined) {
   const graph = createGraph((path) => sources.get(path));
   for (const [file, source] of sources) {
     const json = file.endsWith(".json");
-    graph.index(source);
-    const resolve = graph.resolve;
+    // JSON.parse already ruled out declarations and references in locale files.
+    if (!json) graph.index(source);
+    const resolve = json ? (node) => node : graph.resolve;
     const literal = (node) => {
       const value = resolve(node);
       return value && ts.isStringLiteralLike(value) ? value.text : undefined;
