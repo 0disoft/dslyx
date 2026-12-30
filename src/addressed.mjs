@@ -108,6 +108,10 @@ export function bindForm(form, input, groups = []) {
     rows,
     locate,
     subscribe: (fn) => form.subscribe(fn),
+    syncRowState() {
+      const view = form.getSnapshot();
+      return rows?.sync(view) ? view : undefined;
+    },
     getSnapshot() {
       const view = form.getSnapshot();
       const valid = !rows || rows.sync(view);

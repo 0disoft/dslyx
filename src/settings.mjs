@@ -169,7 +169,7 @@ function makeEditor(form, fields, mode) {
   function changeRows(group, action, key, before) {
     if (!form.rows || disposed || !snapshot.writable || pending || snapshot.conflict)
       throw Error("Cannot change rows while unavailable, saving or in conflict");
-    const current = form.getSnapshot();
+    const current = form.syncRowState();
     if (!ready(current) || !current.writable || current.revision !== view.revision) {
       refresh();
       throw Error("Settings changed. Review the current row order.");

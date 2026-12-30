@@ -456,3 +456,27 @@ test("multi-group saves scan edits linearly and check membership in the owning g
     { op: "set", path: ["g0Rows", "A", "amount"], value: 30 },
   ]);
 });
+
+test("row moves project cells once and still reject silently invalidated orders", (t) => {
+  let reads = 0;
+  const value = {
+    byId: { A: { get amount() { reads++; return 14; } }, B: { amount: 18 } },
+    order: ["A", "B"],
+  };
+  const view = { status: "ready", revision: 1, writable: true, value, base, user: {} };
+  const editor = setup(hostForm("plugin", {
+    getSnapshot: () => view,
+    subscribe: () => () => {},
+    mutate: async () => assert.fail("row moves must stay local"),
+  }));
+  t.after(editor.dispose);
+  reads = 0;
+  editor.moveRow("rules", "A");
+  assert.equal(reads, 1);
+  assert.deepEqual(editor.rows("rules").map((row) => row.key), ["B", "A"]);
+  assert.equal(editor.read(editor.target("weight", "A")), 14);
+  value.order = ["A", "A"];
+  assert.throws(() => editor.moveRow("rules", "B"), /Settings changed/);
+  assert.equal(editor.getSnapshot().status, "invalid-rows");
+  assert.equal(editor.getSnapshot().canSave, false);
+});
