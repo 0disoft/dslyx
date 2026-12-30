@@ -1,4 +1,4 @@
-import { features, vendorPaths, runtimePath, schemaPath } from "./features.mjs";
+import { features, vendorPaths, runtimePath, schemaPath, featureEntry } from "./features.mjs";
 import { parseProjectJson } from "./check-file.mjs";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -41,7 +41,7 @@ async function planUpdate(dir, changes, replacements, generations) {
     if (
       !bytes &&
       !stat(safePath(dir, primary)) &&
-      !stat(safePath(dir, "dslyx/" + feature + ".mjs"))
+      !stat(safePath(dir, featureEntry(feature)))
     )
       continue;
     const persistent =

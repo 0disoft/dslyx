@@ -1,4 +1,4 @@
-import { layouts, runtimePath, schemaPath } from "./features.mjs";
+import { layouts, runtimePath, schemaPath, featureEntry } from "./features.mjs";
 import { lstatSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import ts from "typescript";
@@ -7,7 +7,7 @@ import { traceSlots } from "./slot-trace.mjs";
 import { digest, recordPath, validateRecord } from "./ownership.mjs";
 import { parseProjectJson, readOptionalFile } from "./check-file.mjs";
 
-const layoutFiles = new Set(layouts.map((name) => "dslyx/" + name + ".mjs"));
+const layoutFiles = new Set(layouts.map(featureEntry));
 const surfaceHost = readFileSync(new URL("./host.mjs", import.meta.url), "utf8");
 const plugin = "@deepseek-ai/dsh-client-ui-settings";
 const literal = (n) => (n && ts.isStringLiteralLike(n) ? n.text : undefined);
@@ -157,11 +157,7 @@ function inspect(ast, path, graph) {
         (fn === apply && ts.isIdentifier(n.expression) && graph.lookup(n.expression)?.site
           ? mounts.get(call)
           : undefined) ??
-        (origin &&
-        /^dslyx\/(settings|custom|list)\.mjs$/.test(origin) &&
-        helper.name?.text === "mount"
-          ? origin
-          : undefined);
+        (origin && layoutFiles.has(origin) && helper.name?.text === "mount" ? origin : undefined);
       if (call === ctx + ".slots.inject" && value(args[0]) === "settings.section")
         settingsInject = true;
       if (

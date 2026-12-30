@@ -1,4 +1,4 @@
-import { layouts, features, vendorPaths } from "./features.mjs";
+import { layouts, features, vendorPaths, featureEntry } from "./features.mjs";
 import { recordPath, record } from "./ownership.mjs";
 import { common } from "./messages.mjs";
 import { clientSource } from "../templates/client.mjs";
@@ -119,7 +119,7 @@ export async function featureFiles(feature, persistent) {
 `;
     return files;
   }
-  files["dslyx/" + feature + ".mjs"] = template(entry);
+  files[featureEntry(feature)] = template(entry);
   files["dslyx/" + feature + ".d.mts"] =
     `export function mount(ctx: unknown, React: unknown, id: string${persistent ? ", namespace?: string" : ""}): void;\n`;
   return files;

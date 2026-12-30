@@ -3,6 +3,7 @@ import ts from "typescript";
 import { projectFiles } from "./extract.mjs";
 import { readOptionalFile } from "./check-file.mjs";
 import { location, walk, unwrap, isSource } from "./modules.mjs";
+import { runtimePath } from "./features.mjs";
 import { owner } from "./ownership.mjs";
 
 // Identify source locations only. A literal tag does not establish reachability.
@@ -58,7 +59,7 @@ export function explainUpdate({ dir, version, changes, blocked }, generations) {
     if (owner(file) !== "vendor") continue;
     const { generatedBy, persistent } = generations.get(feature);
     const controls = [];
-    if (file === "dslyx/vendor/" + feature + ".mjs") {
+    if (file === runtimePath(feature)) {
       controls.push("LanguagePicker");
       if (persistent) controls.push("Field(select)");
     }

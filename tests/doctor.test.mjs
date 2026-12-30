@@ -191,6 +191,21 @@ async function generated(t, feature = "custom") {
   return { dir, path, metadata, data, entry: data.files[file], save, replace };
 }
 
+for (const feature of ["settings", "list", "custom"])
+  test("doctor follows a re-exported " + feature + " mount", async (t) => {
+    const { dir } = await generated(t, feature);
+    const client = join(dir, "client.mjs");
+    const path = "dslyx/" + feature + ".mjs";
+    const source = readFileSync(client, "utf8");
+    assert.ok(source.includes("./" + path));
+    writeFileSync(join(dir, "bridge.mjs"), `export { mount } from "./${path}";`);
+    writeFileSync(client, source.replace("./" + path, "./bridge.mjs"));
+    const report = doctor(dir);
+    assert.equal(report.status, "connected");
+    assert.deepEqual(report.settings, [{ id: "dsh-test", file: path }]);
+    assert.equal(report.storage, feature === "settings" ? "wired" : "demo");
+  });
+
 test("doctor recognizes both custom generations with the same version and leaves files intact", async (t) => {
   const { dir, data, save, replace } = await generated(t);
   data.generatedBy = "1.3.1";

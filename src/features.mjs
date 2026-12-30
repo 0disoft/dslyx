@@ -3,6 +3,7 @@ const addOnly = ["language", "check"];
 export const features = Object.freeze([...layouts, ...addOnly]);
 export const featureHelp = [...addOnly.toSorted(), ...layouts].join("|");
 
+export const featureEntry = (feature) => "dslyx/" + feature + ".mjs";
 export const runtimePath = (feature) => "dslyx/vendor/" + feature + ".mjs";
 export const schemaPath = "dslyx/vendor/schema.mjs";
 
