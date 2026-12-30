@@ -207,6 +207,7 @@ function runCheck(root, { locales, links, allowDynamic }, scan = extract) {
       }
       const expected = baseline && variables(baseline.message);
       const signature = expected?.join();
+      const signatures = links.size ? new Map() : undefined;
       if (!dictionaries.size) {
         for (const site of sites)
           report(
@@ -241,7 +242,13 @@ function runCheck(root, { locales, links, allowDynamic }, scan = extract) {
               "Add " + JSON.stringify(key) + ": " + JSON.stringify(baseline?.message ?? "…"),
             );
           }
-        } else if (entry !== baseline && variables(entry.message).join() !== signature) {
+        } else if (entry !== baseline) {
+          let actual = signatures?.get(entry);
+          if (actual === undefined) {
+            actual = variables(entry.message).join();
+            signatures?.set(entry, actual);
+          }
+          if (actual === signature) continue;
           report(
             entry,
             "error",
