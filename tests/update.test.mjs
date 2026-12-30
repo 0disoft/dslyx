@@ -431,3 +431,43 @@ test("restore validates vendor paths without loading the bundler", async (t) => 
   assert.equal(JSON.parse(result.stdout).written, 3);
   for (const [file, bytes] of before) if (bytes) assert.deepEqual(read(dir, file), bytes);
 });
+
+test("rollback preserves a changed backup instead of installing it as the original", async (t) => {
+  const dir = await earlier(t);
+  const metadata = read(dir, manifest);
+  const oldSchema = read(dir, schema);
+  const failure = Error("disk full");
+  const original = fs.writeFileSync;
+  let backup;
+  const stub = t.mock.method(fs, "writeFileSync", (fd, data, opts) => {
+    const root = join(dir, ".dslyx/backups");
+    if (typeof fd === "number" && fs.existsSync(root)) {
+      const prior = join(root, fs.readdirSync(root)[0], vendor);
+      if (fs.existsSync(prior)) {
+        backup = prior;
+        original(prior, "changed during update");
+        original(fd, data.slice(0, 7));
+        throw failure;
+      }
+    }
+    return original(fd, data, opts);
+  });
+  try {
+    syncBuiltinESMExports();
+    await assert.rejects(update(dir, { write: true }), (error) => {
+      assert.ok(error instanceof AggregateError);
+      assert.equal(error.cause, failure);
+      assert.match(error.message, /disk full.*Rollback incomplete/);
+      assert.ok(error.message.includes(join(dir, vendor)));
+      assert.ok(error.message.includes(backup));
+      return true;
+    });
+  } finally {
+    stub.mock.restore();
+    syncBuiltinESMExports();
+  }
+  assert.equal(fs.readFileSync(backup, "utf8"), "changed during update");
+  assert.equal(fs.existsSync(join(dir, vendor)), false);
+  assert.deepEqual(read(dir, manifest), metadata);
+  assert.deepEqual(read(dir, schema), oldSchema);
+});

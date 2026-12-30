@@ -55,6 +55,9 @@ export function writeChanges(dir, changes, files) {
         undo.push(() => {
           safePath(dir, file);
           if (stat(path)) throw Error("Preserved changed file: " + path + "; original: " + prior);
+          safePath(dir, backup);
+          if (!stat(prior)?.isFile() || digest(readFileSync(prior)) !== expected)
+            throw Error("Cannot restore " + path + " from missing or changed backup: " + prior);
           linkSync(prior, path);
           unlinkSync(prior);
         });
