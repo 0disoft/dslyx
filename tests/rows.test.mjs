@@ -480,3 +480,18 @@ test("row moves project cells once and still reject silently invalidated orders"
   assert.equal(editor.getSnapshot().status, "invalid-rows");
   assert.equal(editor.getSnapshot().canSave, false);
 });
+
+test("registered row targets expire on discard and external copies follow their current keys", (t) => {
+  const editor = setup(hostForm("plugin", scenarioForm("normal", base)));
+  t.after(editor.dispose);
+  const first = editor.target("weight", editor.addRow("rules"));
+  const second = editor.target("weight", editor.addRow("rules"));
+  const external = { ...first };
+  assert.equal(editor.locate(external), editor.locate(first));
+  external.row = second.row;
+  assert.equal(editor.locate(external), editor.locate(second));
+  assert.throws(() => editor.locate({ ...first, namespace: "other" }), /namespace/);
+  editor.discard();
+  assert.throws(() => editor.locate(first), /Unknown target/);
+  assert.throws(() => editor.locate(external), /Unknown target/);
+});

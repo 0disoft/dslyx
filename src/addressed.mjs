@@ -73,6 +73,7 @@ export function bindForm(form, input, groups = []) {
   const { byId } = bindings(fields);
   const targets = new Map();
   const ids = new Map();
+  const registered = new WeakMap();
   function register(field) {
     const {
       id,
@@ -84,7 +85,9 @@ export function bindForm(form, input, groups = []) {
     if (ids.has(ref) || targets.has(id)) throw Error("Duplicate row target: " + id);
     ids.set(ref, id);
     byId.set(id, field);
-    targets.set(id, Object.freeze({ namespace, key, ...(row === undefined ? {} : { row }) }));
+    const target = Object.freeze({ namespace, key, ...(row === undefined ? {} : { row }) });
+    targets.set(id, target);
+    registered.set(target, id);
   }
   for (const field of fields) register(field);
   if (groups.length && form.flatOnly) throw Error("Flat adapter cannot edit rows");
@@ -92,13 +95,14 @@ export function bindForm(form, input, groups = []) {
   const rows = groups.length
     ? rowBindings(groups, register, (id) => {
         ids.delete(identity(targets.get(id)));
+        registered.delete(targets.get(id));
         targets.delete(id);
         byId.delete(id);
       })
     : undefined;
   function locate(target) {
     if (target?.namespace !== namespace) throw Error("Expected target in namespace " + namespace);
-    const id = ids.get(identity(target));
+    const id = registered.get(target) ?? ids.get(identity(target));
     if (id === undefined) throw Error("Unknown target: " + identity(target));
     return id;
   }
