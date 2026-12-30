@@ -49,7 +49,10 @@ async function compare(page, spec, expected, cli) {
   const groups = spec.categories.filter(c => c.repeat);
   const keys = new Map();
   const aliases = new Map();
-  const fixed = fields.filter(s => !s.row).map(s => s.field);
+  const watched = new Set(fields.filter(s => !s.row).map(s => s.field));
+  const fixed = spec.categories.filter(c => !c.repeat).flatMap(c =>
+    c.items.filter(f => watched.has(f.id)).map(({ id, when }) => ({ id, when, category: c.id })),
+  );
   let step = 0, actual;
   const report = (code = undefined) => ({
     id: "replay", ok: !code, step,
@@ -156,7 +159,11 @@ async function compare(page, spec, expected, cli) {
         undefined, { timeout: remaining() });
       if (focus !== undefined)
         await frame.evaluate(() => new Promise(resolve => requestAnimationFrame(() => resolve(true))));
-      const cells = fixed.map(id => ({id, source: id, shown: undefined, alias: undefined}));
+      const cells = fixed.map(({ id, category, when }) => ({
+        id, source: id, alias: undefined,
+        shown: reference.category === category &&
+          (!when || (Object.hasOwn(reference.values, when) && !!reference.values[when])),
+      }));
       for (const group of groups) {
         for (const alias of reference.orders[group.id]) {
           for (const field of group.items) {
@@ -227,9 +234,7 @@ async function compare(page, spec, expected, cli) {
         if (referenceOverrides.has(source) !== screenOverrides.has(id))
           return report("mismatch-ownership");
         if (!Object.is(value, actual.values[id])) return report("mismatch-value");
-        if (shown === false && actual.displayed[index] !== null) return report("mismatch-control");
-        if (actual.displayed[index] === null && (shown || (s.field === id && s.action === "input")))
-          return report("mismatch-control");
+        if (shown !== (actual.displayed[index] !== null)) return report("mismatch-control");
         if (actual.displayed[index] !== null &&
             actual.displayed[index] !== (typeof value === "boolean" ? value : String(value ?? "")))
           return report("mismatch-control");

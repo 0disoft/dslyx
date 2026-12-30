@@ -78,6 +78,18 @@ document.addEventListener("click", e => {
     assert.equal(hidden.cases[0].step, 1);
     assert.equal(hidden.cases[0].issue.code, "mismatch-category");
     writeFileSync(entry, original + `
+const style = document.createElement("style");
+style.textContent = '.dslyx-row[id$="-item-5-limit"] { display: none !important }';
+document.head.append(style);`);
+    writeFileSync(file, JSON.stringify({
+      ...JSON.parse(priorCase),
+      steps: [advanced, { action: "expect", field: "limit", explicit: false, state: "ready", operations: 0 }],
+    }));
+    const missing = visual(1, "--replay", file);
+    assert.equal(missing.cases[0].step, 1);
+    assert.equal(missing.cases[0].issue.code, "mismatch-control");
+    writeFileSync(file, priorCase);
+    writeFileSync(entry, original + `
 document.addEventListener("input", e => {
   if (e.target.type === "number") queueMicrotask(() => { e.target.value = "99"; });
 });`);
