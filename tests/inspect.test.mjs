@@ -121,6 +121,27 @@ test("bound alias links calls and dictionary entries across named re-exports", (
   );
   assert.deepEqual(check(root).diagnostics, []);
 });
+test("check and inspect distinguish file metadata from UI keys and literal registered keys", (t) => {
+  const root = project(t, {
+    "locale/en.json": JSON.stringify({
+      meta: { title: "Plugin", description: "Description" },
+      ui: { menu: { title: "Open" } },
+    }),
+    "client.js": 'locale.register("menu", {en: {"ui.literal": "Text"}});' +
+      'const tr = locale.bind("menu"); tr("menu.title"); tr("meta.title"); tr("ui.literal");',
+  });
+  const { translations } = inspectProject(root);
+  assert.deepEqual(
+    translations.map((row) => [row.key, row.namespace, row.definitions.map((d) => d.file)]),
+    [
+      ["menu.title", "menu", ["locale/en.json"]],
+      ["meta.title", "menu", []],
+      ["ui.literal", "menu", ["client.js"]],
+    ],
+  );
+  assert.deepEqual(check(root).diagnostics.map((d) => [d.namespace, d.key]), [["menu", "meta.title"]]);
+});
+
 test("cross-file missing placeholders are reported at the referencing module", (t) => {
   const root = project(t, {
     "client.ts": 'import {tr} from "./locale.ts"; tr("title");',

@@ -1,5 +1,5 @@
 import { extract } from "./extract.mjs";
-import { namespaceContext } from "./check.mjs";
+import { namespaceContext, ambiguousNamespace, uiKey } from "./locale-resolution.mjs";
 import { wiring } from "./doctor.mjs";
 
 const position = ({ file, line, column }) => ({ file, line, column });
@@ -31,8 +31,8 @@ export function inspectProject(root, analysis = extract(root)) {
     if (!index.has(ns)) index.set(ns, new Map());
     const entries = index.get(ns);
     for (const item of r.entries) {
-      if (r.isFile && item.key.startsWith("meta.")) continue;
-      const key = r.isFile ? item.key.replace(/^ui\./, "") : item.key;
+      const key = uiKey(r, item);
+      if (key === undefined) continue;
       if (!entries.has(key)) entries.set(key, []);
       entries
         .get(key)
@@ -40,8 +40,7 @@ export function inspectProject(root, analysis = extract(root)) {
     }
   }
   const translations = calls.map((call) => {
-    const namespace =
-      call.dynamicNamespace || (!call.ns && namespaces.size > 1) ? null : (call.ns ?? defaultNs);
+    const namespace = ambiguousNamespace(call, namespaces) ? null : (call.ns ?? defaultNs);
     const definitions = index.get(namespace)?.get(call.key) ?? [];
     const reason =
       call.key === undefined

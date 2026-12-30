@@ -1,3 +1,4 @@
+import { namespaceContext, ambiguousNamespace, isMetadata, uiKey } from "./locale-resolution.mjs";
 import { parseProjectJson, readOptionalFile } from "./check-file.mjs";
 import { join } from "node:path";
 import { definePages } from "./pages.mjs";
@@ -37,18 +38,6 @@ function config(root) {
     }
   }
   return { locales, links, allowDynamic };
-}
-
-export function namespaceContext(records, calls) {
-  const namespaces = new Set(records.filter((r) => !r.isFile).map((r) => r.ns));
-  const boundNames = new Set(calls.map((call) => call.ns).filter(Boolean));
-  const defaultNs =
-    namespaces.size === 1
-      ? [...namespaces][0]
-      : !namespaces.size && boundNames.size === 1
-        ? [...boundNames][0]
-        : "default";
-  return { namespaces, defaultNs };
 }
 
 export function check(root) {
@@ -112,26 +101,23 @@ function runCheck(root, { locales, links, allowDynamic }, scan = extract) {
     }
   }
   const hasMetadata = records.some(
-    (r) => r.hasMeta || (r.isFile && r.entries.some((e) => e.key.startsWith("meta."))),
+    (r) => r.hasMeta || (r.isFile && r.entries.some(isMetadata)),
   );
   const unresolved = new Set(unknown.map((item) => item.ns).filter(Boolean));
   const hasFileUI = records.some(
-    (r) => r.isFile && (!r.hasMeta || r.hasUI || r.entries.some((e) => !e.key.startsWith("meta."))),
+    (r) => r.isFile && (!r.hasMeta || r.hasUI || r.entries.some((e) => !isMetadata(e))),
   );
   for (const record of records) {
     if (!record.isFile) {
       add(record.ns, record, record.entries);
       continue;
     }
-    if (hasMetadata)
-      add(
-        "@metadata",
-        record,
-        record.entries.filter((e) => e.key.startsWith("meta.")),
-      );
-    const ui = record.entries
-      .filter((e) => !e.key.startsWith("meta."))
-      .map((e) => ({ ...e, key: e.key.replace(/^ui\./, "") }));
+    if (hasMetadata) add("@metadata", record, record.entries.filter(isMetadata));
+    const ui = [];
+    for (const entry of record.entries) {
+      const key = uiKey(record, entry);
+      if (key !== undefined) ui.push({ ...entry, key });
+    }
     // Empty UI dictionaries still declare a locale when code registers other languages.
     const declaresUI = record.hasUI || (!record.hasMeta && !record.entries.length);
     if (ui.length || declaresUI || (hasFileUI && !namespaces.size && !unresolved.size))
@@ -166,7 +152,7 @@ function runCheck(root, { locales, links, allowDynamic }, scan = extract) {
         );
       continue;
     }
-    if (call.dynamicNamespace || (!call.ns && namespaces.size > 1)) {
+    if (ambiguousNamespace(call, namespaces)) {
       report(
         call,
         "warning",
