@@ -306,3 +306,23 @@ test("diagnostic-only editor states cannot be asserted as completed replay steps
     assert.throws(() => loadCase(file), /Invalid editor state/);
   }
 });
+
+test("adding after removal keeps surviving aliases and addresses the new row independently", async (t) => {
+  const { dir, file, spec, save } = copy(t, examples.indexOf("09-remove.json"));
+  const fixture = join(dir, spec.fixture);
+  const inputs = JSON.parse(readFileSync(fixture, "utf8"));
+  writeFileSync(fixture, JSON.stringify({ ...inputs, defaultScore: 1 }));
+  spec.steps.push(
+    { action: "add", group: "rules" },
+    { action: "input", field: "score", row: "r3", input: "score" },
+    { action: "apply" },
+    { action: "expect", group: "rules", order: ["r2", "r3"], state: "ready" },
+    { action: "expect", field: "score", row: "r3", value: "score", explicit: true },
+    { action: "expect", field: "score", row: "r2", value: "defaultScore", explicit: true },
+    { action: "expect", state: "ready", operations: 8, requests: 3 },
+  );
+  save();
+  const report = await replay(file);
+  assert.equal(report.status, "passed", JSON.stringify(report));
+  assert.deepEqual(report.orders.rules, ["r2", "r3"]);
+});

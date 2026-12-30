@@ -87,6 +87,21 @@ const rules = {
 };
 const counts = ["revision", "changes", "operations", "requests"];
 
+// Aliases follow add order across all groups and survive deletion for the whole replay.
+const nextRowAlias = (count) => "r" + (count + 1);
+
+export function createRowAliases() {
+  const keys = new Map();
+  const aliases = new Map();
+  function registerRow(key) {
+    const alias = nextRowAlias(aliases.size);
+    aliases.set(key, alias);
+    keys.set(alias, key);
+    return alias;
+  }
+  return { keys, aliases, registerRow };
+}
+
 function validateSteps(steps, categories, inputs) {
   const groups = new Map(categories.map((c) => [c.id, c]));
   const byId = new Map(
@@ -168,7 +183,7 @@ function validateSteps(steps, categories, inputs) {
         alias(s.row, s.group);
       }
       if (s.before !== undefined) alias(s.before, s.group);
-      if (s.action === "add") rows.set("r" + (rows.size + 1), s.group);
+      if (s.action === "add") rows.set(nextRowAlias(rows.size), s.group);
       if (s.result !== undefined)
         check(["applied", "refused"].includes(s.result), "Invalid save result");
       if (s.action === "resolve")

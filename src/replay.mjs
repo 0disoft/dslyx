@@ -4,7 +4,7 @@ import { createEditor, hostForm } from "./settings.mjs";
 import { digest } from "./ownership.mjs";
 import { visibleCategories } from "./pages.mjs";
 import { cellId } from "./rows.mjs";
-import { loadCase } from "./replay-case.mjs";
+import { createRowAliases, loadCase } from "./replay-case.mjs";
 import { scenarioForm, settingsBase } from "../playground/scenario.mjs";
 import { editorState } from "./editor-state.mjs";
 
@@ -23,8 +23,7 @@ export async function replayCase(spec, observe = undefined) {
   const fields = categories.filter((c) => !c.repeat).flatMap((c) => c.items);
   const controller = new AbortController();
   const raw = scenarioForm(scenario, settingsBase(categories), controller.signal);
-  const aliases = new Map(),
-    keys = new Map();
+  const { keys, aliases, registerRow } = createRowAliases();
   let requests = 0,
     operations = 0,
     preferred,
@@ -144,9 +143,7 @@ export async function replayCase(spec, observe = undefined) {
         break;
       case "add": {
         const key = editor.addRow(s.group, keys.get(s.before));
-        const alias = "r" + (aliases.size + 1);
-        aliases.set(key, alias);
-        keys.set(alias, key);
+        registerRow(key);
         break;
       }
       case "move":

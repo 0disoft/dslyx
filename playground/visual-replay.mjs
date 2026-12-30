@@ -1,6 +1,6 @@
 import { isVisible } from "../src/visibility.mjs";
 import { join } from "node:path";
-import { definition, loadCase } from "../src/replay-case.mjs";
+import { createRowAliases, definition, loadCase } from "../src/replay-case.mjs";
 import { replayCase } from "../src/replay.mjs";
 import { cellId, orderId } from "../src/rows.mjs";
 import { encode } from "./state.mjs";
@@ -48,8 +48,7 @@ function summary(view, fields, keys = view?.keys) {
 async function compare(page, spec, expected, cli) {
   const fields = [...new Map(spec.steps.filter(s => s.field).map(s => [JSON.stringify([s.field, s.row]), s])).values()];
   const groups = spec.categories.filter(c => c.repeat);
-  const keys = new Map();
-  const aliases = new Map();
+  const { keys, aliases, registerRow } = createRowAliases();
   const watched = new Set(fields.filter(s => !s.row).map(s => s.field));
   const fixed = spec.categories.filter(c => !c.repeat).flatMap(c =>
     c.items.filter(f => watched.has(f.id)).map(({ id, when }) => ({ id, when, category: c.id })),
@@ -114,10 +113,7 @@ async function compare(page, spec, expected, cli) {
         const added = (await tools.evaluateAll(nodes => nodes.map(n => n.dataset.rowKey)))
           .filter(k => !aliases.has(k));
         if (added.length !== 1) return report("mismatch-order");
-        const alias = "r" + (keys.size + 1);
-        keys.set(alias, added[0]);
-        aliases.set(added[0], alias);
-        focus = alias;
+        focus = registerRow(added[0]);
       } else if (s.action === "move" || s.action === "remove") {
         const group = panel.locator("[data-row-key][data-row-group=" + JSON.stringify(s.group) + "]:visible");
         const prior = (await group.evaluateAll(nodes => nodes.map(n => n.dataset.rowKey)))
