@@ -6,7 +6,18 @@ export function callbackState(initial, check) {
     check(next);
     if (next.revision <= view.revision) return false;
     view = next;
-    for (const listener of listeners) listener();
+    // The revision is committed. A retry cannot notify skipped subscribers.
+    const errors = [];
+    for (const listener of listeners) {
+      try {
+        listener();
+      } catch (error) {
+        errors.push(error);
+      }
+    }
+    if (errors.length === 1) throw errors[0];
+    if (errors.length)
+      throw new AggregateError(errors, "Form notification failed", { cause: errors[0] });
     return true;
   }
   return {

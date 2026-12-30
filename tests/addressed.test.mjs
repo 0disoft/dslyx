@@ -544,3 +544,40 @@ test("snapshot projection reads nested own values without copying each path", as
   assert.deepEqual(project({}, columns), {});
   assert.equal(copies, 0);
 });
+
+test("a failing editor cannot hide a read-only transition from another editor", (t) => {
+  const form = callbackForm("store", initial, assert.fail);
+  const first = make(form);
+  const second = make(form);
+  t.after(first.dispose);
+  t.after(second.dispose);
+  const failure = Error("subscriber failed");
+  const release = first.subscribe(() => { throw failure; });
+  const revisions = [];
+  second.subscribe(() => revisions.push(second.getSnapshot().currentRevision));
+  const next = { ...initial, revision: 2, writable: false, value: { ...base, "a.b": 42 } };
+  assert.throws(() => form.accept(next), (error) => error === failure);
+  assert.equal(form.getSnapshot(), next);
+  assert.equal(second.getSnapshot().writable, false);
+  assert.equal(second.read(second.target("dot")), 42);
+  assert.equal(form.accept(next), false);
+  assert.deepEqual(revisions, [2]);
+  release();
+  assert.equal(form.accept({ ...initial, revision: 3 }), true);
+  assert.deepEqual(revisions, [2, 3]);
+});
+
+test("flat callbacks report every listener error after delivering the revision", () => {
+  const form = flatCallbackForm(initial, assert.fail);
+  const failures = [Error("first"), Error("second")];
+  for (const failure of failures) form.subscribe(() => { throw failure; });
+  const revisions = [];
+  form.subscribe(() => revisions.push(form.getSnapshot().revision));
+  assert.throws(() => form.accept({ ...initial, revision: 2 }), (error) => {
+    assert.ok(error instanceof AggregateError);
+    assert.equal(error.cause, failures[0]);
+    assert.deepEqual(error.errors, failures);
+    return true;
+  });
+  assert.deepEqual(revisions, [2]);
+});
