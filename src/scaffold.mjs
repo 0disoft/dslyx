@@ -1,3 +1,4 @@
+import { settingsPlugin } from "./settings-injection.mjs";
 import { layouts, features, vendorPaths, featureEntry } from "./features.mjs";
 import { recordPath, record } from "./ownership.mjs";
 import { common } from "./messages.mjs";
@@ -28,7 +29,7 @@ function project(name, feature, persistent) {
       dsh: {
         manifestVersion: 1,
         bundle: { patch: "./cordis.patch.yml" },
-        client: { platform: "web", inject: ["@deepseek-ai/dsh-client-ui-settings"] },
+        client: { platform: "web", inject: [settingsPlugin] },
       },
       scripts: { build: "node build.mjs", typecheck: persistent ? "tsc -p tsconfig.json" : undefined },
       dependencies: persistent ? { "@deepseek-ai/schemastery": "3.20.2-alpha.3" } : undefined,

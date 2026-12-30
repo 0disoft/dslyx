@@ -17,6 +17,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import { doctor } from "../src/doctor.mjs";
 import { compat, analyze } from "../src/compat.mjs";
 const cli = resolve("bin/dslyx.mjs");
 function project(t) {
@@ -188,6 +189,23 @@ if (process.platform !== "win32")
         assert.deepEqual(readdirSync(root).sort(), ["host", "seen", "target"]);
       },
     );
+
+test("doctor and compat require an exact settings plugin entry in an array", (t) => {
+  const { dir } = project(t);
+  const manifest = join(dir, "package.json");
+  const pkg = JSON.parse(readFileSync(manifest));
+  const plugin = "@deepseek-ai/dsh-client-ui-settings";
+  for (const [inject, injected] of [
+    [plugin, false],
+    [[plugin + "-extra"], false],
+    [["other", plugin], true],
+  ]) {
+    pkg.dsh.client.inject = inject;
+    writeFileSync(manifest, JSON.stringify(pkg));
+    assert.deepEqual(doctor(dir).manifest, { required: plugin, injected });
+    assert.deepEqual(analyze(dir).issues, injected ? [] : [{ code: "missing-service", service: plugin }]);
+  }
+});
 
 test("direct locale calls require injection and missing settings owner is reported", (t) => {
   const { dir, entry, src } = project(t);

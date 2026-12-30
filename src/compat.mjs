@@ -1,3 +1,4 @@
+import { settingsPlugin, hasSettingsPlugin } from "./settings-injection.mjs";
 import { fork } from "node:child_process";
 import { readFileSync, realpathSync } from "node:fs";
 import { resolve, join, dirname } from "node:path";
@@ -47,12 +48,8 @@ export function analyze(dir) {
   if (declared)
     for (const service of required)
       if (!declared.includes(service)) issues.push({ code: "missing-service", service });
-  if (
-    rows.some((r) => r.slot === "settings.section") &&
-    (!Array.isArray(pkg.dsh?.client?.inject) ||
-      !pkg.dsh.client.inject.includes("@deepseek-ai/dsh-client-ui-settings"))
-  )
-    issues.push({ code: "missing-service", service: "@deepseek-ai/dsh-client-ui-settings" });
+  if (rows.some((r) => r.slot === "settings.section") && !hasSettingsPlugin(pkg))
+    issues.push({ code: "missing-service", service: settingsPlugin });
   let artifact = null,
     buildIssue = null;
   try {

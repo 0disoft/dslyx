@@ -1,3 +1,4 @@
+import { settingsPlugin, hasSettingsPlugin, requiresSettingsPlugin } from "./settings-injection.mjs";
 import { parseProjectJson } from "./check-file.mjs";
 import { readFileSync, readdirSync, mkdtempSync, unlinkSync, rmdirSync } from "node:fs";
 import { resolve, join, basename } from "node:path";
@@ -345,10 +346,7 @@ export function generate(
     return { file, status, expected };
   });
   const blocked = changes.some((c) => c.status === "conflict");
-  const inject = pkg?.dsh?.client?.inject;
-  const needsSettings =
-    surfaces.some((row) => row.kind === "settings") &&
-    !(Array.isArray(inject) && inject.includes("@deepseek-ai/dsh-client-ui-settings"));
+  const needsSettings = requiresSettingsPlugin(surfaces) && !hasSettingsPlugin(pkg);
   if (connect) {
     const created = changes.every((c) => c.status === "create");
     const ready = !!saved || created || changes.every((c) => c.status === "unchanged");
@@ -362,7 +360,7 @@ export function generate(
       const reason = rollback
         ? "No removable connection."
         : saved && needsSettings
-          ? "Settings now require @deepseek-ai/dsh-client-ui-settings in dsh.client.inject. Review --connect --rollback, then reconnect with the settings file present."
+          ? `Settings now require ${settingsPlugin} in dsh.client.inject. Review --connect --rollback, then reconnect with the settings file present.`
           : "Manual review required. Check the build, slots, entry and generated outputs.";
       return {
         dir,
@@ -419,6 +417,6 @@ export function generate(
   const written = write && !blocked ? pending.length : 0;
   if (written) commit(dir, pending, files);
   if (needsSettings)
-    next.push("Append @deepseek-ai/dsh-client-ui-settings to package.json dsh.client.inject.");
+    next.push(`Append ${settingsPlugin} to package.json dsh.client.inject.`);
   return { dir, entry, surfaces, changes, blocked, written, next };
 }

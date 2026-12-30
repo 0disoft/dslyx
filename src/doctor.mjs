@@ -1,3 +1,4 @@
+import { settingsPlugin, hasSettingsPlugin } from "./settings-injection.mjs";
 import { layouts, runtimePath, schemaPath, featureEntry } from "./features.mjs";
 import { lstatSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
@@ -9,7 +10,6 @@ import { parseProjectJson, readOptionalFile } from "./check-file.mjs";
 
 const layoutFiles = new Set(layouts.map(featureEntry));
 const surfaceHost = readFileSync(new URL("./host.mjs", import.meta.url), "utf8");
-const plugin = "@deepseek-ai/dsh-client-ui-settings";
 const literal = (n) => (n && ts.isStringLiteralLike(n) ? n.text : undefined);
 const prop = (obj, key) => obj?.properties?.find((p) => p.name?.text === key);
 const exported = (n) => n.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
@@ -524,8 +524,7 @@ export function doctor(dir) {
     ...(persistent || forms.length ? ["configForms"] : []),
   ];
   const missing = required.filter((s) => !services?.includes(s));
-  const manifest = pkg.dsh?.client?.inject;
-  const injected = Array.isArray(manifest) && manifest.includes(plugin);
+  const injected = hasSettingsPlugin(pkg);
   let unknown =
     !pkg.name ||
     (config !== undefined && !kit) ||
@@ -562,7 +561,7 @@ export function doctor(dir) {
       issue(
         "missing-inject",
         "package.json",
-        "Append " + plugin + " to package.json dsh.client.inject.",
+        "Append " + settingsPlugin + " to package.json dsh.client.inject.",
       );
   }
   if (mount) {
@@ -664,7 +663,7 @@ export function doctor(dir) {
     status,
     services,
     required,
-    manifest: { required: plugin, injected },
+    manifest: { required: settingsPlugin, injected },
     settings,
     sidebar,
     forms,

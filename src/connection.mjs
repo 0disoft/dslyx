@@ -1,3 +1,4 @@
+import { settingsPlugin, requiresSettingsPlugin } from "./settings-injection.mjs";
 import { parseModule } from "./modules.mjs";
 import { parseProjectJson } from "./check-file.mjs";
 import ts from "typescript";
@@ -6,7 +7,6 @@ import { digest, isDigest } from "./ownership.mjs";
 
 export const receipt = ".dslyx/connection.json";
 const manifest = "package.json";
-const settings = "@deepseek-ai/dsh-client-ui-settings";
 
 // Only accept builds that already bundle the selected client and its imports.
 function buildSource({ pkg, read, entry, kit, config }) {
@@ -116,16 +116,16 @@ function manifestEdits(text, needsSettings) {
       throw Error("Review the explicit dslyx.surfaces opt-out in package.json.");
   }
   if (needsSettings) {
-    const dsh = member(root, "dsh", { client: { inject: [settings] } });
-    const client = dsh && member(dsh, "client", { inject: [settings] });
-    const inject = client && member(client, "inject", [settings]);
+    const dsh = member(root, "dsh", { client: { inject: [settingsPlugin] } });
+    const client = dsh && member(dsh, "client", { inject: [settingsPlugin] });
+    const inject = client && member(client, "inject", [settingsPlugin]);
     if (inject) {
       if (!ts.isArrayLiteralExpression(inject) || !inject.elements.every(ts.isStringLiteral))
         throw Error("Expected a string array for dsh.client.inject.");
-      if (!inject.elements.some((e) => ts.isStringLiteral(e) && e.text === settings))
+      if (!inject.elements.some((e) => ts.isStringLiteral(e) && e.text === settingsPlugin))
         edits.push({
           at: inject.elements.at(-1)?.end ?? inject.getStart() + 1,
-          text: (inject.elements.length ? ", " : "") + JSON.stringify(settings),
+          text: (inject.elements.length ? ", " : "") + JSON.stringify(settingsPlugin),
         });
     }
   }
@@ -219,10 +219,7 @@ export function connectionChanges(project, site, surfaces, saved, rollback, crea
     const originalManifest = read(manifest);
     const edits = [
       clientEdits(site),
-      manifestEdits(
-        originalManifest,
-        surfaces.some((s) => s.kind === "settings"),
-      ),
+      manifestEdits(originalManifest, requiresSettingsPlugin(surfaces)),
     ];
     data = {
       format: 1,
