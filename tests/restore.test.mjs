@@ -365,3 +365,49 @@ test("local edits keep checked text restorable but a masked peer value retires i
   assert.deepEqual(items(editor), []);
   assert.equal(stage(editor, "note"), false);
 });
+
+for (const omitted of ["set", "unset"]) {
+  test("a partial acknowledgement cannot confirm a mixed batch missing " + omitted, async (t) => {
+    const raw = scenarioForm("normal", initial);
+    // Both operations change ownership without changing either displayed value.
+    assert.equal(await raw.mutate([{ op: "set", path: ["b"], value: 10 }], 1), true);
+    const calls = [];
+    const form = hostForm("demo", {
+      ...raw,
+      mutate(ops, revision) {
+        calls.push({ ops, revision });
+        return raw.mutate(calls.length === 1 ? ops.filter(op => op.op !== omitted) : ops, revision);
+      },
+    });
+    const editor = createEditor({ form, fields });
+    t.after(editor.dispose);
+    editor.set(editor.target("a"), 10);
+    editor.unset(editor.target("b"));
+    assert.equal(await editor.save(), "unknown");
+    const review = editor.getSnapshot();
+    assert.deepEqual(raw.getSnapshot().user, omitted === "set" ? {} : { a: 10, b: 10 });
+    assert.deepEqual(review.changes.map(c => [c.id, c.inherit]), [["a", false], ["b", true]]);
+    assert.equal(review.uncertain, true);
+    assert.equal(review.conflict, true);
+    assert.equal(review.canSave, false);
+    assert.deepEqual(review.restores, []);
+    assert.equal(await editor.save(), "unknown");
+    assert.equal(calls.length, 1);
+
+    const missing = omitted === "set" ? "a" : "b";
+    assert.equal(editor.resolveReview(review, review.review.map(item => ({
+      item, action: item.id === missing ? "keep" : "discard",
+    }))), true);
+    assert.equal(calls.length, 1);
+    await save(editor);
+    const set = { op: "set", path: ["a"], value: 10 };
+    const unset = { op: "unset", path: ["b"] };
+    assert.deepEqual(calls, [
+      { revision: 2, ops: [set, unset] },
+      { revision: 3, ops: [omitted === "set" ? set : unset] },
+    ]);
+    assert.deepEqual(raw.getSnapshot().user, { a: 10 });
+    assert.deepEqual(editor.getSnapshot().changes, []);
+    assert.deepEqual(items(editor), [{ id: missing, changed: false }]);
+  });
+}
