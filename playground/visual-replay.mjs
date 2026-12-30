@@ -66,10 +66,11 @@ async function compare(page, spec, expected, cli) {
     await frame.waitForFunction(() => typeof window.__dslyxReplay === "function");
     const panel = frame.locator(".dslyx-page");
     // User IDs may themselves end in a generated tab, panel or row suffix.
-    const prefix = await panel.evaluate(root => {
+    const readPrefix = () => panel.evaluate(root => {
       const section = [...root.children].find(el => el.id.includes("-panel-"));
       return section?.id.split("-panel-")[0] ?? "";
     });
+    let prefix = await readPrefix();
     const buttons = panel.locator(".dslyx-actions > button");
     const deadline = performance.now() + spec.timeout;
     const remaining = () => {
@@ -159,6 +160,8 @@ async function compare(page, spec, expected, cli) {
         undefined, { timeout: remaining() });
       if (focus !== undefined)
         await frame.evaluate(() => new Promise(resolve => requestAnimationFrame(() => resolve(true))));
+      // A peer can reveal the first panel after the page has mounted.
+      if (!prefix && reference.category !== undefined) prefix = await readPrefix();
       const cells = fixed.map(({ id, category, when }) => ({
         id, source: id, alias: undefined,
         shown: reference.category === category &&

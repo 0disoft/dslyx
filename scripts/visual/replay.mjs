@@ -58,6 +58,26 @@ export function checkReplay(dir, fingerprint, visual) {
     assert.equal(result.step, 4);
     assert.deepEqual(result.screen, { requests: 1, operations: 1, explicit: [true] });
     assert.deepEqual(result.screen, result.cli);
+
+    writeFileSync(definition, source
+      .replace('id: "general"', 'id: "general", when: { key: "enabled" }')
+      .replace('id: "advanced"', 'id: "advanced", when: { key: "enabled" }'));
+    const conditional = readDefinition(definition).fingerprint;
+    assert.notEqual(conditional, fingerprint);
+    writeFileSync(file, JSON.stringify({
+      ...spec, fingerprint: conditional,
+      steps: [
+        { action: "expect", state: "ready", operations: 0 },
+        { action: "peer", field: "enabled", input: "on" },
+        advanced, input("limit", "n"), save,
+        { action: "expect", category: "advanced", field: "limit", value: "n",
+          explicit: true, state: "ready", operations: 2 },
+      ],
+    }));
+    const [revealed] = visual(0, "--replay", file).cases;
+    assert.equal(revealed.step, 6);
+    assert.deepEqual(revealed.screen, { requests: 2, operations: 2, explicit: [true, true] });
+    assert.deepEqual(revealed.screen, revealed.cli);
   } finally {
     writeFileSync(definition, source);
     writeFileSync(file, priorCase);
