@@ -1,3 +1,4 @@
+import { isVisible } from "./visibility.mjs";
 import { visibleCategories } from "./pages.mjs";
 import { orderId, canIssueRowKey } from "./rows.mjs";
 
@@ -59,8 +60,7 @@ export function rowProjection(editor, store) {
         entry = { rows, full, conditions: [full, ...full.items].filter((item) => item.when) };
         groups.set(group, entry);
       }
-      const show = (item) =>
-        Object.hasOwn(view.values, item.when) && Boolean(view.values[item.when]);
+      const show = (item) => isVisible(item.when, view.values);
       if (!entry.flags || entry.conditions.some((item, i) => show(item) !== entry.flags[i])) {
         entry.flags = entry.conditions.map(show);
         entry.visible = visibleCategories({ ...page, categories: [entry.full] }, view.values)[0];

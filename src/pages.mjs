@@ -1,3 +1,5 @@
+import { isVisible } from "./visibility.mjs";
+
 // The same data contract runs in the prebuild check and before any slot registration.
 export function definePages(pages) {
   function validate(list, path, ids = new Set()) {
@@ -26,8 +28,7 @@ export function definePages(pages) {
 }
 
 export function visibleCategories(page, flags = {}) {
-  const visible = (entry) =>
-    !entry.when || (Object.hasOwn(flags, entry.when) && Boolean(flags[entry.when]));
+  const visible = (entry) => isVisible(entry.when, flags);
   return page.categories
     .filter(visible)
     .map((category) => ({

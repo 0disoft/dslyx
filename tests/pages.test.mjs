@@ -62,6 +62,8 @@ test("search and tabs share visibility, ordering and localization without mutati
   assert.deepEqual(search("ＰＥＲＳＩＳＴ"), ["persist"]);
   assert.deepEqual(search(" "), []);
   assert.deepEqual(search("internal"), []);
+  assert.deepEqual(search("internal", Object.create({ debug: true })), []);
+  assert.deepEqual(search("internal", { debug: false }), []);
   assert.deepEqual(search("internal", { debug: true }), ["internal"]);
   assert.deepEqual(page, pages[0]);
   page.categories[0].when = "allowed";

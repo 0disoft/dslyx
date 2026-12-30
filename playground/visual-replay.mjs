@@ -1,3 +1,4 @@
+import { isVisible } from "../src/visibility.mjs";
 import { join } from "node:path";
 import { definition, loadCase } from "../src/replay-case.mjs";
 import { replayCase } from "../src/replay.mjs";
@@ -166,15 +167,15 @@ async function compare(page, spec, expected, cli) {
       if (!prefix && reference.category !== undefined) prefix = await readPrefix();
       const cells = fixed.map(({ id, category, when }) => ({
         id, source: id, alias: undefined,
-        shown: reference.category === category &&
-          (!when || (Object.hasOwn(reference.values, when) && !!reference.values[when])),
+        shown: reference.category === category && isVisible(when, reference.values),
       }));
       for (const group of groups) {
         for (const alias of reference.orders[group.id]) {
           for (const field of group.items) {
-            const source = cellId(field.id, reference.keys.get(alias));
-            const shown = reference.category === group.id &&
-              (!field.when || !!reference.values[cellId(field.when, reference.keys.get(alias))]);
+            const key = reference.keys.get(alias);
+            const source = cellId(field.id, key);
+            const when = field.when && cellId(field.when, key);
+            const shown = reference.category === group.id && isVisible(when, reference.values);
             cells.push({id: cellId(field.id, keys.get(alias)), source, shown, alias});
           }
         }

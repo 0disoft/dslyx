@@ -1,3 +1,4 @@
+import { isVisible } from "./visibility.mjs";
 import { isDeepStrictEqual } from "node:util";
 import { createEditor, hostForm } from "./settings.mjs";
 import { digest } from "./ownership.mjs";
@@ -128,11 +129,7 @@ export async function replayCase(spec, observe = undefined) {
           const key = keys.get(s.row);
           const field = group.items.find((item) => item.id === s.field);
           requireStep(field && editor.rows(group.id).some((row) => row.key === key), "inactive-target");
-          if (field.when) {
-            const cell = { ...field, id, when: cellId(field.when, key) };
-            const scoped = { ...page, categories: [{ ...group, items: [cell] }] };
-            requireStep(visibleCategories(scoped, view.values).length, "inactive-target");
-          }
+          if (field.when) requireStep(isVisible(cellId(field.when, key), view.values), "inactive-target");
         } else {
           requireStep(category.items.some((f) => f.id === id), "inactive-target");
         }
