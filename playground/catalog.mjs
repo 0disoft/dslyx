@@ -1,6 +1,7 @@
 import { readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import ts from "typescript";
+import { parseProjectJson } from "../src/check-file.mjs";
 
 const labels = {
   settings: "설정",
@@ -25,7 +26,7 @@ function generated(file) {
     .filter(ts.isVariableStatement)
     .flatMap((s) => s.declarationList.declarations)
     .find((d) => d.name.getText() === "surfaces");
-  const items = JSON.parse(decl?.initializer?.getText() ?? "null");
+  const items = parseProjectJson(decl?.initializer?.getText() ?? "null", paths.generated);
   if (!Array.isArray(items)) throw Error("Missing surface list. Run dslyx generate --write.");
   return items
     .filter((r) => r.kind !== "main")
@@ -50,7 +51,7 @@ function generated(file) {
 export function catalog(project) {
   const files = Object.fromEntries(Object.entries(paths).map(([k, p]) => [k, resolve(project, p)]));
   const has = (k) => statSync(files[k], { throwIfNoEntry: false })?.isFile();
-  const meta = JSON.parse(readFileSync(resolve(project, "package.json"), "utf8"));
+  const meta = parseProjectJson(readFileSync(resolve(project, "package.json"), "utf8"), "package.json");
   const persistent = has("settings") && has("definition");
   const rows = [];
   for (const kind of ["settings", "kit", "list", "custom"]) {

@@ -287,3 +287,28 @@ test("the first watched build exposes syntax errors and recovers after a fix", a
   assert.equal(fixed.revision, 1);
   assert.match(await (await fetch(server.url + "preview.js")).text(), /Recovered/);
 });
+
+test("dev catalog errors identify malformed files without echoing their contents", async (t) => {
+  const { spawnSync } = await import("node:child_process");
+  const { mkdirSync, mkdtempSync, writeFileSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const root = mkdtempSync(join(tmpdir(), "dslyx-catalog-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  function checkError(file) {
+    const result = spawnSync(process.execPath, ["bin/dslyx.mjs", "dev", root, "--port", "0"], {
+      encoding: "utf8", timeout: 10000,
+    });
+    assert.equal(result.status, 2);
+    assert.ok(result.stderr.includes(file + ":"));
+    assert.match(result.stderr, /Invalid JSON/);
+    assert.doesNotMatch(result.stdout + result.stderr, /PRIVATE/);
+  }
+  const manifest = join(root, "package.json");
+  writeFileSync(manifest, '{"name":"demo","private":PRIVATE_MARKER}');
+  checkError("package.json");
+  writeFileSync(manifest, '{"name":"demo","dslyx":{"surfaces":true}}');
+  mkdirSync(join(root, "dslyx"));
+  writeFileSync(join(root, "dslyx/surfaces.mjs"), 'export const surfaces = [{"label":PRIVATE_MARKER}];');
+  checkError("dslyx/surfaces.mjs");
+});
