@@ -90,13 +90,12 @@ function makeEditor(form, fields, mode) {
         const issue = validate(schema.get(id), value);
         if (issue) errors[id] = issue;
       }
-      changes.push({
-        id,
-        ...(addressed ? { target: form.targets.get(id), ...baseline.get(id) } : {}),
-        before: view.value?.[id],
-        after: value,
-        inherit: op.op === "unset",
-      });
+      const before = view.value?.[id];
+      const inherit = op.op === "unset";
+      if (addressed) {
+        const { initial, overridden } = baseline.get(id);
+        changes.push({ id, target: form.targets.get(id), initial, overridden, before, after: value, inherit });
+      } else changes.push({ id, before, after: value, inherit });
     }
     const conflict =
       draft.size > 0 && ready(view) && (uncertain || revision !== view.revision) && !pending;
