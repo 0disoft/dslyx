@@ -244,6 +244,24 @@ export const messages = { en: {} };`);
     const [groups] = visual(0, "--replay", path).cases;
     assert.equal(groups.step, multi.steps.length);
     assert.deepEqual(groups.screen, groups.cli);
+
+    // With no visible cells, focus must fall back to Add, not the next row's toolbar.
+    const hidden = {
+      id: "flag", label: "Flag", type: "toggle", default: false,
+      binding: { key: "flag", path: ["flag"] }, when: { key: "flag" },
+    };
+    writeFileSync(definition, `export const categories = ${JSON.stringify([{ ...categories[0], items: [hidden] }])};
+export const messages = { en: {} };`);
+    multi.fingerprint = readDefinition(definition).fingerprint;
+    multi.steps = [
+      { action: "add", group: "a" }, { action: "add", group: "a" },
+      { action: "move", group: "a", row: "r2", before: "r1" },
+      { action: "expect", group: "a", order: ["r2", "r1"], state: "draft", operations: 0 },
+    ];
+    writeFileSync(path, JSON.stringify(multi));
+    const [emptyRow] = visual(0, "--replay", path).cases;
+    assert.equal(emptyRow.step, multi.steps.length);
+    assert.deepEqual(emptyRow.screen, emptyRow.cli);
   } finally {
     writeFileSync(definition, original);
     writeFileSync(entry, settings);

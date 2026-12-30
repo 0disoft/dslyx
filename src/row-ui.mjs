@@ -73,9 +73,10 @@ export function rowTools(React, editor, store, { item, category, controlId }) {
       const next = [...panel.querySelectorAll("[data-row-key]")].find(
         (el) => el.dataset.rowKey === focusKey && el.dataset.rowGroup === group,
       );
-      const control = next
-        ?.closest(".dslyx-row")
-        ?.nextElementSibling?.querySelector("input,select,textarea,button");
+      const first = next?.closest(".dslyx-row")?.nextElementSibling;
+      const control = first?.querySelector("[data-row-key]")
+        ? null
+        : first?.querySelector("input,select,textarea,button");
       const add = [...panel.querySelectorAll("[data-add-group]")].find(
         (el) => el.dataset.addGroup === group,
       );
