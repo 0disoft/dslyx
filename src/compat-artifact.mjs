@@ -32,6 +32,11 @@ export function snapshot(dir, pkg, destination = undefined) {
     } else paths.add(file);
   }
   for (const file of ["lib", "dist", "locale", "icon.svg"]) include(file);
+  // The persistent starter imports these two modules from its host entry.
+  if (pkg.dependencies?.["@deepseek-ai/schemastery"]) {
+    include("dslyx/definition.mjs");
+    include("dslyx/vendor/schema.mjs");
+  }
   const hash = createHash("sha256");
   for (const file of [...paths].sort()) {
     const path = safePath(dir, file);

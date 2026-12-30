@@ -25,6 +25,10 @@ function project(name, feature, persistent) {
       version: "0.1.0",
       private: true,
       type: "module",
+      files: [
+        "index.js", "lib/client.js", "cordis.patch.yml", "locale",
+        ...(persistent ? ["dslyx/definition.mjs", "dslyx/vendor/schema.mjs"] : []),
+      ],
       exports: { ".": "./index.js", "./client": "./lib/client.js", "./package.json": "./package.json" },
       dsh: {
         manifestVersion: 1,

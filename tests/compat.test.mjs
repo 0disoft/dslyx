@@ -291,3 +291,21 @@ kill -TERM $$
     assert.equal(web.signal, "SIGTERM");
     assert.equal(web.exitCode, undefined);
   });
+
+test("the persistent host definition and schema are hashed and staged with the entry", async t => {
+  const { dir, root } = project(t);
+  const { snapshot } = await import("../src/compat-artifact.mjs");
+  const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
+  pkg.dependencies = { "@deepseek-ai/schemastery": "3.20.2-alpha.3" };
+  mkdirSync(join(dir, "dslyx/vendor"), { recursive: true });
+  const dest = join(root, "probe");
+  for (const file of ["dslyx/definition.mjs", "dslyx/vendor/schema.mjs"])
+    writeFileSync(join(dir, file), "export default 1;");
+  const before = snapshot(dir, pkg, dest);
+  for (const file of ["dslyx/definition.mjs", "dslyx/vendor/schema.mjs"]) {
+    assert.equal(readFileSync(join(dest, file), "utf8"), "export default 1;");
+    writeFileSync(join(dir, file), "export default 2;");
+    assert.notEqual(snapshot(dir, pkg).sha256, before.sha256);
+    writeFileSync(join(dir, file), "export default 1;");
+  }
+});

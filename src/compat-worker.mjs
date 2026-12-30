@@ -1,7 +1,8 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdtempSync, readFileSync, writeFileSync, rmSync, mkdirSync, symlinkSync } from "node:fs";
-import { join } from "node:path";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { createServer } from "node:net";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -125,6 +126,15 @@ async function run({ dir, binary, version, analysis, timeout }) {
     const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
     const artifact = snapshot(dir, pkg, target);
     if (analysis.artifact.sha256 !== artifact.sha256) throw Error("build-changed");
+    const dependency = "@deepseek-ai/schemastery";
+    if (pkg.dependencies?.[dependency]) {
+      const installed = createRequire(import.meta.url).resolve(dependency + "/package.json");
+      if (JSON.parse(readFileSync(installed, "utf8")).version !== pkg.dependencies[dependency])
+        throw Error("unsupported-package");
+      const modules = join(target, "node_modules");
+      mkdirSync(join(modules, "@deepseek-ai"), { recursive: true });
+      symlinkSync(dirname(installed), join(modules, dependency), "dir");
+    }
     const client = join(target, artifact.client);
     const source = readFileSync(client, "utf8");
     const marker = "window.__ModuleLoader__.load(";

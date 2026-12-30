@@ -219,3 +219,21 @@ test("failed writes retain their cause and identify files that cannot be safely 
   }
   assert.equal(readFileSync(join(root, "dslyx.json")).length, 3);
 });
+
+test("packed starters contain the client bundle and all host entry imports", async t => {
+  const parent = repo(t);
+  for (const feature of ["settings", "list", "custom"]) {
+    const dir = join(parent, "dsh-" + feature);
+    await scaffold("create", dir, feature, true);
+    fs.mkdirSync(join(dir, "lib"));
+    writeFileSync(join(dir, "lib/client.js"), "// client");
+    const output = JSON.parse(execFileSync("npm", ["pack", "--dry-run", "--ignore-scripts", "--json"], { cwd: dir }));
+    const paths = (Array.isArray(output) ? output[0] : output["dsh-" + feature]).files.map(file => file.path);
+    for (const file of ["lib/client.js", "index.js", "cordis.patch.yml", "locale/en.json", "locale/ko.json"])
+      assert.ok(paths.includes(file), feature + ": " + file);
+    if (feature === "settings") {
+      for (const file of ["dslyx/definition.mjs", "dslyx/vendor/schema.mjs"])
+        assert.ok(paths.includes(file), file);
+    }
+  }
+});
