@@ -6,6 +6,7 @@ export function readOptionalFile(file, maxBytes = Infinity) {
   if (!entry.isFile()) throw Error("Expected a regular file: " + file);
   const flags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
   const fd = openSync(file, flags);
+  let failure;
   try {
     const opened = fstatSync(fd, { bigint: true });
     if (!opened.isFile() || opened.dev !== entry.dev || opened.ino !== entry.ino)
@@ -22,8 +23,20 @@ export function readOptionalFile(file, maxBytes = Infinity) {
       total += count;
     }
     throw Error("File exceeds " + maxBytes + " bytes: " + file);
+  } catch (error) {
+    failure = error;
+    throw error;
   } finally {
-    closeSync(fd);
+    try {
+      closeSync(fd);
+    } catch (closeError) {
+      if (!failure) throw closeError;
+      throw new AggregateError(
+        [failure, closeError],
+        failure.message + " | Close failed for " + file + ": " + closeError.message,
+        { cause: failure },
+      );
+    }
   }
 }
 

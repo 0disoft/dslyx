@@ -395,3 +395,35 @@ test("fallback reuses English placeholders but reports each locale inheriting a 
     "plain/es", "plain/ja", "plain/ko", "total/es", "total/ja", "total/ko",
   ]);
 });
+
+test("check retains the read failure when closing the same file also fails", (t) => {
+  const root = project(t, { "dslyx.json": {} });
+  const readError = Error("read failed");
+  const closeError = Error("close failed");
+  const close = fs.closeSync, read = fs.readFileSync;
+  let fd;
+  const reader = t.mock.method(fs, "readFileSync", (file, ...args) => {
+    if (typeof file !== "number") return read(file, ...args);
+    fd = file;
+    throw readError;
+  });
+  const closer = t.mock.method(fs, "closeSync", (file) => {
+    close(file);
+    if (file === fd) throw closeError;
+  });
+  try {
+    syncBuiltinESMExports();
+    assert.throws(() => check(root), (error) => {
+      assert.ok(error instanceof AggregateError);
+      assert.equal(error.cause, readError);
+      assert.deepEqual(error.errors, [readError, closeError]);
+      assert.match(error.message, /read failed.*dslyx\.json.*close failed/);
+      return true;
+    });
+    assert.equal(closer.mock.callCount(), 1);
+  } finally {
+    reader.mock.restore();
+    closer.mock.restore();
+    syncBuiltinESMExports();
+  }
+});
