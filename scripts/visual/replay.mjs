@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync, readdirSync } from "node:fs";
 export function checkReplay(dir, fingerprint, visual) {
   const file = join(dir, "case.json");
   const secret = "synthetic-private-note";
-  writeFileSync(join(dir, "inputs.json"), JSON.stringify({ text: secret, choice: "manual", on: true, n: 31 }));
+  writeFileSync(join(dir, "inputs.json"), JSON.stringify({ text: secret, choice: "manual", on: true, off: false, n: 31 }));
   const save = { action: "apply" };
   const input = (field, input) => ({ action: "input", field, input });
   const advanced = { action: "select", category: "advanced" };
@@ -78,6 +78,19 @@ export function checkReplay(dir, fingerprint, visual) {
     assert.equal(revealed.step, 6);
     assert.deepEqual(revealed.screen, { requests: 2, operations: 2, explicit: [true, true] });
     assert.deepEqual(revealed.screen, revealed.cli);
+
+    writeFileSync(file, JSON.stringify({
+      ...spec, fingerprint: conditional,
+      steps: [
+        { action: "peer", field: "enabled", input: "on" },
+        input("enabled", "off"),
+        { action: "expect", field: "enabled", value: "off", state: "draft", changes: 1, operations: 1 },
+      ],
+    }));
+    const [collapsed] = visual(0, "--replay", file).cases;
+    assert.equal(collapsed.step, 3);
+    assert.deepEqual(collapsed.screen, { requests: 1, operations: 1, explicit: [true] });
+    assert.deepEqual(collapsed.screen, collapsed.cli);
   } finally {
     writeFileSync(definition, source);
     writeFileSync(file, priorCase);

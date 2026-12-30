@@ -148,9 +148,11 @@ async function compare(page, spec, expected, cli) {
         else {
           const control = row.locator("input,select");
           const value = spec.inputs[s.input];
-          const type = await control.evaluate((el) => el.type);
-          if (type === "checkbox") await control.setChecked(value);
-          else if (type === "select-one") await control.selectOption({ value });
+          const { type, checked } = await control.evaluate(el => ({ type: el.type, checked: el.checked }));
+          if (type === "checkbox") {
+            // A successful click can unmount its own control before setChecked rechecks it.
+            if (checked !== value) await control.click();
+          } else if (type === "select-one") await control.selectOption({ value });
           else await control.fill(String(value));
         }
       } else if (s.action === "cancel") await buttons.first().click();
