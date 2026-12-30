@@ -310,6 +310,9 @@ test("explicit client module lists require a separate bundle step even after wir
     'import {mountSurfaces} from "../../dslyx/surfaces.mjs";import * as React from "react";export function apply(ctx:Host){mountSurfaces(ctx,React)}',
   );
   assert.match(generate(dir).next.join("\n"), /moduleNames/);
+  const script = "scripts/build-client.mjs";
+  put(dir, script, get(dir, script) + "\nconst broken = ;");
+  assert.doesNotMatch(generate(dir).next.join("\n"), /moduleNames/);
 });
 test("ambiguous entries, invalid syntax, shadowed names and dynamic contexts get manual review", (t) => {
   const dir = project(t);
@@ -422,7 +425,10 @@ test("ambiguous entries, conditional registration, shadowing and unsupported bui
   );
   reject();
   put(dir, "client.mjs", initial);
-  put(dir, "build.mjs", get(dir, "build.mjs").replace("bundle: true", "bundle: false"));
+  const build = get(dir, "build.mjs");
+  put(dir, "build.mjs", build + "\nconst broken = ;");
+  reject();
+  put(dir, "build.mjs", build.replace("bundle: true", "bundle: false"));
   reject();
 });
 

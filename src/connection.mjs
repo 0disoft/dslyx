@@ -1,3 +1,4 @@
+import { parseModule } from "./modules.mjs";
 import { parseProjectJson } from "./check-file.mjs";
 import ts from "typescript";
 import { createTwoFilesPatch } from "diff";
@@ -16,8 +17,8 @@ function buildSource({ pkg, read, entry, kit, config }) {
   if (!match) return;
   const source = read(match[1]);
   if (!source) return;
-  const ast = ts.createSourceFile(match[1], source, ts.ScriptTarget.Latest, true);
-  if (ast["parseDiagnostics"].length) return;
+  const ast = parseModule(match[1], source);
+  if (!ast) return;
   const imported = ast.statements.some(
     (s) =>
       ts.isImportDeclaration(s) &&

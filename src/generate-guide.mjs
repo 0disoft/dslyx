@@ -1,6 +1,6 @@
 import { posix } from "node:path";
 import ts from "typescript";
-import { location, walk } from "./modules.mjs";
+import { location, walk, parseModule } from "./modules.mjs";
 
 const generated = "dslyx/surfaces.mjs";
 
@@ -13,8 +13,8 @@ function explicitModules({ pkg, read }) {
     return;
   const source = read(script);
   if (!source) return;
-  const ast = ts.createSourceFile(script, source, ts.ScriptTarget.Latest, true);
-  if (ast["parseDiagnostics"].length) return;
+  const ast = parseModule(script, source);
+  if (!ast) return;
   const list = ast.statements
     .filter(ts.isVariableStatement)
     .flatMap((s) => s.declarationList.declarations)

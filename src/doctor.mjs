@@ -2,7 +2,7 @@ import { layouts, runtimePath, schemaPath, featureEntry } from "./features.mjs";
 import { lstatSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import ts from "typescript";
-import { createGraph, location, walk } from "./modules.mjs";
+import { createGraph, location, walk, parseModule } from "./modules.mjs";
 import { traceSlots } from "./slot-trace.mjs";
 import { digest, recordPath, validateRecord } from "./ownership.mjs";
 import { parseProjectJson, readOptionalFile } from "./check-file.mjs";
@@ -30,11 +30,6 @@ function project(dir) {
     }
     return readOptionalFile(join(dir, path));
   };
-}
-function parse(path, source) {
-  const ast = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
-  if (ast["parseDiagnostics"].length) return;
-  return ast;
 }
 function variables(ast, exportsOnly = false) {
   const vars = new Map();
@@ -295,7 +290,7 @@ function inspect(ast, path, graph) {
 }
 
 function hasConfig(path, source, kit) {
-  const ast = parse(path, source);
+  const ast = parseModule(path, source);
   if (!ast) return false;
   const config = variables(ast, true).get("Config");
   const prefix = kit ? "../../dslyx/" : "./dslyx/";
@@ -394,7 +389,7 @@ export function wiring(dir, graph = undefined, session = undefined) {
   if (!json && !graph) throw Error("Expected a regular package.json in " + dir);
   const pkg = json ? parseProjectJson(json, "package.json") : {};
   const config = read("tsdown.config.ts");
-  const build = config && parse("tsdown.config.ts", config);
+  const build = config && parseModule("tsdown.config.ts", config);
   let kit = false;
   if (build && read("src/client/index.tsx") !== undefined)
     walk(build, (n) => {
@@ -452,7 +447,7 @@ export function wiring(dir, graph = undefined, session = undefined) {
         const text = read(file);
         const prior = priorInputs?.get(file);
         const source =
-          text === undefined ? undefined : prior?.text === text ? prior.source : parse(file, text);
+          text === undefined ? undefined : prior?.text === text ? prior.source : parseModule(file, text);
         inputs.set(file, { text, source });
       }
       return inputs.get(file).source;
@@ -605,7 +600,7 @@ export function doctor(dir) {
         "cordis.patch.yml",
         "Check the ConfigForm ID against cordis.patch.yml.",
       );
-    const hostAst = hostSource && parse(host, hostSource);
+    const hostAst = hostSource && parseModule(host, hostSource);
     if (
       !hostSource ||
       (hostAst &&

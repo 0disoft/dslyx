@@ -13,6 +13,12 @@ export const skip = new Set([
 ]);
 export const isSource = (file) =>
   /\.[cm]?[jt]sx?$/.test(file) && !/\.(d|test|spec)\.[cm]?[jt]sx?$/.test(file);
+export function parseModule(path, source) {
+  const ast = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
+  if (ast["parseDiagnostics"].length) return;
+  return ast;
+}
+
 export function location(node) {
   const source = node.getSourceFile();
   const pos = source.getLineAndCharacterOfPosition(node.getStart());

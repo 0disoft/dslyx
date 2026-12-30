@@ -2,7 +2,7 @@ import { join } from "node:path";
 import ts from "typescript";
 import { projectFiles } from "./extract.mjs";
 import { readOptionalFile } from "./check-file.mjs";
-import { location, walk, unwrap, isSource } from "./modules.mjs";
+import { location, walk, unwrap, isSource, parseModule } from "./modules.mjs";
 import { runtimePath } from "./features.mjs";
 import { owner } from "./ownership.mjs";
 
@@ -19,9 +19,8 @@ function scanSelects(dir) {
           incomplete.push(file);
           continue;
         }
-        const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
-        if ("parseDiagnostics" in source && Array.isArray(source.parseDiagnostics) &&
-            source.parseDiagnostics.length) {
+        const source = parseModule(file, text);
+        if (!source) {
           incomplete.push(file);
           continue;
         }
