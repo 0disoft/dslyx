@@ -1,4 +1,4 @@
-import { features, vendorPaths } from "./features.mjs";
+import { features, vendorPaths, runtimePath, schemaPath } from "./features.mjs";
 import { parseProjectJson } from "./check-file.mjs";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -37,7 +37,7 @@ async function planUpdate(dir, changes, replacements, generations) {
           path +
           ". Keep the original CLI and migrate a copy using docs/migration-1.ko.md.",
       );
-    const primary = feature === "check" ? "dslyx.json" : "dslyx/vendor/" + feature + ".mjs";
+    const primary = feature === "check" ? "dslyx.json" : runtimePath(feature);
     if (
       !bytes &&
       !stat(safePath(dir, primary)) &&
@@ -46,13 +46,13 @@ async function planUpdate(dir, changes, replacements, generations) {
       continue;
     const persistent =
       data?.persistent ??
-      (feature === "settings" && !!stat(safePath(dir, "dslyx/vendor/schema.mjs")));
+      (feature === "settings" && !!stat(safePath(dir, schemaPath)));
     generations?.set(feature, { generatedBy: data?.generatedBy ?? null, persistent });
     const outputs = await featureFiles(feature, persistent);
     if (
       data &&
       feature === "settings" &&
-      persistent !== Object.hasOwn(data.files, "dslyx/vendor/schema.mjs")
+      persistent !== Object.hasOwn(data.files, schemaPath)
     )
       throw Error("Inconsistent settings generation record");
     let changed = false;

@@ -1,4 +1,4 @@
-import { layouts } from "./features.mjs";
+import { layouts, runtimePath, schemaPath } from "./features.mjs";
 import { lstatSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import ts from "typescript";
@@ -377,7 +377,7 @@ function identifyTemplate(dir, read, file, source, vendor) {
       entry.version !== data.generatedBy
     )
       return reject("record-mismatch");
-    const runtime = "dslyx/vendor/" + feature + ".mjs";
+    const runtime = runtimePath(feature);
     if (vendor && data.files[runtime]?.sha256 !== digest(vendor)) return reject("record-mismatch");
     if (name && data.persistent !== (name === "persistent")) return reject("invalid-record");
     result.record = "matched";
@@ -470,7 +470,7 @@ export function wiring(dir, graph = undefined, session = undefined) {
   const file = mount?.file ?? "dslyx/settings.mjs";
   const source = read(file);
   const vendor =
-    mount && source !== undefined ? read(file.replace("dslyx/", "dslyx/vendor/")) : undefined;
+    mount && source !== undefined ? read(runtimePath(posix.basename(file, ".mjs"))) : undefined;
   if (session && mount) session.files.add(join(dir, recordPath(posix.basename(file, ".mjs"))));
   const template =
     mount && source !== undefined ? identifyTemplate(dir, read, file, source, vendor) : undefined;
@@ -597,7 +597,7 @@ export function doctor(dir) {
     forms.push(namespace);
     if (!patch && pkg.dsh?.bundle?.patch === "./cordis.patch.yml")
       issue("missing-patch", "cordis.patch.yml", "Check the missing cordis.patch.yml.");
-    if (!read("dslyx/definition.mjs") || !read("dslyx/vendor/schema.mjs"))
+    if (!read("dslyx/definition.mjs") || !read(schemaPath))
       issue(
         "missing-schema",
         "dslyx/definition.mjs",
