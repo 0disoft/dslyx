@@ -275,3 +275,25 @@ test("replay rejects input on a saved row pending removal before the next apply"
   assert.equal(report.requests, 1);
   assert.equal(report.operations, 3);
 });
+
+test("replay follows the first visible category until a tab is explicitly chosen", async (t) => {
+  const { dir, file, spec, save } = copy(t);
+  const path = join(dir, spec.definition);
+  const [general, rules] = definition(path).categories;
+  const categories = [{ ...rules, when: { key: "enabled" } }, general];
+  writeFileSync(path, "export const categories = " + JSON.stringify(categories) + ";");
+  spec.fingerprint = definition(path).fingerprint;
+  const enable = { action: "input", field: "enabled", input: "on" };
+  spec.steps = [
+    { action: "select", category: "general" },
+    enable,
+    { action: "expect", category: "rules" },
+    { action: "select", category: "general" },
+    { action: "cancel" },
+    enable,
+    { action: "expect", category: "general", state: "draft", operations: 0 },
+  ];
+  save();
+  const report = await replay(file);
+  assert.equal(report.status, "passed", JSON.stringify(report));
+});

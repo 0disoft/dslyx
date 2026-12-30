@@ -26,7 +26,7 @@ export async function replayCase(spec, observe = undefined) {
     keys = new Map();
   let requests = 0,
     operations = 0,
-    selected,
+    preferred,
     shown;
   const form = hostForm(namespace, {
     ...raw,
@@ -52,13 +52,16 @@ export async function replayCase(spec, observe = undefined) {
   function visible() {
     return visibleCategories(page, snapshot().values);
   }
+  function activeCategory() {
+    return shown.find((c) => c.id === preferred) ?? shown[0];
+  }
   function state() {
     const view = snapshot();
     return {
       state: editorState(view),
       revision: view.currentRevision,
       changes: view.changes.length,
-      category: selected,
+      category: activeCategory()?.id,
       operations,
       requests,
     };
@@ -110,17 +113,17 @@ export async function replayCase(spec, observe = undefined) {
         shown.some((c) => c.id === s.category),
         "hidden-category",
       );
-      selected = s.category;
+      if (shown.length > 1) preferred = s.category;
       return;
     }
     if (["input", "unset", "add", "move", "remove"].includes(s.action)) {
       requireStep(view.writable && !view.conflict, "editing-blocked");
-      const category = shown.find((c) => c.id === selected);
+      const category = activeCategory();
       requireStep(category, "inactive-target");
-      if (s.group) requireStep(s.group === selected, "inactive-target");
+      if (s.group) requireStep(s.group === category.id, "inactive-target");
       else {
         const id = editor.locate(target(s));
-        const group = byGroup.get(selected);
+        const group = byGroup.get(category.id);
         if (group) {
           const key = keys.get(s.row);
           const field = group.items.find((item) => item.id === s.field);
@@ -192,7 +195,6 @@ export async function replayCase(spec, observe = undefined) {
         throw new StepError("unknown-action");
     }
     shown = visible();
-    if (!shown.some((c) => c.id === selected)) selected = shown[0]?.id;
   }
   function notify() {
     observe?.(state(), snapshot(), {
@@ -205,7 +207,6 @@ export async function replayCase(spec, observe = undefined) {
   const report = { format: 1, fingerprint, surface: "settings", scenario };
   try {
     shown = visible();
-    selected = shown[0]?.id;
     for (const [i, s] of steps.entries()) {
       const expired = () => controller.signal.aborted || performance.now() - start >= timeout;
       try {
