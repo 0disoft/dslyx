@@ -72,8 +72,13 @@ async function exercise(page, state) {
     const stops = await panel.locator("button,input,select,textarea,a,[tabindex]").count();
     for (let n = 0; n <= stops; n++) {
       await page.keyboard.press("Tab");
-      if (await cancel.evaluate((el) => el === document.activeElement)) break;
-      if (await submit.evaluate((el) => el === document.activeElement)) return fail("focus");
+      const focused = await actions.evaluate((root) => {
+        const buttons = root.querySelectorAll(":scope > button");
+        if (document.activeElement === buttons[0]) return "cancel";
+        if (document.activeElement === buttons[buttons.length - 1]) return "submit";
+      });
+      if (focused === "cancel") break;
+      if (focused === "submit") return fail("focus");
     }
     const problem = await measure(cancel, selector);
     if (problem) return problem;
