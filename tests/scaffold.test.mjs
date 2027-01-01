@@ -227,7 +227,11 @@ test("packed starters contain the client bundle and all host entry imports", asy
     await scaffold("create", dir, feature, true);
     fs.mkdirSync(join(dir, "lib"));
     writeFileSync(join(dir, "lib/client.js"), "// client");
-    const output = JSON.parse(execFileSync("npm", ["pack", "--dry-run", "--ignore-scripts", "--json"], { cwd: dir }));
+    const args = ["pack", "--dry-run", "--ignore-scripts", "--json"];
+    const npm = process.env.npm_execpath;
+    const output = JSON.parse(npm
+      ? execFileSync(process.execPath, [npm, ...args], { cwd: dir })
+      : execFileSync("npm", args, { cwd: dir }));
     const paths = (Array.isArray(output) ? output[0] : output["dsh-" + feature]).files.map(file => file.path);
     for (const file of ["lib/client.js", "index.js", "cordis.patch.yml", "locale/en.json", "locale/ko.json"])
       assert.ok(paths.includes(file), feature + ": " + file);
