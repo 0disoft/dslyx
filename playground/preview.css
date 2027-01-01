@@ -17,11 +17,12 @@ body:has(.dslyx-page, .dslyx-starter) {
 }
 .paired {
   display: grid;
-  grid-template-columns: minmax(120px, 28%) minmax(0, 1fr);
+  grid-template-columns: minmax(110px, 23%) minmax(0, 1fr);
   min-height: 100vh;
 }
 .paired nav {
-  padding: 16px 10px;
+  padding: 18px 10px;
+  background: light-dark(#f5f8fd, #131e30);
   border-inline-end: 1px solid color-mix(in srgb, CanvasText 16%, transparent);
 }
 .paired button {
@@ -33,8 +34,10 @@ body:has(.dslyx-page, .dslyx-starter) {
   border: 0;
   border-radius: 7px;
   background: light-dark(#e6eeff, #233d6a);
-  color: inherit;
+  color: light-dark(#194fc9, #b9d0ff);
   font: inherit;
+  font-weight: 650;
+  cursor: pointer;
   text-align: start;
 }
 .paired button span,
@@ -50,9 +53,20 @@ body:has(.dslyx-page, .dslyx-starter) {
   padding: clamp(14px, 3vw, 26px);
   min-width: 0;
 }
+.paired main:focus-visible {
+  outline: 2px solid light-dark(#194fc9, #b9d0ff);
+  outline-offset: -3px;
+}
+.composer {
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  box-sizing: border-box;
+  min-height: 100dvh;
+}
 .composer > div {
   display: flex;
-  align-items: end;
+  align-items: center;
   gap: 10px;
   border-radius: 10px;
   background: light-dark(#eff3f8, #222f46);
@@ -60,7 +74,7 @@ body:has(.dslyx-page, .dslyx-starter) {
 }
 .composer textarea {
   min-width: 0;
-  flex: 1;
+  flex: 1 1 135px;
   border: 0;
   background: none;
   color: inherit;
@@ -69,7 +83,7 @@ body:has(.dslyx-page, .dslyx-starter) {
 }
 .composer small {
   display: block;
-  margin-top: 8px;
+  margin-bottom: 10px;
   opacity: 0.78;
 }
 @media (max-width: 480px) {
@@ -78,6 +92,21 @@ body:has(.dslyx-page, .dslyx-starter) {
   }
   .paired nav {
     border: 0;
-    padding-bottom: 0;
+    padding: 6px;
+  }
+  .paired button {
+    width: auto;
+    max-width: 100%;
+    min-height: 40px;
+  }
+  .composer > div {
+    flex-wrap: wrap;
+  }
+  .composer > div > * {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .composer textarea {
+    font-size: 16px;
   }
 }

@@ -1,10 +1,10 @@
 export const languageFont = '"Noto Sans", system-ui, "Noto Sans Devanagari", "Nirmala UI", sans-serif';
 const actionPair = ":is(.dslyx-page,.dslyx-starter) .dslyx-controls:has(>label:first-child>select):has(>label:first-child+button:last-child)";
 const panelStyles = `
-:is(.dslyx-page,.dslyx-starter){--dslyx-accent:light-dark(#204fbd,#9dbdff);--dslyx-active:color-mix(in srgb,var(--dslyx-accent) 12%,transparent);--rule:color-mix(in srgb,currentColor 14%,transparent);--wash:color-mix(in srgb,currentColor 6%,transparent);box-sizing:border-box;max-width:100%;color:inherit;font:inherit;padding:clamp(12px,3%,28px);overflow-wrap:anywhere;min-width:0;line-height:1.5;container-type:inline-size}
+:is(.dslyx-page,.dslyx-starter){--dslyx-accent:light-dark(#194fc9,#9dbdff);--dslyx-active:color-mix(in srgb,var(--dslyx-accent) 12%,transparent);--rule:color-mix(in srgb,currentColor 14%,transparent);--wash:color-mix(in srgb,currentColor 6%,transparent);box-sizing:border-box;max-width:100%;color:inherit;font:inherit;padding:clamp(12px,3%,28px);overflow-wrap:anywhere;min-width:0;line-height:1.5;container-type:inline-size}
 :is(.dslyx-page,.dslyx-starter) :focus-visible{outline:2px solid var(--dslyx-accent);outline-offset:2px}
-.dslyx-head,.dslyx-starter>.dslyx-title{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding-bottom:16px;border-bottom:1px solid var(--rule);margin-bottom:18px}
-:is(.dslyx-head,.dslyx-title) h2{margin:0;font-size:1.55em;letter-spacing:-.025em}
+.dslyx-head,.dslyx-starter>.dslyx-title{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding-bottom:12px;margin-bottom:6px}
+:is(.dslyx-head,.dslyx-title) h2{margin:0;font-size:1.45em;letter-spacing:-.025em}
 :is(.dslyx-page,.dslyx-starter) :is(select,input[role=combobox],input[type=number],input[type=text]),.dslyx-list input,.dslyx-starter textarea{border:1px solid var(--rule);border-radius:6px;padding:8px 10px;background:transparent;min-height:38px;color:inherit;font:inherit;box-sizing:border-box;min-width:0;max-width:100%}
 :is(.dslyx-page,.dslyx-starter)>:is(select,input:not([type=radio],[type=checkbox]),textarea):not([hidden]){display:block}
 /* Direct control stacks in generated panels, including wrapped fields. */

@@ -56,7 +56,7 @@ const EventRow = memo(function EventRow({ row }) {
     </tr>
   );
 });
-export function Timeline({ frame, session, close }) {
+export const Timeline = memo(function Timeline({ frame, session, close }) {
   const [rows, setRows] = useState([]);
   const [onlyRequests, filter] = useState(false);
   const body = useRef(null);
@@ -83,18 +83,19 @@ export function Timeline({ frame, session, close }) {
   return (
     <div className="timeline" role="region" aria-label="저장 진단" id="settings-trace">
       <div className="trace-tools">
-        <strong>저장 진단</strong>
+        <strong>저장 기록</strong>
         <span role="status" data-editor={editor?.state}>
           편집기 · {editor ? states[editor.state] : "연결 중"}
         </span>
+        {!latest && <span className="latest">저장 요청을 기다리는 중입니다.</span>}
         {latest && (
-          <span className="latest">
+          <span className="latest" data-result={latest.result}>
             요청 {latest.request} · {describe(latest)} · 버전 {latest.requested ?? "—"} →{" "}
             {latest.observed ?? "—"}
           </span>
         )}
         <span className="trace-count">
-          {rows.length} / {limit}건
+          {onlyRequests && `표시 ${visible.length}건 · `}보관 {rows.length} / {limit}건
         </span>
         <div className="trace-buttons">
           <button
@@ -138,7 +139,7 @@ export function Timeline({ frame, session, close }) {
           <tbody>
             {onlyRequests && !visible.length && (
               <tr>
-                <td colSpan={6}>아직 저장 요청이 없습니다.</td>
+                <td colSpan={6}>아직 저장 요청이 없습니다. 설정을 바꾸고 적용해 보세요.</td>
               </tr>
             )}
             {visible.map((row) => (
@@ -148,9 +149,8 @@ export function Timeline({ frame, session, close }) {
         </table>
       </div>
       <p>
-        {onlyRequests && "JSON은 전체 기록을 포함합니다. "}최근 500건만 보관하며 값과 경로는
-        기록하지 않습니다. 충돌 여부는 편집기 상태에서 확인하세요.
+        {onlyRequests && "JSON은 전체 기록을 포함합니다. "}설정값과 경로는 기록하지 않습니다. 미리보기 전환, 화면·시나리오 변경, 재실행 시 기록이 지워집니다.
       </p>
     </div>
   );
-}
+});

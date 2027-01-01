@@ -572,3 +572,46 @@ test("stage changes report unknown evidence and refuse damaged schema counts", a
   const corrupt = cli(2, ...args, "--baseline", saved, "--stage-changes");
   assert.match(stage(corrupt, "comparison").error, /Invalid stage/);
 });
+
+test("a failed sibling cannot turn an unobserved host or slot into a resolved failure", async () => {
+  const { stageChanges } = await import("../src/stage-changes.mjs");
+  const report = {
+    scope: { replay: [], host: ["alpha", "rc"] },
+    stages: [
+      {
+        id: "compat", required: true, status: "fail",
+        evidence: {
+          analysis: { issues: [] },
+          cells: ["alpha", "rc"].map(version => ({ version, status: "failed", reason: "dispose-failed" })),
+        },
+      },
+      {
+        id: "connections", required: true, status: "fail",
+        evidence: {
+          slots: ["one", "two"].map(id => ({
+            id, file: "client.js", status: "fail", reason: "duplicate-registration",
+          })),
+        },
+      },
+    ],
+  };
+  const next = structuredClone(report);
+  const cell = stage(next, "compat").evidence.cells[1];
+  const slot = stage(next, "connections").evidence.slots[1];
+  Object.assign(cell, { status: "unverified", reason: "timeout" });
+  Object.assign(slot, { status: "unknown", reason: "runtime-unverified" });
+  for (const result of [stageChanges(report, next), stageChanges(next, report)]) {
+    assert.equal(result.status, "partial");
+    for (const row of result.stages) {
+      assert.equal(row.status, "unknown");
+      assert.equal(row.counts, undefined);
+      assert.equal(row.after, "fail");
+    }
+  }
+  Object.assign(cell, { status: "passed", reason: null });
+  Object.assign(slot, { status: "pass", reason: null });
+  for (const row of stageChanges(report, next).stages)
+    assert.deepEqual(row.counts, { existing: 1, added: 0, resolved: 1 });
+  stage(next, "compat").status = "pass";
+  assert.throws(() => stageChanges(next, report), /Invalid stage/);
+});

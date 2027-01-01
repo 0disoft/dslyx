@@ -1,6 +1,6 @@
 import { Brand } from "./brand.jsx";
 import { createRoot } from "react-dom/client";
-import { useEffect, useState, useRef } from "react";
+import { memo, useCallback, useEffect, useState, useRef } from "react";
 import "./fields.css";
 
 async function request(draft, signal) {
@@ -141,12 +141,28 @@ function Comparison({ before, field, restore, impact }) {
           이 필드 복원
         </button>
       </div>
-      <div className="delta">
+      <div className="delta" data-changed={!same(before?.default, field.default)}>
         <small>기본값</small>
         <div>
-          {display(before?.default)} <span>→</span> <strong>{display(field.default)}</strong>
+          {!same(before?.default, field.default) && <>{display(before?.default)} <span>→</span></>}
+          <strong>{display(field.default)}</strong>
         </div>
       </div>
+      {effects?.length ? (
+        effects.map(({ risk, code }) => (
+          <p key={code} data-risk={risk}>
+            <b>{risks[risk]}</b> · {descriptions[code] ?? code}
+          </p>
+        ))
+      ) : (
+        <p>
+          {!before
+            ? "새 필드는 원본에 없습니다."
+            : same(before, field)
+              ? "원본과 같은 값입니다."
+              : "기본값과 제약 변경이 기존 설정에 미칠 영향을 확인하세요."}
+        </p>
+      )}
       <table>
         <thead>
           <tr>
@@ -167,43 +183,84 @@ function Comparison({ before, field, restore, impact }) {
             ))}
         </tbody>
       </table>
-      {field.options &&
-        ["원본", "초안"].map((title, index) => {
-          const options = index ? field.options : before?.options;
-          if (!options) return null;
-          return (
-            <div className="choice-summary" key={title}>
-              <small>선택지 · {title}</small>
-              {options.map((o, n) => (
-                <div key={n}>
-                  <span>{display(o.value)}</span>
-                  <small>{o.label}</small>
-                </div>
-              ))}
-            </div>
-          );
-        })}
-      {effects?.length ? (
-        effects.map(({ risk, code }) => (
-          <p key={code} data-risk={risk}>
-            <b>{risks[risk]}</b> · {descriptions[code] ?? code}
-          </p>
-        ))
-      ) : (
-        <p>
-          {!before
-            ? "새 필드는 원본에 없습니다."
-            : same(before, field)
-              ? "원본과 같은 값입니다."
-              : "기본값과 제약 변경이 기존 설정에 미칠 영향을 확인하세요."}
-        </p>
+      {field.options && (
+        <table className="choice-summary">
+          <caption>선택지 순서</caption>
+          <thead>
+            <tr><th>순번</th><th>원본</th><th>초안</th></tr>
+          </thead>
+          <tbody>
+            {Array.from({ length: Math.max(before?.options?.length ?? 0, field.options.length) }, (_, n) => {
+              const original = before?.options?.[n];
+              const draft = field.options[n];
+              return (
+                <tr key={n}>
+                  <th scope="row">{n + 1}</th>
+                  {[original, draft].map((option, column) => (
+                    <td key={column} data-change={column === 1 && !same(original, draft)}>
+                      {display(option?.value)}
+                      {option && <code>{option.label}</code>}
+                    </td>
+                  ))}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       )}
     </section>
   );
 }
+function DefaultControl({ field, title, set }) {
+  if (field.type === "toggle")
+    return (
+      <select aria-label={title} value={String(field.default)} onChange={e => set(e.target.value === "true")}>
+        <option value="true">켜기</option>
+        <option value="false">끄기</option>
+      </select>
+    );
+  if (field.type === "select")
+    return (
+      <select aria-label={title} value={field.options.findIndex(o => o.value === field.default)}
+        onChange={e => set(field.options[e.target.value].value)}>
+        <option value="-1" disabled>기본값 선택</option>
+        {field.options.map((o, n) => <option key={n} value={n}>{o.value || "(빈 문자열)"}</option>)}
+      </select>
+    );
+  return <input aria-label={title} type={field.type} value={field.default ?? ""}
+    step={field.type === "number" ? "any" : undefined}
+    onChange={e => set(field.type !== "number" ? e.target.value :
+      e.target.value === "" ? undefined : e.target.valueAsNumber)} />;
+}
+
+const MatrixRow = memo(function MatrixRow({
+  a, b, group, item, original, changed, active, labels, warning, choose, setDefault, keepEditing,
+}) {
+  const f = item.field;
+  const name = f.id || "새 필드 " + (b + 1);
+  return (
+    <tr data-active={active} data-edited={changed}>
+      <td>{group}</td>
+      <th scope="row">{labels[f.label] || name}<code>{f.id}</code></th>
+      <td>{f.type}</td>
+      <td>{display(original?.default)}</td>
+      <td onFocus={() => keepEditing?.([a, b])} onBlur={() => keepEditing?.(null)}>
+        {item.reason ? display(f.default) :
+        <DefaultControl field={f} title={group + " " + name + " 초안 기본값"}
+          set={v => setDefault(a, b, v)} />}</td>
+      <td data-warning={warning === risks.high}>
+        {item.reason || warning || (changed ? "변경됨" : "—")}
+      </td>
+      <td><button className="row" aria-pressed={active} aria-controls="field-properties"
+        aria-label={name + " 속성 편집"} onClick={() => choose(a, b)}>편집</button></td>
+    </tr>
+  );
+});
+
 function Editor({ model }) {
   const [query, search] = useState("");
   const form = useRef(null);
+  const matrix = useRef(null);
   const review = useRef(null);
   const alert = useRef(null);
   const [groups, update] = useState(model.groups),
@@ -216,15 +273,17 @@ function Editor({ model }) {
     field = entry?.field,
     fresh = entry?.index === null;
   const before = entry && !fresh ? model.groups[g].items[entry.index].field : undefined;
+  const [onlyChanged, filter] = useState(false);
+  const [editing, keepEditing] = useState(null);
   const term = query.trim().toLowerCase();
   const matches = ({ field: f }) =>
     !term ||
     [f.id, f.type, f.label, model.labels[f.label]].some((v) => v?.toLowerCase().includes(term));
-  function choose(a, b) {
+  const choose = useCallback((a, b) => {
     group(a);
     select(b);
     requestAnimationFrame(() => form.current?.focus());
-  }
+  }, []);
   const patch = result.groups === groups ? result.patch : "";
   const impact = patch && result.impact;
   const draft = { groups, hash: model.hash };
@@ -248,10 +307,23 @@ function Editor({ model }) {
       clearTimeout(timer);
     };
   }, [groups, model]);
+  const setDefault = useCallback((a, b, value) => {
+    update(previous => {
+      const next = previous.slice();
+      const items = previous[a].items.slice();
+      const field = { ...items[b].field, default: value };
+      if (value === undefined) delete field.default;
+      items[b] = { ...items[b], field };
+      next[a] = { ...previous[a], items };
+      return next;
+    });
+  }, []);
   function edit(fn) {
     const next = groups.slice();
-    next[g] = structuredClone(groups[g]);
-    fn(next[g].items, next[g].items[i]?.field);
+    const list = items.slice();
+    if (entry) list[i] = structuredClone(entry);
+    next[g] = { ...groups[g], items: list };
+    fn(list, list[i]?.field);
     update(next);
   }
   function add(type) {
@@ -268,6 +340,7 @@ function Editor({ model }) {
       }),
     );
     search("");
+    filter(false);
     choose(g, items.length);
   }
   function changeOptions(n, by) {
@@ -381,6 +454,17 @@ function Editor({ model }) {
         return false;
       }),
     );
+  const warnings = new Map();
+  for (const { id, risk } of impact?.changes ?? []) {
+    if (!warnings.has(id) || risk === "high") warnings.set(id, risks[risk]);
+  }
+  const rows = groups.flatMap((c, a) => c.items.flatMap((item, b) => {
+    if (!matches(item)) return [];
+    const original = model.groups[a].items[item.index]?.field;
+    const changed = item.index !== b || (original !== item.field && !same(original, item.field));
+    const focused = editing?.[0] === a && editing[1] === b;
+    return onlyChanged && !changed && !focused ? [] : [{ a, b, item, original, changed }];
+  }));
   return (
     <main>
       <header>
@@ -396,6 +480,7 @@ function Editor({ model }) {
             disabled={busy || groups === model.groups || (result.groups === groups && patch === "")}
             onClick={() => {
               search("");
+              filter(false);
               update(model.groups);
               select(0);
             }}
@@ -415,7 +500,7 @@ function Editor({ model }) {
           </button>
         </div>
       </div>
-      <div className="context">
+      <div className="context" data-warning={!!impact?.counts?.high}>
         <p>
           원본은 바뀌지 않습니다. 기존 ID와 저장 경로는 고정되며 새로고침하면 초안이 사라집니다.
         </p>
@@ -438,6 +523,7 @@ function Editor({ model }) {
             <button
               onClick={() => {
                 search("");
+                filter(false);
                 choose(...target);
               }}
             >
@@ -449,81 +535,55 @@ function Editor({ model }) {
         </div>
       )}
       <fieldset disabled={busy}>
-        <div className="layout">
-          <nav aria-label="필드 목록">
-            <h2>필드 목록</h2>
-            <input
-              type="search"
-              placeholder="이름, ID 또는 유형 검색"
-              aria-label="필드 검색"
-              value={query}
-              onChange={(e) => search(e.target.value)}
-            />
-            {groups.map((c, a) => (
-              <section key={c.id}>
-                <button
-                  className="group"
-                  aria-pressed={a === g}
-                  onClick={() => {
-                    search("");
-                    group(a);
-                    select(0);
-                  }}
-                >
-                  {c.id} · {term ? c.items.filter(matches).length + "/" : ""}
-                  {c.items.length}
+        <nav aria-label="필드 목록" ref={matrix}>
+          <div className="matrix-tools">
+            <input type="search" placeholder="이름, ID 또는 유형 검색" aria-label="필드 검색"
+              value={query} onChange={e => search(e.target.value)} />
+            <button aria-pressed={onlyChanged} onClick={() => filter(!onlyChanged)}>변경만</button>
+            <span role="status">{rows.length}개 필드</span>
+            <div className="add">
+              <span>추가 위치</span>
+              {groups.map((c, a) => (
+                <button key={c.id} className="group" aria-pressed={a === g}
+                  onClick={() => { search(""); filter(false); group(a); select(0); }}>
+                  {c.id} · {c.items.length}
                 </button>
-                {c.items.map(
-                  (x, b) =>
-                    matches(x) && (
-                      <button
-                        key={b}
-                        className="row"
-                        aria-pressed={a === g && i === b}
-                        onClick={() => choose(a, b)}
-                      >
-                        <small>{b + 1}</small>
-                        <span>
-                          {model.labels[x.field.label] || x.field.id || "새 필드"}
-                          <code>{x.field.id}</code>
-                        </span>
-                        <small>
-                          {x.reason || x.field.type}
-                          {x.index === null
-                            ? " +"
-                            : x.index !== b || !same(x.field, model.groups[a].items[b].field)
-                              ? " •"
-                              : ""}
-                        </small>
-                      </button>
-                    ),
-                )}
-              </section>
-            ))}
-            {term && !groups.some((c) => c.items.some(matches)) && (
-              <p role="status">일치하는 필드가 없습니다.</p>
-            )}
-            {repeat ? (
-              <p>반복 그룹의 열 추가·삭제와 순서 변경은 코드에서 처리하세요.</p>
-            ) : (
-              <div className="add">
-                <h3>
-                  필드 추가 <code>{groups[g].id}</code>
-                </h3>
-                {Object.keys(initial).map((type) => (
-                  <button key={type} onClick={() => add(type)}>
-                    + {type}
-                  </button>
+              ))}
+              {repeat ? <small>반복 열 추가·삭제와 순서 변경은 코드에서 처리하세요.</small> :
+                <div className="types" role="group" aria-label={groups[g].id + " 필드 추가"}>
+                  {Object.keys(initial).map(type => <button key={type} onClick={() => add(type)}>+ {type}</button>)}
+                </div>}
+            </div>
+          </div>
+          <div className="matrix">
+            <table aria-label="필드 기본값 일괄 편집">
+              <thead><tr>
+                <th>그룹</th><th>필드</th><th>유형</th><th>기존 기본값</th><th>초안 기본값</th><th>저장 영향</th><th>속성</th>
+              </tr></thead>
+              <tbody>
+                {rows.map(({ a, b, item, original, changed }) => (
+                  <MatrixRow key={a + "-" + b} a={a} b={b} group={groups[a].id}
+                    item={item} original={original} changed={changed}
+                    active={a === g && b === i} labels={model.labels}
+                    keepEditing={onlyChanged ? keepEditing : undefined}
+                    warning={warnings.get(item.field.id)} choose={choose} setDefault={setDefault} />
                 ))}
-              </div>
-            )}
-          </nav>
+              </tbody>
+            </table>
+          </div>
+          {!rows.length && <p role="status">일치하는 필드가 없습니다.</p>}
+        </nav>
+        <div className="layout" id="field-properties">
           {entry && (
             <section className="form" tabIndex={-1} ref={form} aria-label="필드 속성">
               <div className="tools">
                 <h2>
                   {model.labels[field.label] || field.id || "새 필드"} <code>{field.id}</code>
                 </h2>
+                <button onClick={() => {
+                  const nav = matrix.current;
+                  (nav.querySelector(".row[aria-pressed=true]") ?? nav.querySelector("input")).focus();
+                }}>목록으로</button>
                 {!repeat && !entry.reason && (
                   <>
                     {fresh && (
@@ -596,41 +656,10 @@ function Editor({ model }) {
                   <div className={field.type === "number" ? "inputs numeric" : "inputs"}>
                     {label(field.label, (v) => edit((_, f) => (f.label = v)))}
                     {field.type === "number" && input("min", "최솟값", "number")}
-                    {field.type === "toggle" ? (
-                      <label>
-                        기본값
-                        <select
-                          value={String(field.default)}
-                          onChange={(e) => edit((_, f) => (f.default = e.target.value === "true"))}
-                        >
-                          <option value="true">켜기</option>
-                          <option value="false">끄기</option>
-                        </select>
-                      </label>
-                    ) : field.type === "select" ? (
-                      <label>
-                        기본값
-                        <select
-                          aria-label="기본값"
-                          value={field.options.findIndex((o) => o.value === field.default)}
-                          onChange={(e) => {
-                            const value = field.options[e.target.value].value;
-                            edit((_, f) => (f.default = value));
-                          }}
-                        >
-                          <option value="-1" disabled>
-                            기본값 선택
-                          </option>
-                          {field.options.map((o, n) => (
-                            <option key={n} value={n}>
-                              {o.value || "(빈 문자열)"}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    ) : (
-                      input("default", "기본값", field.type === "number" ? "number" : "text")
-                    )}
+                    <label>
+                      기본값
+                      <DefaultControl field={field} title="기본값" set={v => setDefault(g, i, v)} />
+                    </label>
                     {field.type === "number" && input("max", "최댓값", "number")}
                     {field.type === "text" && input("maxLength", "최대 길이", "number")}
                   </div>
@@ -739,6 +768,7 @@ function Editor({ model }) {
             groups={groups}
             choose={(a, b) => {
               search("");
+              filter(false);
               choose(a, b);
             }}
           />

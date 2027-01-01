@@ -1,6 +1,8 @@
 # Changelog
 
-## 1.40.0 · Private evaluation
+## 1.40.0 · MIT source release
+
+- License the framework and its generated code under MIT. Include the notice in generated runtime and schema modules.
 
 - Add `verify --baseline before.json --stage-changes` to separate existing, added and resolved failures by stage. Compare replay cases independently of argument order and distinguish skipped, unknown and incomparable results. Required checks retain their exit priority.
 

@@ -66,7 +66,7 @@ export function createPeak(React) {
     const selected = active?.r;
     const first = rows[0]?.r;
     const busy = (r) => r.periods.some((p) => covers(p, time));
-    const count = rates.filter(busy).length;
+    const count = rates.reduce((total, rate) => total + Number(busy(rate)), 0);
     const intervals = (r) =>
       h(
         "div",

@@ -28,6 +28,36 @@ try {
   const button = (name) => page.getByRole("button", { name, exact: true });
   const input = (name) => page.getByLabel(name, { exact: true });
   await page.getByText("변경 없음 · 0 B").waitFor();
+  const inlineNote = input("advanced note 초안 기본값");
+  await inlineNote.fill("before");
+  await button("변경만").click();
+  await inlineNote.fill("");
+  assert.ok(await inlineNote.evaluate(el => el === document.activeElement));
+  await inlineNote.pressSequentially("after");
+  assert.equal(await inlineNote.inputValue(), "after");
+  await inlineNote.fill("");
+  await input("필드 검색").focus();
+  assert.equal(await inlineNote.count(), 0);
+  await button("변경만").click();
+  const inlineLimit = input("advanced limit 초안 기본값");
+  await inlineLimit.fill("26");
+  await input("general mode 초안 기본값").selectOption({ label: "manual" });
+  await button("변경만").click();
+  assert.equal(await page.locator(".row").count(), 2);
+  await button("limit 속성 편집").click();
+  assert.equal(await input("기본값").inputValue(), "26");
+  await button("목록으로").click();
+  assert.ok(await button("limit 속성 편집").evaluate(el => el === document.activeElement));
+  await input("기본값").fill("31");
+  assert.equal(await inlineLimit.inputValue(), "31");
+  await button("이 필드 복원").click();
+  assert.equal(await page.locator(".row").count(), 1);
+  await button("변경 취소").click();
+  await page.getByText("변경 없음 · 0 B").waitFor();
+  assert.equal(await inlineLimit.inputValue(), "10");
+  assert.equal(await page.locator(".row").count(), 4);
+  assert.match(await page.locator(".matrix tbody th").first().innerText(), /켜짐/);
+  await page.screenshot({ path: out + "/matrix.png", fullPage: true });
   await input("필드 검색").fill("mode");
   await page.locator(".row").click();
   await button("선택지 2 위로").click();
@@ -59,6 +89,12 @@ try {
     .locator(".comparison")
     .getByText(/새로 사용할/)
     .waitFor();
+  const choices = page.locator(".choice-summary tbody tr");
+  assert.equal(await choices.count(), 2);
+  assert.deepEqual(await choices.evaluateAll(rows => rows.map(row =>
+    Array.from(row.cells, cell => cell.firstChild.textContent)
+  )), [["1", "auto", "manual"], ["2", "manual", "third"]]);
+  assert.equal(await page.locator('.choice-summary td[data-change="true"]').count(), 2);
   for (const width of [1100, 360]) {
     await page.setViewportSize({ width, height: 830 });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

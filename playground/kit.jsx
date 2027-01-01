@@ -135,11 +135,11 @@ function Mounted({ row, module, locale, theme, width, scenario }) {
   if (row.kind === "composer")
     return (
       <section className="composer" aria-label="입력창 우측 미리보기">
+        <small id="composer-notice">로컬 미리보기 · 대화는 전송되지 않습니다.</small>
         <div>
-          <textarea aria-label="모의 입력창" placeholder="메시지 입력" rows={2} />
+          <textarea aria-label="모의 입력창" aria-describedby="composer-notice" placeholder="메시지 입력" rows={2} />
           {panel}
         </div>
-        <small>로컬 미리보기 · 대화는 전송되지 않습니다.</small>
       </section>
     );
   return row.kind === "kit" ? <main data-dslyx-main="">{panel}</main> : panel;

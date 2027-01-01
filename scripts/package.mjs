@@ -420,7 +420,7 @@ try {
   const installed = JSON.parse(readFileSync(join(root, "node_modules/dslyx/package.json"), "utf8"));
   for (const key of ["name", "version", "private", "license", "exports", "bin"])
     assert.deepEqual(installed[key], manifest[key]);
-  for (const file of ["CHANGELOG.md", "NOTICE.md", "docs/release.ko.md"])
+  for (const file of ["LICENSE", "CHANGELOG.md", "NOTICE.md", "docs/release.ko.md"])
     assert.ok(existsSync(join(root, "node_modules/dslyx", file)));
   const bin = join(root, "node_modules/.bin/dslyx" + (process.platform === "win32" ? ".cmd" : ""));
   assert.ok(existsSync(bin));

@@ -77,7 +77,9 @@ export async function featureFiles(feature, persistent) {
   const entry = persistent ? "persistent" : feature;
   if (feature === "check") return { "dslyx.json": json({ locales: ["en", "zh"] }) };
   const { build } = await import("esbuild");
+  const banner = { js: "/*!\n" + readFileSync(join(root, "LICENSE"), "utf8") + "*/" };
   const result = await build({
+    banner,
     absWorkingDir: root,
     stdin: {
       contents:
@@ -105,6 +107,7 @@ export async function featureFiles(feature, persistent) {
         .join(" | "),
     );
     const schema = await build({
+      banner,
       absWorkingDir: root,
       entryPoints: ["src/schema.mjs"],
       bundle: true,

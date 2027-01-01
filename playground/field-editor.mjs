@@ -82,23 +82,34 @@ function snapshot(root) {
     text && settings && host,
     "읽기 전용 · settings 템플릿의 정의, 렌더러, 호스트 파일을 확인하세요.",
   );
-  return { text, settings, host, hash: digest(JSON.stringify([text, settings, host])) };
+  const dependencies = new Map();
+  const schema = readSchema(safePath(root, file), text, dependencies);
+  const hash = digest(JSON.stringify([text, settings, host, ...dependencies]));
+  function recheck() {
+    check(
+      text === read(file) && settings === read("dslyx/settings.mjs") && host === read("index.js") &&
+        [...dependencies].every(([path, content]) => read("dslyx/" + path) === content),
+      "원본이 변경되었습니다. 새로고침 후 다시 편집하세요.",
+    );
+  }
+  return { text, settings, host, hash, schema, recheck };
 }
 function inspect(root, hash = undefined) {
   const source = snapshot(root);
   if (hash !== undefined)
     check(hash === source.hash, "원본이 변경되었습니다. 새로고침 후 다시 편집하세요.");
-  const schema = readSchema(safePath(root, file), source.text);
+  const { schema } = source;
   check(!schema.partial && !schema.review.length);
   const tree = declaration(file, source.text, "categories");
   literal(tree);
   check(ts.isArrayLiteralExpression(tree));
   const custom = keys(declaration("settings.mjs", source.settings, "renderers"));
   const reserved = keys(declaration("index.js", source.host, "hostOnly"));
-  check(snapshot(root).hash === source.hash, "원본이 변경되었습니다. 새로고침하세요.");
+  source.recheck();
   const labels = Object.assign(
     {},
     common.en,
+    common.ko,
     ...Object.values(schema.messages ?? {}),
     schema.messages?.en,
     schema.messages?.ko,
@@ -349,7 +360,7 @@ export function previewFields(root, { hash, groups }) {
   const next = readSchema(safePath(root, file), result);
   check(!next.partial && !next.review.length);
   const patch = createTwoFilesPatch("a/" + file, "b/" + file, source.text, result, "", "");
-  check(snapshot(root).hash === hash, "원본이 변경되었습니다. 새로고침 후 다시 편집하세요.");
+  source.recheck();
   let report;
   try {
     report = compareSchemas(schema, next);

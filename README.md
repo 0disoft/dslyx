@@ -10,7 +10,9 @@
 
 A toolkit in development for multilingual settings pages in DeepSeek Harness plugins.
 
-Version 1.40.0 is a private evaluation candidate. See the [changelog](CHANGELOG.md) and check the receipt for the exact archive and environment tested. No public license has been granted for the framework or generated files.
+Version 1.40.0 is available from this repository under the [MIT License](LICENSE), including dslyx code in generated projects. See [distribution notices](NOTICE.md) and the [changelog](CHANGELOG.md). This source release does not publish a package to npm.
+
+For **dsh-dslyx**, clone this repository, run `npm ci` with Node.js 26, then run `node bin/dslyx.mjs --help`. Set the operator's `cli` to the absolute path of `bin/dslyx.mjs` and keep the checkout intact.
 
 The [nested profile evaluation](docs/scope-pilot.ko.md) runs from the source checkout. Its adapter, browser replay and rendering cache are experimental. Version 1.40.0 still uses namespace, key and optional row addresses. The installed CLI does not accept nested replay files.
 

@@ -95,6 +95,8 @@ function failures(stage) {
   }
   if (id === "connections") {
     requireValid(Array.isArray(e.slots));
+    requireValid(e.slots.every((s) => ["pass", "fail", "unknown"].includes(s.status)));
+    if (!failed) requireValid(e.slots.length && e.slots.every((s) => s.status === "pass"));
     const slots = e.slots.filter((s) => s.status === "fail");
     if (slots.length) {
       requireValid(failed);
@@ -107,6 +109,8 @@ function failures(stage) {
   }
   if (id === "compat") {
     requireValid(Array.isArray(e.cells) && Array.isArray(e.analysis?.issues));
+    requireValid(e.cells.every((c) => ["passed", "failed", "unverified"].includes(c.status)));
+    if (!failed) requireValid(!e.analysis.issues.length && e.cells.every((c) => c.status === "passed"));
     if (failed) {
       const rows = e.analysis.issues.map((i) => ({
         code: code(i.code),
@@ -191,6 +195,16 @@ export function stageChanges(baseline, current) {
           JSON.stringify(next.evidence.cells.map((c) => c.version))
       ) {
         stages.push({ ...row, status: "incomparable", reason: "host-version-changed" });
+        continue;
+      }
+      // A failure can mask an unobserved sibling in the aggregate stage status.
+      if (
+        (key === "compat" && [old, next].some((s) =>
+          s.evidence.cells.some((c) => c.status === "unverified"))) ||
+        (key === "connections" && [old, next].some((s) =>
+          s.evidence.slots.some((slot) => slot.status === "unknown")))
+      ) {
+        stages.push({ ...row, status: "unknown" });
         continue;
       }
       if (

@@ -1,6 +1,6 @@
 import { Brand } from "./brand.jsx";
 import { Timeline } from "./timeline.jsx";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { languageFont, languageOptionStyle } from "../src/panel-styles.mjs";
 import { languages } from "../src/messages.mjs";
@@ -25,6 +25,14 @@ function Icon({ id }) {
   );
 }
 const presets = CUSTOM ? { custom: CUSTOM, ...examples } : examples;
+const scenarioEffects = {
+  normal: "즉시 저장",
+  empty: "항목 0개",
+  slow: "1.5초 지연",
+  error: "첫 요청 거부",
+  readonly: "편집 불가",
+  conflict: "버전 변경",
+};
 const prompts = {
   slow: "스위치를 바꾸고 적용하면 1.5초 후 저장됩니다.",
   error: "스위치를 바꾸고 적용하면 첫 저장이 실패합니다. 다시 시도해 보세요.",
@@ -158,6 +166,10 @@ function App() {
   const active = catalog.find((row) => row.key === surface);
   const [recording, record] = useState(false);
   const toggle = useRef(null);
+  const closeTrace = useCallback(() => {
+    record(false);
+    toggle.current?.focus();
+  }, []);
   const supported = s.example !== "custom" || !DSLYX_PROJECT || active?.source === "persistent";
   const diagnostic = useMemo(
     () => (recording && supported ? crypto.randomUUID() : null),
@@ -225,7 +237,7 @@ function App() {
   return (
     <div className="layout">
       <header>
-        <Brand />
+        <div className="identity"><Brand /></div>
         <span className="tag">로컬 모의 환경 · 외부 연결 차단</span>
         {supported && (
           <div
@@ -324,6 +336,8 @@ function App() {
           {Object.entries(scenarios).map(([value, label]) => (
             <button
               key={value}
+              aria-label={label}
+              aria-describedby={supported ? "effect-" + value + " scenario-note" : "scenario-note"}
               aria-pressed={s.scenario === value}
               onClick={() => {
                 update({ scenario: value });
@@ -331,8 +345,14 @@ function App() {
               }}
             >
               {label}
+              {supported && (
+                <span className="effect" id={"effect-" + value}>
+                  {value === "empty" && s.example === "custom" ? "기본값" : scenarioEffects[value]}
+                </span>
+              )}
             </button>
           ))}
+          <small id="scenario-note">시나리오 전환 시 초안이 지워집니다.</small>
         </section>
         <section className="bookmarks">
           <h2>저장한 설정 {saved.length > 0 && <small>{saved.length}</small>}</h2>
@@ -444,7 +464,7 @@ function App() {
             {DSLYX_PROJECT && s.example === "custom" && (
               <div className="tip" role="note" style={{ width: actual }}>
                 {active?.source === "kit" ? (
-                  "신뢰하는 dsh-kit 코드만 실행하세요. 메인 화면과 등록 사전만 모의 실행합니다."
+                  <><strong>dsh-kit / main</strong> 신뢰하는 dsh-kit 코드만 실행하세요. 메인 화면과 등록 사전만 모의 실행합니다.</>
                 ) : active?.source !== "persistent" ? (
                   "신뢰하는 코드만 실행하세요. 화면 전환 시 초안이 초기화됩니다. 서비스와 권한은 실제 DSH에서 확인하세요."
                 ) : (
@@ -481,10 +501,7 @@ function App() {
               key={diagnostic}
               session={diagnostic}
               frame={frame}
-              close={() => {
-                record(false);
-                toggle.current?.focus();
-              }}
+              close={closeTrace}
             />
           )}
         </div>

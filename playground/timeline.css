@@ -35,11 +35,11 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 4px 14px;
-  padding: 10px 18px;
+  padding: 8px 16px;
 }
 .trace-tools strong {
   white-space: nowrap;
-  font-size: 16px;
+  font-size: 15px;
 }
 .trace-tools [role="status"] {
   color: var(--accent);
@@ -69,10 +69,28 @@
 .trace-log tr[data-kind="result"] {
   background: var(--canvas);
 }
+.trace-log tr[data-state="accepted"] td:nth-child(5),
+.latest[data-result="accepted"] {
+  color: #00684d;
+  font-weight: 650;
+}
+.latest[data-result]:not([data-result="accepted"]) {
+  color: #96380f;
+  font-weight: 650;
+}
+.trace-log tr:is([data-state="refused"], [data-state="exception"], [data-state="rejected"], [data-state="unknown"], [data-state="uncertain"]) {
+  background: #fff2e6;
+}
 .trace-log tr[data-kind="request"] td:nth-child(3),
 .trace-log tr[data-kind="result"] td:nth-child(3) {
   color: var(--accent);
   font-weight: 650;
+}
+.trace-log td[colspan] {
+  text-align: center;
+  white-space: normal;
+  color: var(--secondary);
+  padding: 28px 12px;
 }
 .trace-log tr:hover {
   background: var(--tint);
@@ -80,15 +98,23 @@
 .trace-count {
   margin-right: auto;
   color: var(--secondary);
+  font-size: 12px;
 }
 .trace-tools button {
   min-height: 32px;
   padding: 0 8px;
-  background: transparent;
+  background: var(--quiet);
 }
+.trace-buttons button:last-child {
+  background: transparent;
+  color: #9d371c;
+}
+.trace-buttons button:last-child:hover:not(:disabled) { background: #fff0eb; }
 .trace-log {
   overflow: auto;
-  height: clamp(154px, 24vh, 290px);
+  height: 203px;
+  height: clamp(145px, round(down, 25vh, 29px), 290px);
+  line-height: 18px;
   overscroll-behavior: contain;
 }
 .trace-log table {
@@ -131,7 +157,7 @@
   font-weight: 650;
 }
 .timeline p {
-  margin: 6px 16px;
+  margin: 8px 16px;
   color: var(--secondary);
   font-size: 12px;
   word-break: keep-all;
@@ -142,7 +168,7 @@
   }
   .workspace:has(.timeline) {
     height: auto;
-    grid-template-rows: max(485px, 60dvh) auto;
+    grid-template-rows: clamp(360px, 48dvh, 520px) auto;
   }
   .trace-tools {
     gap: 6px;
@@ -162,9 +188,22 @@
 }
 @media (max-width: 480px) {
   header:has(.trace-toggle) {
-    gap: 5px;
-    padding-inline: 8px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    padding: 8px 10px;
+    gap: 4px 8px;
   }
+  header:has(.trace-toggle) .tag {
+    grid-area: 2/1;
+    margin: 0;
+    line-height: 1.35;
+    word-break: keep-all;
+  }
+  header .trace-toggle {
+    grid-area: 2/2/3/4;
+    justify-content: end;
+  }
+  .trace-toggle button { min-height: 34px; }
   header:has(.trace-toggle) button {
     padding-inline: 6px;
     font-size: 12px;
@@ -189,7 +228,9 @@
     width: 100%;
   }
   .trace-buttons button {
-    flex: 1;
+    flex: 1 1 auto;
+    padding-inline: 4px;
+    word-break: keep-all;
   }
   .latest {
     order: 1;
@@ -202,6 +243,9 @@
   .trace-log :is(td, th) {
     padding: 5px 4px;
     font-size: 12px;
+  }
+  .trace-log {
+    height: 192px;
   }
   .trace-log th span {
     display: block;
@@ -224,4 +268,23 @@
   header:has(.trace-toggle) button {
     padding-inline: 4px;
   }
+}
+@container (min-width: 551px) {
+  .trace-log :is(td,th):first-child { width: 8%; color: var(--secondary); }
+  .trace-log :is(td,th):nth-child(2) { width: 16%; }
+  .trace-log :is(td,th):nth-child(3) { width: 11%; }
+  .trace-log :is(td,th):nth-child(4) { width: 13%; }
+  .trace-log :is(td,th):nth-child(5) { width: 24%; }
+  .trace-log :is(td,th):last-child:not([colspan]) { text-align: left; }
+}
+@container (min-width: 790px) {
+  .trace-tools {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    gap: 3px 14px;
+  }
+  .trace-count { justify-self: end; margin: 0; }
+  .latest { grid-area: 2/1/3/3; }
+  .trace-count { grid-area: 1/3/3/4; }
+  .trace-buttons { grid-area: 1/4/3/5; }
 }

@@ -2,12 +2,12 @@
   box-sizing: border-box;
 }
 :root {
-  --ink: #182537;
+  --ink: #182339;
   --canvas: #f4f6fa;
-  --secondary: #53657a;
+  --secondary: #526178;
   --line: #d8e0ea;
-  --accent: #204fbd;
-  --tint: #e6eeff;
+  --accent: #194fc9;
+  --tint: #e7efff;
   --quiet: #eff3f8;
   color: var(--ink);
   font:
@@ -31,7 +31,7 @@ input {
 button,
 select {
   border: 0;
-  border-radius: 7px;
+  border-radius: 6px;
   padding: 0 12px;
   min-height: 36px;
   font-weight: 550;
@@ -70,8 +70,6 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 8px;
-}
-.brand {
   font-size: 23px;
   font-weight: 760;
   letter-spacing: -0.04em;

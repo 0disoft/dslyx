@@ -432,3 +432,20 @@ test("fixed row bindings remain read-only beside editable columns", async (t) =>
   fixed.field.default = 5;
   assert.throws(() => fieldPatch(root, draft), /읽기 전용/);
 });
+
+test("a re-exported translation change invalidates the reviewed patch", async (t) => {
+  const { root, file, text } = await fixture(t);
+  const messages = join(root, "dslyx/labels.mjs");
+  const start = text.indexOf("export const messages");
+  assert.ok(start > 0);
+  writeFileSync(file, text.slice(0, start) + 'export { messages } from "./labels.mjs";\n');
+  writeFileSync(messages, text.slice(start));
+  const draft = openFields(root);
+  draft.groups[0].items[0].field.default = true;
+  assert.ok(previewFields(root, draft).patch);
+  writeFileSync(messages, text.slice(start).replace("모드", "새 모드"));
+  assert.throws(() => previewFields(root, draft), /원본이 변경/);
+  const refreshed = openFields(root);
+  assert.equal(refreshed.labels["settings.mode"], "새 모드");
+  assert.notEqual(refreshed.hash, draft.hash);
+});

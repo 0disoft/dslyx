@@ -68,8 +68,10 @@ test("a newer generator updates verified vendor files only and can undo the comp
   save(dir, "dslyx/definition.mjs", edited);
   // Build a second, independent CLI from a changed runtime, without editing the checkout.
   const tool = join(base, "tool");
+  for (const file of [vendor, schema]) assert.ok(read(dir, file).includes(fs.readFileSync("LICENSE")));
   for (const folder of ["bin", "src", "templates"])
     fs.cpSync(folder, join(tool, folder), { recursive: true });
+  fs.copyFileSync("LICENSE", join(tool, "LICENSE"));
   fs.symlinkSync(resolve("node_modules"), join(tool, "node_modules"), "junction");
   save(tool, "package.json", JSON.stringify({ version: "1.1.0-test.1", type: "module" }));
   fs.appendFileSync(join(tool, "src/fields.mjs"), '\nconsole.info("next fixture");\n');
